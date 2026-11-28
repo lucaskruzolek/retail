@@ -53,19 +53,21 @@
 ---
 
 ### Módulo 5.2: Facturación Fiscal ARCA y Consola Gerencial
-**Responsable:** Lucas Kruzolek
+**Responsable:** Lucas Kruzolek  
+**Plan de diseño detallado:** [`etapa-5-modulo-5.2-facturacion.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.2-facturacion.md) (decisiones FE-01 a FE-30, fases F0 a F7). **Reemplaza** el esbozo de esta sección: sidecar externo en `127.0.0.1:8085`, número reservado por Retail, Facturas A/B/C según la condición del comercio, IVA por artículo y punto de venta por terminal.
 
-* **Interfaz Visual:** `ConsolaFiscalView.xaml` (panel exclusivo para el rol Gerente con grilla de comprobantes en contingencia, visualización de `motivo_error`, botón `[Reintentar Lote]` con barra de progreso) e indicador de salud del servicio fiscal en la barra de estado de `MainWindow`. Integración del comprobante al cierre del POS.
+* **Interfaz Visual:** `ConsolaFiscalView.xaml` (IU-07, solo Gerente): comprobantes no autorizados con estado y motivo, reintento en lote secuencial con progreso y cancelable, y reimpresión de la factura autorizada. Selector de IVA en el formulario del artículo, datos fiscales del comercio en Ajustes, punto de venta de cada terminal, indicador "Autorizando con ARCA…" en el POS e indicador de salud del servicio fiscal en la barra de estado.
 * **ViewModels:** `ConsolaFiscalViewModel.cs`.
-* **Lógica y Casos de Uso:** `IFiscalService` (`EmitirComprobanteAsync`, `ObtenerPendientes`, `ReintentarLoteAsync`) y cliente HTTP tipado `ArcaClient` hacia `http://localhost:8080` (con timeout de 10s y soporte de `MockArcaClient`):
-  - Discriminación tributaria: Factura A si `Cliente.CondicionIva == ResponsableInsc`; Factura B para Consumidor Final y demás casos.
-  - Motor de contingencia resiliente: ante fallo de conexión, guarda la venta como `ERROR_FISCAL_REINTENTABLE` con `motivo_error` e imprime ticket no fiscal.
-* **Dominio:** Entidad `ComprobanteFiscal`, `TipoComprobanteFiscalEnum`, `EstadoFiscalEnum`.
-* **Persistencia:** `ComprobanteFiscalConfiguration.cs` en EF Core.
-* **Testing:** Pruebas unitarias simulando respuestas CAE con `MockArcaClient`; pruebas de corte de conexión validando contingencia sin interrupción de la venta; tests de ViewModel.
+* **Lógica y Casos de Uso:** `IFiscalService` (`EmitirAsync`, `ListarNoAutorizadosAsync`, `ReintentarLoteAsync`, `VerificarServicioAsync`) y cliente HTTP tipado `IArcaClient`/`ArcaClient` hacia el sidecar en `http://127.0.0.1:8085` (salud, último autorizado, facturar con número explícito y consultar comprobante), con `MockArcaClient` para desarrollo:
+  - La venta se confirma primero; el comprobante se crea `PendienteDeEmision` en la misma transacción y la emisión ocurre después, con un presupuesto de tiempo.
+  - Conciliación: Retail reserva y guarda el número antes de pedir el CAE; ante un resultado incierto consulta el número antes de reintentar, de modo que nunca emite dos veces. Sin CAE, se imprime un comprobante interno "No válido como factura".
+  - Cobro bloqueado antes de confirmar si la terminal no tiene punto de venta, si un consumidor final anónimo alcanza el tope configurable o si un cliente Responsable Inscripto no tiene CUIT.
+* **Dominio:** `ComprobanteFiscal` como raíz de agregado con estados `PendienteDeEmision`, `Incierto`, `Autorizado` y `Rechazado`; `ReceptorFiscal`, `DesgloseIva`, `ReglasComprobanteFiscal` (Factura A, B o C según la condición del comercio y del cliente), `TratamientoIvaEnum` por artículo, `CondicionFiscalEmisorEnum` y el punto de venta de `Terminal`.
+* **Persistencia:** configuraciones Fluent API y migración `FacturacionElectronica` (comprobantes, tratamiento de IVA, punto de venta, datos fiscales de `ConfiguracionComercial`); se elimina `VENTAS.estado_fiscal`.
+* **Testing:** reglas de dominio (tipo de comprobante, desglose de IVA, transiciones); `FiscalService` con `IArcaClient` simulado (autorizado, rechazado, no enviado, incierto conciliado, 10016); `ArcaClient` con un `HttpMessageHandler` falso; integración con base real; `MockArcaClient` con el escenario "autoriza pero no responde"; tests de ViewModel y de humo STA.
 
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación
 * **Prevención de Sobreescritura:** Lucas es el autor del POS, de los presupuestos y de la Facturación Fiscal, por lo que las conexiones del checkout con la conversión de presupuestos y con la emisión fiscal las realiza el mismo desarrollador sin riesgos de colisión.
-* **Criterio de Aceptación Integrado:** Un presupuesto se guarda desde el POS aun con la caja cerrada y se entrega impreso o en PDF; dentro de término respeta estrictamente los precios cotizados; si se encuentra vencido, el sistema advierte al cajero mediante `AlertaPreciosPresupuestoDialog` mostrando las diferencias con el catálogo y actualiza los importes para cerrar la venta sin fricción; un presupuesto cobrado no puede volver a cobrarse; ante cortes de red o caídas del servicio fiscal, la venta concluye normalmente en contingencia, y el Gerente autoriza los comprobantes en lote con un clic desde su consola fiscal.
+* **Criterio de Aceptación Integrado:** Un presupuesto se guarda desde el POS aun con la caja cerrada y se entrega impreso o en PDF; dentro de término respeta estrictamente los precios cotizados; si se encuentra vencido, el sistema advierte al cajero mediante `AlertaPreciosPresupuestoDialog` mostrando las diferencias con el catálogo y actualiza los importes para cerrar la venta sin fricción; un presupuesto cobrado no puede volver a cobrarse; ante cortes de red o caídas del servicio fiscal, la venta concluye normalmente en contingencia, y el comprobante queda pendiente o incierto y el Gerente lo reintenta desde su consola fiscal, que concilia cada número consultándolo antes de emitir, de modo que nunca se emite dos veces la misma venta.
