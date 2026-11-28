@@ -148,6 +148,14 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("stock_minimo");
 
+                    b.Property<string>("TratamientoIva")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Gravado21")
+                        .HasColumnName("tratamiento_iva");
+
                     b.Property<int?>("UnidadesPorOrigen")
                         .HasColumnType("int")
                         .HasColumnName("unidades_por_origen");
@@ -578,9 +586,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<string>("Cae")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
+                        .HasMaxLength(14)
+                        .HasColumnType("nvarchar(14)")
                         .HasColumnName("cae");
+
+                    b.Property<int>("CantidadIntentos")
+                        .HasColumnType("int")
+                        .HasColumnName("cantidad_intentos");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
@@ -590,24 +602,43 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("deleted_at");
 
-                    b.Property<DateTime>("FechaEmision")
-                        .HasColumnType("datetime2")
-                        .HasColumnName("fecha_emision");
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("estado");
 
-                    b.Property<DateTime?>("FechaVtoCae")
+                    b.Property<DateTime?>("FechaAutorizacion")
                         .HasColumnType("datetime2")
+                        .HasColumnName("fecha_autorizacion");
+
+                    b.Property<DateOnly?>("FechaComprobante")
+                        .HasColumnType("date")
+                        .HasColumnName("fecha_comprobante");
+
+                    b.Property<DateTime?>("FechaUltimoIntento")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_ultimo_intento");
+
+                    b.Property<DateOnly?>("FechaVtoCae")
+                        .HasColumnType("date")
                         .HasColumnName("fecha_vto_cae");
 
                     b.Property<int>("IdVenta")
                         .HasColumnType("int")
                         .HasColumnName("id_venta");
 
-                    b.Property<string>("MotivoError")
+                    b.Property<decimal>("ImporteTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("importe_total");
+
+                    b.Property<string>("MotivoUltimoError")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
-                        .HasColumnName("motivo_error");
+                        .HasColumnName("motivo_ultimo_error");
 
-                    b.Property<int>("NumeroComprobante")
+                    b.Property<int?>("NumeroComprobante")
                         .HasColumnType("int")
                         .HasColumnName("numero_comprobante");
 
@@ -615,10 +646,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("punto_venta");
 
-                    b.Property<string>("ResultadoArca")
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
-                        .HasColumnName("resultado_arca");
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("row_version");
 
                     b.Property<string>("TipoComprobante")
                         .IsRequired()
@@ -628,12 +660,21 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Estado")
+                        .HasDatabaseName("IX_COMPROBANTES_FISCALES_estado");
+
                     b.HasIndex("IdVenta")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("UX_COMPROBANTES_FISCALES_id_venta");
+
+                    b.HasIndex("PuntoVenta", "TipoComprobante", "NumeroComprobante")
+                        .IsUnique()
+                        .HasDatabaseName("UX_COMPROBANTES_FISCALES_Talonario")
+                        .HasFilter("[numero_comprobante] IS NOT NULL");
 
                     b.ToTable("COMPROBANTES_FISCALES", null, t =>
                         {
-                            t.HasCheckConstraint("CK_COMPROBANTES_FISCALES_Numeracion", "[punto_venta] > 0 AND [numero_comprobante] >= 0");
+                            t.HasCheckConstraint("CK_COMPROBANTES_FISCALES_Numeracion", "[punto_venta] BETWEEN 1 AND 99999 AND ([numero_comprobante] IS NULL OR [numero_comprobante] >= 1)");
                         });
                 });
 
@@ -643,9 +684,22 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id_configuracion_comercial");
 
+                    b.Property<string>("CondicionFiscalEmisor")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasDefaultValue("ResponsableInscripto")
+                        .HasColumnName("condicion_fiscal_emisor");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("CuitEmisor")
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)")
+                        .HasColumnName("cuit_emisor");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
@@ -656,6 +710,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("redondeo_precio");
+
+                    b.Property<decimal>("TopeConsumidorFinalAnonimo")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(10000000m)
+                        .HasColumnName("tope_consumidor_final_anonimo");
 
                     b.HasKey("Id");
 
@@ -668,8 +729,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 1,
+                            CondicionFiscalEmisor = "ResponsableInscripto",
                             CreatedAt = new DateTime(2026, 11, 11, 0, 0, 0, 0, DateTimeKind.Utc),
-                            RedondeoPrecio = "EnteroMasCercano"
+                            RedondeoPrecio = "EnteroMasCercano",
+                            TopeConsumidorFinalAnonimo = 10000000m
                         });
                 });
 
@@ -893,6 +956,14 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("subtotal_item");
+
+                    b.Property<string>("TratamientoIva")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Gravado21")
+                        .HasColumnName("tratamiento_iva");
 
                     b.HasKey("Id");
 
@@ -1787,12 +1858,21 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(64)")
                         .HasColumnName("nombre_equipo");
 
+                    b.Property<int?>("PuntoVenta")
+                        .HasColumnType("int")
+                        .HasColumnName("punto_venta");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Nombre")
                         .IsUnique()
                         .HasDatabaseName("UX_TERMINALES_nombre")
                         .HasFilter("[deleted_at] IS NULL");
+
+                    b.HasIndex("PuntoVenta")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TERMINALES_punto_venta")
+                        .HasFilter("[punto_venta] IS NOT NULL AND [deleted_at] IS NULL");
 
                     b.ToTable("TERMINALES", (string)null);
                 });
@@ -2045,12 +2125,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("descuento");
 
-                    b.Property<string>("EstadoFiscal")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)")
-                        .HasColumnName("estado_fiscal");
-
                     b.Property<DateTime>("FechaHora")
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_hora");
@@ -2247,13 +2321,43 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Retail.Domain.Entities.ComprobanteFiscal", b =>
                 {
-                    b.HasOne("Retail.Domain.Entities.Venta", "Venta")
-                        .WithOne("ComprobanteFiscal")
+                    b.HasOne("Retail.Domain.Entities.Venta", null)
+                        .WithOne()
                         .HasForeignKey("Retail.Domain.Entities.ComprobanteFiscal", "IdVenta")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Venta");
+                    b.OwnsOne("Retail.Domain.ValueObjects.ReceptorFiscal", "Receptor", b1 =>
+                        {
+                            b1.Property<int>("ComprobanteFiscalId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("CondicionIva")
+                                .IsRequired()
+                                .HasMaxLength(30)
+                                .HasColumnType("nvarchar(30)")
+                                .HasColumnName("receptor_condicion_iva");
+
+                            b1.Property<string>("NumeroDocumento")
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)")
+                                .HasColumnName("receptor_numero_documento");
+
+                            b1.Property<string>("TipoDocumento")
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)")
+                                .HasColumnName("receptor_tipo_documento");
+
+                            b1.HasKey("ComprobanteFiscalId");
+
+                            b1.ToTable("COMPROBANTES_FISCALES");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ComprobanteFiscalId");
+                        });
+
+                    b.Navigation("Receptor")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Retail.Domain.Entities.DetalleCompra", b =>
@@ -2660,8 +2764,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Retail.Domain.Entities.Venta", b =>
                 {
-                    b.Navigation("ComprobanteFiscal");
-
                     b.Navigation("Detalles");
 
                     b.Navigation("Pagos");

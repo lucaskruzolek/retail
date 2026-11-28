@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Retail.Domain.Entities;
+using Retail.Domain.Enums;
 
 namespace Retail.Infrastructure.Persistence.Configurations;
 
@@ -43,6 +44,16 @@ public class DetalleVentaConfiguration : IEntityTypeConfiguration<DetalleVenta>
         builder.Property(dv => dv.SubtotalItem)
             .HasColumnName("subtotal_item")
             .HasPrecision(18, 2)
+            .IsRequired();
+
+        // Foto del tratamiento de IVA del artículo al momento de la venta (FE-07), igual que el precio y el costo
+        // (RF-25). Las filas anteriores a la migración FacturacionElectronica quedan en Gravado21 (FE-29).
+        builder.Property(dv => dv.TratamientoIva)
+            .HasColumnName("tratamiento_iva")
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasSentinel((TratamientoIvaEnum)0)
+            .HasDefaultValue(TratamientoIvaEnum.Gravado21)
             .IsRequired();
 
         builder.Property(dv => dv.CreatedAt)

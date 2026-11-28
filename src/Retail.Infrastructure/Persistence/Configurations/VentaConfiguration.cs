@@ -55,12 +55,6 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
             .HasPrecision(18, 2)
             .IsRequired();
 
-        builder.Property(v => v.EstadoFiscal)
-            .HasColumnName("estado_fiscal")
-            .HasConversion<string>()
-            .HasMaxLength(30)
-            .IsRequired();
-
         builder.Property(v => v.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

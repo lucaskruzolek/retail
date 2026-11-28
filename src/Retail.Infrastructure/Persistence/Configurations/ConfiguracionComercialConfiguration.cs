@@ -38,6 +38,26 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             .HasMaxLength(30)
             .IsRequired();
 
+        // Datos fiscales del emisor (FE-02, FE-03). La fila sembrada queda como Responsable Inscripto con el tope por
+        // defecto; el CUIT es nulo hasta que el Gerente lo carga (sin CUIT no se puede facturar).
+        builder.Property(c => c.CondicionFiscalEmisor)
+            .HasColumnName("condicion_fiscal_emisor")
+            .HasConversion<string>()
+            .HasMaxLength(30)
+            .HasSentinel((CondicionFiscalEmisorEnum)0)
+            .HasDefaultValue(CondicionFiscalEmisorEnum.ResponsableInscripto)
+            .IsRequired();
+
+        builder.Property(c => c.CuitEmisor)
+            .HasColumnName("cuit_emisor")
+            .HasMaxLength(11);
+
+        builder.Property(c => c.TopeConsumidorFinalAnonimo)
+            .HasColumnName("tope_consumidor_final_anonimo")
+            .HasPrecision(18, 2)
+            .HasDefaultValue(ConfiguracionComercial.TopeConsumidorFinalAnonimoPorDefecto)
+            .IsRequired();
+
         builder.Property(c => c.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();
@@ -49,6 +69,8 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
         {
             Id = ConfiguracionComercial.IdUnico,
             RedondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano,
+            CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+            TopeConsumidorFinalAnonimo = ConfiguracionComercial.TopeConsumidorFinalAnonimoPorDefecto,
             CreatedAt = FechaSiembra,
             DeletedAt = (DateTime?)null
         });
