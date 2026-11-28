@@ -21,6 +21,20 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Configurar Node.js 22 (sidecar fiscal)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.1'
+          cache: npm
+          cache-dependency-path: src/Retail.Sidecar/package-lock.json
+
+      - name: Verificar que el sidecar fiscal compila (npm ci + npm run bundle)
+        # Detecta antes del release un package-lock.json desfasado o un bundle roto.
+        working-directory: src/Retail.Sidecar
+        run: |
+          npm ci
+          npm run bundle
+
       - name: Restaurar dependencias NuGet
         run: dotnet restore Retail.sln
 
