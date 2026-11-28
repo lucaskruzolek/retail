@@ -1129,4 +1129,103 @@ public class ArticuloTests
             StockActual = 5
         };
     }
+
+    // ---------- Tratamiento de IVA (FE-06, FE-08) ----------
+
+    [Fact]
+    public void TratamientoIva_ArticuloNuevo_EsGravado21PorDefecto()
+    {
+        new Articulo().TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado21);
+    }
+
+    [Theory]
+    [InlineData(TratamientoIvaEnum.Gravado10_5)]
+    [InlineData(TratamientoIvaEnum.Exento)]
+    public void CambiarTratamientoIva_ArticuloNoDerivado_LoAsigna(TratamientoIvaEnum tratamiento)
+    {
+        var articulo = CrearOrigen();
+
+        articulo.CambiarTratamientoIva(tratamiento);
+
+        articulo.TratamientoIva.Should().Be(tratamiento);
+    }
+
+    [Fact]
+    public void CambiarTratamientoIva_ValorInexistente_LanzaDomainException()
+    {
+        var articulo = CrearOrigen();
+
+        var act = () => articulo.CambiarTratamientoIva((TratamientoIvaEnum)99);
+
+        act.Should().Throw<DomainException>();
+        articulo.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado21);
+    }
+
+    [Fact]
+    public void CambiarTratamientoIva_PresentacionDerivada_LanzaDomainException()
+    {
+        var origen = CrearOrigen(id: 7);
+        var derivado = new Articulo { Descripcion = "Sobre (unidad)", PorcentajeGanancia = 100m };
+        derivado.DefinirComoPresentacionDe(origen, 100, RedondeoPrecioEnum.EnteroMasCercano);
+
+        var act = () => derivado.CambiarTratamientoIva(TratamientoIvaEnum.Exento);
+
+        act.Should().Throw<DomainException>().WithMessage("*origen*");
+    }
+
+    [Fact]
+    public void DefinirComoPresentacionDe_OrigenConIvaReducido_CopiaElTratamiento()
+    {
+        var origen = CrearOrigen(id: 7);
+        origen.CambiarTratamientoIva(TratamientoIvaEnum.Gravado10_5);
+        var derivado = new Articulo { Descripcion = "Sobre (unidad)", PorcentajeGanancia = 100m };
+
+        derivado.DefinirComoPresentacionDe(origen, 100, RedondeoPrecioEnum.EnteroMasCercano);
+
+        derivado.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado10_5);
+    }
+
+    [Fact]
+    public void HeredarTratamientoIvaDe_OrigenCambiado_CopiaElNuevoTratamiento()
+    {
+        var origen = CrearOrigen(id: 7);
+        var derivado = new Articulo { Descripcion = "Sobre (unidad)", PorcentajeGanancia = 100m };
+        derivado.DefinirComoPresentacionDe(origen, 100, RedondeoPrecioEnum.EnteroMasCercano);
+        origen.CambiarTratamientoIva(TratamientoIvaEnum.Exento);
+
+        derivado.HeredarTratamientoIvaDe(origen);
+
+        derivado.TratamientoIva.Should().Be(TratamientoIvaEnum.Exento);
+    }
+
+    [Fact]
+    public void HeredarTratamientoIvaDe_ArticuloQueNoEsSuOrigen_LanzaDomainException()
+    {
+        var origen = CrearOrigen(id: 7);
+        var derivado = new Articulo { Descripcion = "Sobre (unidad)", PorcentajeGanancia = 100m };
+        derivado.DefinirComoPresentacionDe(origen, 100, RedondeoPrecioEnum.EnteroMasCercano);
+        var otro = CrearOrigen(id: 8);
+
+        var act = () => derivado.HeredarTratamientoIvaDe(otro);
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void HeredarTratamientoIvaDe_ArticuloNoDerivado_LanzaDomainException()
+    {
+        var articulo = CrearOrigen(id: 7);
+
+        var act = () => articulo.HeredarTratamientoIvaDe(CrearOrigen(id: 8));
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void HeredarTratamientoIvaDe_OrigenNulo_LanzaArgumentNullException()
+    {
+        var act = () => CrearOrigen().HeredarTratamientoIvaDe(null!);
+
+        act.Should().Throw<ArgumentNullException>();
+    }
 }

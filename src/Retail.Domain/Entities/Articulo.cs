@@ -74,6 +74,12 @@ public class Articulo : BaseEntity, IAggregateRoot
 
     public bool EsServicio { get; set; }
 
+    /// <summary>
+    /// Alícuota de IVA del artículo (FE-06). Una presentación derivada la hereda del origen (FE-08): solo cambia con
+    /// <see cref="CambiarTratamientoIva"/> o <see cref="HeredarTratamientoIvaDe"/>.
+    /// </summary>
+    public TratamientoIvaEnum TratamientoIva { get; private set; } = TratamientoIvaEnum.Gravado21;
+
     public ICollection<DetalleVenta> DetallesVentas { get; set; } = new List<DetalleVenta>();
 
     public ICollection<DetallePresupuesto> DetallesPresupuestos { get; set; } = new List<DetallePresupuesto>();
@@ -294,6 +300,45 @@ public class Articulo : BaseEntity, IAggregateRoot
         IdArticuloOrigen = origen.Id;
         ArticuloOrigen = origen;
         UnidadesPorOrigen = unidadesPorOrigen;
+        TratamientoIva = origen.TratamientoIva;
+    }
+
+    /// <summary>
+    /// Cambia la alícuota de IVA del artículo (FE-06). Una presentación derivada no la elige: la hereda del origen
+    /// (FE-08). Si este artículo es origen de presentaciones, Application las actualiza con
+    /// <see cref="HeredarTratamientoIvaDe"/>, igual que recalcula su costo con <see cref="RecalcularCostoDesdeOrigen"/>.
+    /// </summary>
+    /// <exception cref="DomainException">El tratamiento no está definido o el artículo es una presentación derivada.</exception>
+    public void CambiarTratamientoIva(TratamientoIvaEnum tratamiento)
+    {
+        if (!Enum.IsDefined(tratamiento))
+        {
+            throw new DomainException("El tratamiento de IVA no es válido.");
+        }
+
+        if (EsDerivado)
+        {
+            throw new DomainException("El tratamiento de IVA se hereda del artículo de origen: cámbielo en el origen.");
+        }
+
+        TratamientoIva = tratamiento;
+    }
+
+    /// <summary>
+    /// Copia el tratamiento de IVA del artículo de origen (FE-08). Lo invoca Application para cada presentación cuando
+    /// cambia el IVA del origen.
+    /// </summary>
+    /// <exception cref="DomainException">El artículo dado no es el origen de esta presentación.</exception>
+    public void HeredarTratamientoIvaDe(Articulo origen)
+    {
+        ArgumentNullException.ThrowIfNull(origen);
+
+        if (!EsDerivado || origen.Id != IdArticuloOrigen)
+        {
+            throw new DomainException("Solo una presentación puede heredar el tratamiento de IVA, y únicamente de su artículo de origen.");
+        }
+
+        TratamientoIva = origen.TratamientoIva;
     }
 
     /// <summary>

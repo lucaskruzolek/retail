@@ -25,7 +25,6 @@ public class VentaTests
         venta.Detalles.Should().BeEmpty();
         venta.Pagos.Should().BeEmpty();
         venta.Total.Should().Be(0m);
-        venta.EstadoFiscal.Should().Be(EstadoFiscalEnum.NoAplica);
     }
 
     [Theory]
@@ -103,8 +102,8 @@ public class VentaTests
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
 
         // Act
-        venta.AgregarItem(idArticulo: 10, cantidad: 3, precioUnitario: 150.50m, costoUnitario: 75.25m);
-        venta.AgregarItem(idArticulo: 11, cantidad: 1, precioUnitario: 99.99m, costoUnitario: 50m);
+        venta.AgregarItem(idArticulo: 10, cantidad: 3, precioUnitario: 150.50m, costoUnitario: 75.25m, tratamientoIva: TratamientoIvaEnum.Gravado21);
+        venta.AgregarItem(idArticulo: 11, cantidad: 1, precioUnitario: 99.99m, costoUnitario: 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         venta.Detalles.Should().HaveCount(2);
@@ -118,10 +117,10 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 100m, 50m);
+        venta.AgregarItem(10, 2, 100m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
-        venta.AgregarItem(10, 3, 100m, 50m);
+        venta.AgregarItem(10, 3, 100m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         venta.Detalles.Should().ContainSingle();
@@ -134,10 +133,10 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 100m, 50m);
+        venta.AgregarItem(10, 2, 100m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
-        var act = () => venta.AgregarItem(10, 1, 120m, 50m);
+        var act = () => venta.AgregarItem(10, 1, 120m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         act.Should().Throw<DomainException>();
@@ -152,7 +151,7 @@ public class VentaTests
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
 
         // Act
-        venta.AgregarItem(10, 2, 100m, 60m);
+        venta.AgregarItem(10, 2, 100m, 60m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         venta.Detalles.Single().CostoUnitario.Should().Be(60m);
@@ -165,7 +164,7 @@ public class VentaTests
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
 
         // Act
-        var act = () => venta.AgregarItem(10, 1, 100m, -1m);
+        var act = () => venta.AgregarItem(10, 1, 100m, -1m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("costoUnitario");
@@ -179,7 +178,7 @@ public class VentaTests
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
 
         // Act
-        venta.AgregarItem(10, 1, 100m, 0m);
+        venta.AgregarItem(10, 1, 100m, 0m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         venta.Detalles.Single().CostoUnitario.Should().Be(0m);
@@ -190,10 +189,10 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 100m, 50m);
+        venta.AgregarItem(10, 2, 100m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
-        var act = () => venta.AgregarItem(10, 1, 100m, 55m);
+        var act = () => venta.AgregarItem(10, 1, 100m, 55m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         act.Should().Throw<DomainException>().WithMessage("*otro costo unitario*");
@@ -206,10 +205,10 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 100m, 50m);
+        venta.AgregarItem(10, 2, 100m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
-        venta.AgregarItem(10, 3, 100m, 50m);
+        venta.AgregarItem(10, 3, 100m, 50m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         venta.Detalles.Should().ContainSingle();
@@ -227,7 +226,7 @@ public class VentaTests
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
 
         // Act
-        var act = () => venta.AgregarItem(idArticulo, cantidad, precioUnitario, costoUnitario: 0m);
+        var act = () => venta.AgregarItem(idArticulo, cantidad, precioUnitario, costoUnitario: 0m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
@@ -239,7 +238,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 500m, 250m);
+        venta.AgregarItem(10, 2, 500m, 250m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
         venta.AplicarDescuento(150m);
@@ -257,7 +256,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 500m, 250m);
+        venta.AgregarItem(10, 2, 500m, 250m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
         var act = () => venta.AplicarDescuento(descuento);
@@ -273,7 +272,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, IdCliente);
-        venta.AgregarItem(10, 1, 1000m, 500m);
+        venta.AgregarItem(10, 1, 1000m, 500m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
         venta.ImputarPago(MedioPagoEnum.Efectivo, 300m);
@@ -294,7 +293,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, idCliente: null);
-        venta.AgregarItem(10, 1, 1000m, 500m);
+        venta.AgregarItem(10, 1, 1000m, 500m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
         var act = () => venta.ImputarPago(MedioPagoEnum.CuentaCorriente, 1000m);
@@ -337,7 +336,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 2, 500m, 250m);
+        venta.AgregarItem(10, 2, 500m, 250m, tratamientoIva: TratamientoIvaEnum.Gravado21);
         venta.AplicarDescuento(100m);
         venta.ImputarPago(MedioPagoEnum.Efectivo, 900m);
 
@@ -366,7 +365,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 1, 1000m, 500m);
+        venta.AgregarItem(10, 1, 1000m, 500m, tratamientoIva: TratamientoIvaEnum.Gravado21);
         venta.ImputarPago(MedioPagoEnum.Efectivo, 700m);
 
         // Act
@@ -382,7 +381,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 1, 1000m, 500m);
+        venta.AgregarItem(10, 1, 1000m, 500m, tratamientoIva: TratamientoIvaEnum.Gravado21);
         venta.ImputarPago(MedioPagoEnum.Efectivo, 1200m);
 
         // Act
@@ -397,7 +396,7 @@ public class VentaTests
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
-        venta.AgregarItem(10, 1, 1000m, 500m);
+        venta.AgregarItem(10, 1, 1000m, 500m, tratamientoIva: TratamientoIvaEnum.Gravado21);
         venta.AplicarDescuento(1000m);
 
         // Act
@@ -406,5 +405,41 @@ public class VentaTests
         // Assert
         venta.Total.Should().Be(0m);
         act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(TratamientoIvaEnum.Gravado21)]
+    [InlineData(TratamientoIvaEnum.Gravado10_5)]
+    [InlineData(TratamientoIvaEnum.Exento)]
+    public void AgregarItem_TratamientoDeIva_QuedaComoFotoEnElDetalle(TratamientoIvaEnum tratamiento)
+    {
+        var venta = Venta.Registrar(IdTurno, IdUsuario, null);
+
+        venta.AgregarItem(10, 1, 100m, 50m, tratamiento);
+
+        venta.Detalles.Single().TratamientoIva.Should().Be(tratamiento);
+    }
+
+    [Fact]
+    public void AgregarItem_TratamientoInexistente_LanzaArgumentOutOfRangeException()
+    {
+        var venta = Venta.Registrar(IdTurno, IdUsuario, null);
+
+        var act = () => venta.AgregarItem(10, 1, 100m, 50m, (TratamientoIvaEnum)99);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        venta.Detalles.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AgregarItem_ArticuloRepetidoConOtroTratamientoDeIva_LanzaDomainException()
+    {
+        var venta = Venta.Registrar(IdTurno, IdUsuario, null);
+        venta.AgregarItem(10, 2, 100m, 50m, TratamientoIvaEnum.Gravado21);
+
+        var act = () => venta.AgregarItem(10, 1, 100m, 50m, TratamientoIvaEnum.Exento);
+
+        act.Should().Throw<DomainException>().WithMessage("*IVA*");
+        venta.Detalles.Single().Cantidad.Should().Be(2);
     }
 }

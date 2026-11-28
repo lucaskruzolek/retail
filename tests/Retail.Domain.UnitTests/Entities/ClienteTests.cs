@@ -449,4 +449,44 @@ public class ClienteTests
         act.Should().Throw<CuentaCorrienteNoHabilitadaException>()
             .Where(e => e.ClienteId == 15);
     }
+
+    [Theory]
+    [InlineData(TipoDocumentoEnum.Dni, "12345678")]
+    [InlineData(TipoDocumentoEnum.Cuil, "20123456786")]
+    [InlineData(TipoDocumentoEnum.Pasaporte, "AB123456")]
+    public void Crear_ResponsableInscriptoSinCuit_LanzaDomainException(TipoDocumentoEnum tipo, string documento)
+    {
+        var act = () => Cliente.Crear("Juan Pérez", tipo, documento, CondicionIvaEnum.ResponsableInscripto);
+
+        act.Should().Throw<DomainException>().WithMessage("*Responsable Inscripto*CUIT*");
+    }
+
+    [Fact]
+    public void ActualizarDatos_ResponsableInscriptoConDni_LanzaDomainExceptionSinCambiarNada()
+    {
+        var cliente = Cliente.Crear("Juan Pérez", TipoDocumentoEnum.Dni, "12345678", CondicionIvaEnum.ConsumidorFinal);
+
+        var act = () => cliente.ActualizarDatos(
+            "Otro Nombre",
+            TipoDocumentoEnum.Dni,
+            "12345678",
+            CondicionIvaEnum.ResponsableInscripto,
+            null,
+            null,
+            null);
+
+        act.Should().Throw<DomainException>();
+        cliente.CondicionIva.Should().Be(CondicionIvaEnum.ConsumidorFinal);
+        cliente.RazonSocialONombre.Should().Be("Juan Pérez");
+    }
+
+    [Theory]
+    [InlineData(CondicionIvaEnum.ConsumidorFinal)]
+    [InlineData(CondicionIvaEnum.Monotributo)]
+    public void Crear_OtraCondicionConDni_NoExigeCuit(CondicionIvaEnum condicion)
+    {
+        var cliente = Cliente.Crear("Juan Pérez", TipoDocumentoEnum.Dni, "12345678", condicion);
+
+        cliente.CondicionIva.Should().Be(condicion);
+    }
 }

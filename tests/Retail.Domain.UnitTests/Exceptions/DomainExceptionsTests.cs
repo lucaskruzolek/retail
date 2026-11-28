@@ -8,6 +8,37 @@ namespace Retail.Domain.UnitTests.Exceptions;
 public class DomainExceptionsTests
 {
     [Fact]
+    public void ReceptorNoIdentificadoException_DebeRetenerTotalYTope()
+    {
+        var ex = new ReceptorNoIdentificadoException(total: 500_000m, tope: 417_288m);
+
+        ex.Total.Should().Be(500_000m);
+        ex.Tope.Should().Be(417_288m);
+        ex.Message.Should().Contain("cliente");
+        ex.Should().BeAssignableTo<DomainException>();
+    }
+
+    [Fact]
+    public void TerminalSinPuntoVentaException_DebeRetenerElNombreYPedirAsignarloEnAjustes()
+    {
+        var ex = new TerminalSinPuntoVentaException("Mostrador 1");
+
+        ex.NombreTerminal.Should().Be("Mostrador 1");
+        ex.Message.Should().Contain("Mostrador 1").And.Contain("Ajustes");
+        ex.Should().BeAssignableTo<DomainException>();
+    }
+
+    [Fact]
+    public void TransicionComprobanteFiscalInvalidaException_DebeRetenerElEstadoActual()
+    {
+        var ex = new TransicionComprobanteFiscalInvalidaException(EstadoComprobanteFiscalEnum.Autorizado, "rechazar");
+
+        ex.EstadoActual.Should().Be(EstadoComprobanteFiscalEnum.Autorizado);
+        ex.Message.Should().Contain("Autorizado");
+        ex.Should().BeAssignableTo<DomainException>();
+    }
+
+    [Fact]
     public void StockInsuficienteException_DebeRetenerPropiedadesDelError()
     {
         var ex = new StockInsuficienteException(articuloId: 42, stockActual: 5, cantidadSolicitada: 10);
