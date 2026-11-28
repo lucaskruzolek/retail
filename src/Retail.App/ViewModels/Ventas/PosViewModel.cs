@@ -14,6 +14,7 @@ using Retail.App.ViewModels.Presupuestos;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -104,6 +105,33 @@ public partial class PosViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _isBusy;
+
+    /// <summary>
+    /// Leyenda del cobro en curso, o vacía. Primero "Registrando venta…" y, si la espera supera
+    /// <see cref="EsperaTextoAutorizacion"/>, "Autorizando con ARCA…" (FE-11): el ViewModel no sabe de antemano si la
+    /// facturación está activa, pero si el servidor tarda es porque está esperando a ARCA. No usa el círculo de carga del
+    /// encabezado (R12 lo reserva sin leyenda): es un renglón fijo bajo el total, para que aparecer no mueva nada.
+    /// </summary>
+    [ObservableProperty]
+    private string _textoCobroEnCurso = string.Empty;
+
+    /// <summary>
+    /// Aviso no bloqueante del resultado fiscal de la última venta (FE-22): confirmación de la factura o contingencia.
+    /// Sobrevive al vaciado del ticket para que el cajero lo lea con el siguiente cliente; se cierra con la ✕ o al iniciar
+    /// el próximo cobro.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MostrarAvisoFiscal))]
+    private string _avisoFiscal = string.Empty;
+
+    /// <summary>El aviso fiscal es una contingencia o un rechazo (franja de advertencia) y no una factura autorizada.</summary>
+    [ObservableProperty]
+    private bool _avisoFiscalEsAdvertencia;
+
+    public bool MostrarAvisoFiscal => AvisoFiscal.Length > 0;
+
+    /// <summary>Espera tras la cual el cobro en curso pasa a decir "Autorizando con ARCA…".</summary>
+    public TimeSpan EsperaTextoAutorizacion { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// Presupuesto del que viene el ticket (RF-12), o <c>null</c> si es una venta común. Con un presupuesto cargado el cobro
@@ -568,6 +596,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
             }
 
             IsBusy = true;
+            CerrarAvisoFiscal();
             var crearVentaDto = new CrearVentaDto
             {
                 IdTurno = turno.IdTurno,
@@ -580,10 +609,11 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 Pagos = pagos
             };
 
-            var (completado, _) = await _accesoDatos.EjecutarEnFilaAsync(token => _ventaService.RegistrarVentaAsync(crearVentaDto, token));
+            var (completado, venta) = await RegistrarConLeyendaAsync(crearVentaDto);
             if (completado)
             {
                 VaciarTicket();
+                AvisarResultadoFiscal(venta?.DatosFiscales);
             }
         }
         catch (ValidationException ex)
@@ -594,6 +624,24 @@ public partial class PosViewModel : ObservableObject, IDisposable
         {
             // Otra terminal vendió o modificó los mismos artículos: el ticket se conserva para reintentar.
             _dialogService.MostrarAlerta("Datos actualizados por otra terminal", ex.Message);
+        }
+        catch (TerminalSinPuntoVentaException ex)
+        {
+            // FE-10: error de configuración, no de red. Se rechaza antes de confirmar y el ticket se conserva.
+            _dialogService.MostrarAlerta(
+                "Terminal sin punto de venta",
+                $"La terminal {ex.NombreTerminal} no tiene punto de venta fiscal asignado. " +
+                "Un Gerente debe asignarlo en Ajustes > Facturación electrónica.");
+        }
+        catch (ReceptorNoIdentificadoException ex)
+        {
+            // FE-20: el total alcanza el tope de Consumidor Final anónimo. El ticket se conserva para elegir el cliente.
+            _dialogService.MostrarAlerta(
+                "Identifique al cliente",
+                string.Create(
+                    CulturaArgentina,
+                    $"El total ({ex.Total:C2}) alcanza el tope de {ex.Tope:C2} para vender a un Consumidor Final sin identificar. ") +
+                "Seleccione un cliente con DNI, CUIL o CUIT (F4 o el botón Cambiar) y vuelva a cobrar.");
         }
         catch (DomainException ex)
         {
@@ -610,6 +658,93 @@ public partial class PosViewModel : ObservableObject, IDisposable
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Registra la venta mostrando la leyenda del cobro: "Registrando venta…" y, pasada
+    /// <see cref="EsperaTextoAutorizacion"/>, "Autorizando con ARCA…". La espera de hasta 12 s (FE-11) corre en la fila de
+    /// acceso a datos, fuera del hilo de la UI (Ley 4).
+    /// </summary>
+    private async Task<(bool Completado, VentaResponseDto? Venta)> RegistrarConLeyendaAsync(CrearVentaDto crearVentaDto)
+    {
+        using var cancelarLeyenda = new CancellationTokenSource();
+        TextoCobroEnCurso = "Registrando venta…";
+        var cambioDeLeyenda = CambiarLeyendaAAutorizandoAsync(cancelarLeyenda.Token);
+        try
+        {
+            var (completado, venta) = await _accesoDatos.EjecutarEnFilaAsync(
+                token => _ventaService.RegistrarVentaAsync(crearVentaDto, token));
+            return (completado, venta);
+        }
+        finally
+        {
+            await cancelarLeyenda.CancelAsync();
+            await cambioDeLeyenda;
+            TextoCobroEnCurso = string.Empty;
+        }
+    }
+
+    private async Task CambiarLeyendaAAutorizandoAsync(CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(EsperaTextoAutorizacion, token);
+            TextoCobroEnCurso = "Autorizando con ARCA…";
+        }
+        catch (OperationCanceledException)
+        {
+            // El cobro terminó antes de la espera: no hubo espera a ARCA que mostrar.
+        }
+    }
+
+    /// <summary>
+    /// FE-22: informa el resultado fiscal sin bloquear. Sin datos fiscales (facturación inactiva) no hay nada que avisar.
+    /// Cualquier estado distinto de autorizado es una contingencia: la venta ya está registrada (RF-17) y se imprimió el
+    /// comprobante "No válido como factura"; la factura se emite o concilia desde la Consola Fiscal.
+    /// </summary>
+    private void AvisarResultadoFiscal(DatosFiscalesTicketDto? datosFiscales)
+    {
+        if (datosFiscales is null)
+        {
+            return;
+        }
+
+        var comprobante = datosFiscales.Comprobante;
+        switch (comprobante.Estado)
+        {
+            case EstadoComprobanteFiscalEnum.Autorizado:
+                AvisoFiscalEsAdvertencia = false;
+                AvisoFiscal = $"{NombreDelTipo(comprobante.TipoComprobante)} N.º {comprobante.NumeroFormateado} · CAE {comprobante.Cae}";
+                break;
+
+            case EstadoComprobanteFiscalEnum.Rechazado:
+                var motivo = string.IsNullOrWhiteSpace(comprobante.MotivoUltimoError)
+                    ? "sin motivo informado"
+                    : comprobante.MotivoUltimoError.Trim().TrimEnd('.');
+                AvisoFiscalEsAdvertencia = true;
+                AvisoFiscal = $"ARCA rechazó el comprobante: {motivo}. Corrija los datos del cliente y reintente desde la Consola Fiscal.";
+                break;
+
+            default:
+                AvisoFiscalEsAdvertencia = true;
+                AvisoFiscal = "La venta se registró. ARCA no respondió: se imprimió un comprobante no válido como factura " +
+                    "y la factura se emitirá desde la Consola Fiscal.";
+                break;
+        }
+    }
+
+    private static string NombreDelTipo(TipoComprobanteFiscalEnum tipo) => tipo switch
+    {
+        TipoComprobanteFiscalEnum.FacturaA => "Factura A",
+        TipoComprobanteFiscalEnum.FacturaB => "Factura B",
+        TipoComprobanteFiscalEnum.FacturaC => "Factura C",
+        _ => "Comprobante"
+    };
+
+    [RelayCommand]
+    public void CerrarAvisoFiscal()
+    {
+        AvisoFiscal = string.Empty;
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -6,9 +7,11 @@ using NSubstitute.ExceptionExtensions;
 using Retail.App.Navegacion;
 using Retail.App.Services;
 using Retail.App.ViewModels;
+using Retail.App.ViewModels.Fiscal;
 using Retail.App.Views.Dev;
 using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Backups;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
 using Xunit;
@@ -138,11 +141,22 @@ public class MainViewModelTests
     {
         var vm = CrearConRol(RolUsuarioEnum.Gerente);
 
-        // La consola fiscal sigue siendo un módulo en construcción: su vista se configura al navegar
+        // Copias y Restauraciones comparten la vista de respaldos: cada una la configura al navegar
+        vm.IrAPaginaCommand.Execute("copias");
+
+        Type vista = typeof(BackupView);
+        _navigationMock.Received(1).NavigateTo(vista, Arg.Is<Action<object>?>(configurar => configurar != null));
+    }
+
+    [Fact]
+    public void IrAPaginaCommand_ConsolaFiscalParaElGerente_AbreLaConsolaSinConfiguracion()
+    {
+        var vm = CrearConRol(RolUsuarioEnum.Gerente);
+
         vm.IrAPaginaCommand.Execute("fiscal");
 
-        Type vista = typeof(ModuloEnConstruccionView);
-        _navigationMock.Received(1).NavigateTo(vista, Arg.Is<Action<object>?>(configurar => configurar != null));
+        Type vista = typeof(ConsolaFiscalView);
+        _navigationMock.Received(1).NavigateTo(vista, Arg.Is<Action<object>?>(configurar => configurar == null));
     }
 
     [Theory]
@@ -171,8 +185,8 @@ public class MainViewModelTests
 
     [Theory]
     [InlineData(RolUsuarioEnum.Cajero, "F4", true, typeof(ClientesView))]
-    [InlineData(RolUsuarioEnum.Cajero, "F9", false, typeof(ModuloEnConstruccionView))]
-    [InlineData(RolUsuarioEnum.Gerente, "F9", true, typeof(ModuloEnConstruccionView))]
+    [InlineData(RolUsuarioEnum.Cajero, "F9", false, typeof(ConsolaFiscalView))]
+    [InlineData(RolUsuarioEnum.Gerente, "F9", true, typeof(ConsolaFiscalView))]
     [InlineData(RolUsuarioEnum.Administrador, "F1", false, typeof(PosView))]
     [InlineData(RolUsuarioEnum.Gerente, "F12", false, typeof(PosView))]
     public void AbrirPorAtajo_SegunElRol_AtiendeSoloLoQueLaPoliticaPermite(RolUsuarioEnum rol, string atajo, bool atendido, Type vista)
@@ -533,5 +547,175 @@ public class MainViewModelTests
         // Assert
         await act.Should().NotThrowAsync();
         vm.MostrarAvisoRestauracion.Should().BeFalse();
+    }
+
+    // ------------------------------------------------------------------ //
+    // Indicador de salud del servicio fiscal (FE-31, IU-07)               //
+    // ------------------------------------------------------------------ //
+
+    private (MainViewModel Vm, IConfiguracionComercialService Configuracion, IFiscalService Fiscal) CrearConSaludFiscal(
+        RolUsuarioEnum rol,
+        string? cuit,
+        bool servicioResponde = true)
+    {
+        var configuracion = Substitute.For<IConfiguracionComercialService>();
+        configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+        {
+            CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+            CuitEmisor = cuit,
+            TopeConsumidorFinalAnonimo = 417288m
+        });
+
+        var fiscal = Substitute.For<IFiscalService>();
+        fiscal.VerificarServicioAsync(Arg.Any<CancellationToken>()).Returns(servicioResponde);
+
+        var proveedor = Substitute.For<IServiceProvider>();
+        proveedor.GetService(typeof(IConfiguracionComercialService)).Returns(configuracion);
+        proveedor.GetService(typeof(IFiscalService)).Returns(fiscal);
+        var scope = Substitute.For<IServiceScope>();
+        scope.ServiceProvider.Returns(proveedor);
+        _scopeFactoryMock.CreateScope().Returns(scope);
+
+        return (CrearConRol(rol), configuracion, fiscal);
+    }
+
+    private static async Task EsperarAsync(Func<bool> condicion)
+    {
+        var limite = DateTime.UtcNow.AddSeconds(5);
+        while (!condicion() && DateTime.UtcNow < limite)
+        {
+            await Task.Delay(10);
+        }
+
+        condicion().Should().BeTrue("la condición debía cumplirse antes de 5 segundos");
+    }
+
+    [Fact]
+    public void SaludFiscal_AntesDelPrimerSondeo_NoMuestraElIndicador()
+    {
+        var vm = CrearConRol(RolUsuarioEnum.Gerente);
+
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.Desconocido);
+        vm.MostrarSaludFiscal.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ActualizarSaludFiscalAsync_SinCuitCargado_QuedaInactivaSinConsultarAArca()
+    {
+        var (vm, _, fiscal) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: null);
+
+        await vm.ActualizarSaludFiscalAsync();
+
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.Inactivo);
+        vm.TextoSaludFiscal.Should().Be("Facturación inactiva");
+        vm.MostrarSaludFiscal.Should().BeTrue();
+        await fiscal.DidNotReceiveWithAnyArgs().VerificarServicioAsync(default);
+    }
+
+    [Fact]
+    public async Task ActualizarSaludFiscalAsync_ElServicioResponde_QuedaDisponible()
+    {
+        var (vm, _, _) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786");
+
+        await vm.ActualizarSaludFiscalAsync();
+
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.Disponible);
+        vm.TextoSaludFiscal.Should().Be("Servicio fiscal disponible");
+        vm.DetalleSaludFiscal.Should().Contain("Última verificación");
+    }
+
+    [Fact]
+    public async Task ActualizarSaludFiscalAsync_ElServicioNoResponde_QuedaNoDisponibleYExplicaLaContingencia()
+    {
+        var (vm, _, _) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786", servicioResponde: false);
+
+        await vm.ActualizarSaludFiscalAsync();
+
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.NoDisponible);
+        vm.TextoSaludFiscal.Should().Be("Servicio fiscal no disponible");
+        vm.DetalleSaludFiscal.Should().Contain("contingencia");
+    }
+
+    [Fact]
+    public async Task ActualizarSaludFiscalAsync_LaVerificacionLanza_SeConsideraNoDisponible()
+    {
+        var (vm, _, fiscal) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786");
+        fiscal.VerificarServicioAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("sidecar caído"));
+
+        await vm.ActualizarSaludFiscalAsync();
+
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.NoDisponible);
+    }
+
+    [Fact]
+    public async Task ActualizarSaludFiscalAsync_NoSePuedeLeerLaConfiguracion_ConservaElEstadoYNoLanza()
+    {
+        var (vm, configuracion, _) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786");
+        await vm.ActualizarSaludFiscalAsync();
+        configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("sin base"));
+
+        var act = async () => await vm.ActualizarSaludFiscalAsync();
+
+        await act.Should().NotThrowAsync();
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.Disponible);
+    }
+
+    [Fact]
+    public async Task ActualizarSaludFiscalAsync_TokenCancelado_Lanza()
+    {
+        var (vm, _, _) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786");
+        using var cancelacion = new CancellationTokenSource();
+        await cancelacion.CancelAsync();
+
+        var act = async () => await vm.ActualizarSaludFiscalAsync(cancelacion.Token);
+
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.Desconocido);
+    }
+
+    [Fact]
+    public async Task MostrarSaludFiscal_Administrador_NoSeMuestra()
+    {
+        var (vm, _, _) = CrearConSaludFiscal(RolUsuarioEnum.Administrador, cuit: "20123456786");
+
+        await vm.ActualizarSaludFiscalAsync();
+
+        vm.MostrarSaludFiscal.Should().BeFalse("el Administrador no opera el negocio");
+    }
+
+    [Fact]
+    public async Task SessionChanged_InicioDeSesionDeUnGerente_SondeaLaSaludAlIniciar()
+    {
+        var (vm, _, _) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786");
+
+        _sessionMock.SessionChanged += Raise.Event<Action>();
+
+        await EsperarAsync(() => vm.EstadoServicioFiscal == EstadoServicioFiscal.Disponible);
+    }
+
+    [Fact]
+    public async Task SessionChanged_CierreDeSesion_OcultaElIndicador()
+    {
+        var (vm, _, _) = CrearConSaludFiscal(RolUsuarioEnum.Gerente, cuit: "20123456786");
+        await vm.ActualizarSaludFiscalAsync();
+        vm.MostrarSaludFiscal.Should().BeTrue();
+
+        _sessionMock.EstaAutenticado.Returns(false);
+        _sessionMock.SessionChanged += Raise.Event<Action>();
+
+        vm.EstadoServicioFiscal.Should().Be(EstadoServicioFiscal.Desconocido);
+        vm.MostrarSaludFiscal.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(RolUsuarioEnum.Gerente, 1)]
+    [InlineData(RolUsuarioEnum.Cajero, 0)]
+    public void AbrirConsolaFiscalCommand_SegunElRol_SoloNavegaElGerente(RolUsuarioEnum rol, int navegaciones)
+    {
+        var vm = CrearConRol(rol);
+
+        vm.AbrirConsolaFiscalCommand.Execute(null);
+
+        DebeHaberNavegadoA(typeof(ConsolaFiscalView), navegaciones);
     }
 }

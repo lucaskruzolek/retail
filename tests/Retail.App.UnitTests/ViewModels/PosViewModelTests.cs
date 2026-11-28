@@ -698,7 +698,6 @@ public class PosViewModelTests
                 Subtotal = 5000m,
                 Descuento = 0m,
                 Total = 5000m,
-                EstadoFiscal = EstadoFiscalEnum.NoAplica,
                 Items = new List<DetalleVentaDto>(),
                 Pagos = pagos
             });
@@ -1425,7 +1424,6 @@ public class PosViewModelTests
                 Subtotal = total,
                 Descuento = 0m,
                 Total = total,
-                EstadoFiscal = EstadoFiscalEnum.NoAplica,
                 Items = new List<DetalleVentaDto>(),
                 Pagos = new List<PagoVentaDto>()
             });
@@ -1542,7 +1540,6 @@ public class PosViewModelTests
                 Subtotal = 5000m,
                 Descuento = 0m,
                 Total = 5000m,
-                EstadoFiscal = EstadoFiscalEnum.NoAplica,
                 Items = new List<DetalleVentaDto>(),
                 Pagos = new List<PagoVentaDto>()
             });
@@ -1899,7 +1896,6 @@ public class PosViewModelTests
                 Subtotal = total,
                 Descuento = 0m,
                 Total = total,
-                EstadoFiscal = EstadoFiscalEnum.NoAplica,
                 Items = new List<DetalleVentaDto>(),
                 Pagos = new List<PagoVentaDto>()
             });
@@ -1927,7 +1923,6 @@ public class PosViewModelTests
                 Subtotal = 5000m,
                 Descuento = 0m,
                 Total = 5000m,
-                EstadoFiscal = EstadoFiscalEnum.NoAplica,
                 Items = new List<DetalleVentaDto>(),
                 Pagos = new List<PagoVentaDto>()
             });

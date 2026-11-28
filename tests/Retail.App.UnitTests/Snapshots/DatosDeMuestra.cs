@@ -4,6 +4,7 @@ using Retail.App.Services;
 using Retail.App.ViewModels.Terminales;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Terminales;
@@ -174,6 +175,49 @@ internal static class DatosDeMuestra
             Presupuesto(118, "Útiles para el taller de arte y manualidades del turno tarde, segundo cuatrimestre", new DateTime(2026, 10, 20, 11, 0, 0, DateTimeKind.Utc), new DateOnly(2026, 11, 4), "Instituto Superior de Formación Docente N.º 9", 412300m, EstadoPresupuestoEnum.Pendiente, false, 18),
             Presupuesto(117, null, new DateTime(2026, 10, 15, 15, 20, 0, DateTimeKind.Utc), new DateOnly(2026, 10, 30), "Distribuidora Sur S.R.L.", 27800m, EstadoPresupuestoEnum.Convertido, false, 2)
         ];
+    }
+
+    /// <summary>
+    /// Comprobantes de la Consola Fiscal: un incierto (con número, no se sabe si ARCA lo autorizó), un pendiente de emisión
+    /// (sin número), un rechazado con un motivo largo que se recorta y un autorizado que quedó a la vista tras un reintento.
+    /// </summary>
+    public static IReadOnlyList<ComprobanteFiscalDto> ComprobantesNoAutorizados()
+    {
+        return
+        [
+            ComprobanteFiscal(1042, 5231, EstadoComprobanteFiscalEnum.Incierto, 1873, "Marcela Benítez", 18450m, "Tiempo de espera agotado al consultar a ARCA", 2, new DateTime(2026, 11, 26, 14, 12, 0, DateTimeKind.Utc)),
+            ComprobanteFiscal(1043, 5236, EstadoComprobanteFiscalEnum.PendienteDeEmision, null, null, 4900m, "No hay conexión con el servicio fiscal", 1, new DateTime(2026, 11, 26, 15, 40, 0, DateTimeKind.Utc)),
+            ComprobanteFiscal(1038, 5219, EstadoComprobanteFiscalEnum.Rechazado, null, "Papelera San Martín S.R.L.", 96750m, "ARCA rechazó el comprobante: el documento del receptor no figura en el padrón de contribuyentes (código 10015)", 3, new DateTime(2026, 11, 25, 12, 5, 0, DateTimeKind.Utc)),
+            ComprobanteFiscal(1035, 5210, EstadoComprobanteFiscalEnum.Autorizado, 1871, "Escuela N.º 12 Domingo F. Sarmiento", 184110m, null, 2, new DateTime(2026, 11, 25, 9, 30, 0, DateTimeKind.Utc))
+        ];
+    }
+
+    private static ComprobanteFiscalDto ComprobanteFiscal(
+        int id,
+        int idVenta,
+        EstadoComprobanteFiscalEnum estado,
+        int? numero,
+        string? cliente,
+        decimal importe,
+        string? motivo,
+        int intentos,
+        DateTime fechaVenta)
+    {
+        return new ComprobanteFiscalDto
+        {
+            IdComprobante = id,
+            IdVenta = idVenta,
+            TipoComprobante = TipoComprobanteFiscalEnum.FacturaB,
+            PuntoVenta = 3,
+            NumeroComprobante = numero,
+            Estado = estado,
+            Cae = estado == EstadoComprobanteFiscalEnum.Autorizado ? "70123456789012" : null,
+            ImporteTotal = importe,
+            MotivoUltimoError = motivo,
+            CantidadIntentos = intentos,
+            FechaVenta = fechaVenta,
+            ClienteNombre = cliente
+        };
     }
 
     /// <summary>Nombre del cliente del ticket en las capturas del selector "Recuperar presupuesto".</summary>

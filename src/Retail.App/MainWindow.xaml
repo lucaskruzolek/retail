@@ -228,6 +228,57 @@
                             BorderThickness="0,1,0,0"
                             Padding="8,10">
                         <StackPanel>
+                            <!-- Salud del servicio fiscal (FE-31, IU-07): el color del ícono dice si ARCA responde (verde), si las ventas
+                                 quedan en contingencia (ámbar) o si la facturación está inactiva (gris). El detalle va en el tooltip, que
+                                 se muestra también con el menú expandido. Un clic abre la Consola fiscal (solo el Gerente entra). -->
+                            <Button Margin="0,0,0,8"
+                                    Command="{Binding AbrirConsolaFiscalCommand}"
+                                    Style="{StaticResource SidebarItemButtonStyle}"
+                                    Visibility="{Binding MostrarSaludFiscal, Converter={StaticResource BoolToVisConverter}}"
+                                    AutomationProperties.Name="{Binding TextoSaludFiscal}">
+                                <Button.ToolTip>
+                                    <ToolTip Style="{StaticResource SidebarToolTipStyle}">
+                                        <StackPanel MaxWidth="280">
+                                            <TextBlock Text="{Binding TextoSaludFiscal}" FontWeight="SemiBold" Margin="0,0,0,2" />
+                                            <TextBlock Text="{Binding DetalleSaludFiscal}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </ToolTip>
+                                </Button.ToolTip>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <iconPacks:PackIconBoxIcons Grid.Column="0"
+                                                                Kind="RegularReceipt"
+                                                                Width="20"
+                                                                Height="20"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center">
+                                        <iconPacks:PackIconBoxIcons.Style>
+                                            <Style TargetType="iconPacks:PackIconBoxIcons">
+                                                <Setter Property="Foreground" Value="{DynamicResource SidebarTextMutedBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EstadoServicioFiscal}" Value="Disponible">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding EstadoServicioFiscal}" Value="NoDisponible">
+                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </iconPacks:PackIconBoxIcons.Style>
+                                    </iconPacks:PackIconBoxIcons>
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding TextoSaludFiscal}"
+                                               FontSize="12"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}"
+                                               Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BoolToVisConverter}}" />
+                                </Grid>
+                            </Button>
+
                             <!-- Ayuda y Soporte: acceso fijo para todos los roles con atajo Ctrl+H -->
                             <Button Margin="0,0,0,8"
                                     Command="{Binding AbrirAyudaCommand}">

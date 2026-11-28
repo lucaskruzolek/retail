@@ -3,6 +3,7 @@ using Retail.App.UnitTests.Helpers;
 using Retail.App.ViewModels.Articulos;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Proveedores;
+using Retail.Domain.Enums;
 using Xunit;
 
 namespace Retail.App.UnitTests.ViewModels;
@@ -772,6 +773,128 @@ public class ArticuloFormViewModelTests
         dto.CostoReposicion.Should().Be(12.5m);
         dto.IdCatalogoProveedor.Should().BeNull();
         dto.EsServicio.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ConfigurarAlta_PorDefecto_ElIvaEs21PorCiento()
+    {
+        // Act
+        _sut.ConfigurarAlta(_categorias, _marcas);
+
+        // Assert
+        _sut.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado21);
+        _sut.OpcionesTratamientoIva.Select(o => o.Valor).Should().Equal(
+            TratamientoIvaEnum.Gravado21,
+            TratamientoIvaEnum.Gravado10_5,
+            TratamientoIvaEnum.Exento);
+    }
+
+    [Fact]
+    public void ObtenerCrearDto_ConIvaExento_EnviaElTratamiento()
+    {
+        // Arrange
+        _sut.ConfigurarAlta(_categorias, _marcas);
+        _sut.Descripcion = "Libro de cuentos";
+        _sut.TratamientoIva = TratamientoIvaEnum.Exento;
+
+        // Act
+        var dto = _sut.ObtenerCrearDto();
+
+        // Assert
+        dto.TratamientoIva.Should().Be(TratamientoIvaEnum.Exento);
+        _sut.TratamientoIvaACambiar.Should().BeNull("en el alta el IVA viaja en el DTO de creación");
+    }
+
+    [Fact]
+    public void TratamientoIvaACambiar_EdicionSinCambio_EsNulo()
+    {
+        // Arrange
+        var articulo = new ArticuloDto
+        {
+            IdArticulo = 10,
+            Descripcion = "Cuaderno Espiral A4",
+            CostoReposicion = 100m,
+            PorcentajeGanancia = 40m,
+            PrecioVenta = 140m,
+            StockActual = 0,
+            StockMinimo = 0,
+            EsServicio = false,
+            TratamientoIva = TratamientoIvaEnum.Gravado10_5
+        };
+
+        // Act
+        _sut.ConfigurarEdicion(articulo, [], _categorias, _marcas);
+
+        // Assert
+        _sut.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado10_5);
+        _sut.TratamientoIvaACambiar.Should().BeNull();
+    }
+
+    [Fact]
+    public void TratamientoIvaACambiar_EdicionConCambio_DevuelveElNuevoTratamiento()
+    {
+        // Arrange
+        _sut.ConfigurarEdicion(ArticuloConCosto(100m), [], _categorias, _marcas);
+
+        // Act
+        _sut.TratamientoIva = TratamientoIvaEnum.Exento;
+
+        // Assert
+        _sut.TratamientoIvaACambiar.Should().Be(TratamientoIvaEnum.Exento);
+    }
+
+    [Fact]
+    public void ConfirmarTratamientoIvaAplicado_DespuesDelCambio_NoVuelveAPedirloEnUnReintento()
+    {
+        // Arrange
+        _sut.ConfigurarEdicion(ArticuloConCosto(100m), [], _categorias, _marcas);
+        _sut.TratamientoIva = TratamientoIvaEnum.Gravado10_5;
+
+        // Act
+        _sut.ConfirmarTratamientoIvaAplicado();
+
+        // Assert
+        _sut.TratamientoIvaACambiar.Should().BeNull();
+    }
+
+    [Fact]
+    public void TratamientoIvaEditable_PresentacionDerivada_EstaDeshabilitadoYMuestraElDelOrigen()
+    {
+        // Arrange
+        var derivada = new ArticuloDto
+        {
+            IdArticulo = 8,
+            Descripcion = "Libro (unidad)",
+            IdArticuloOrigen = 7,
+            UnidadesPorOrigen = 10,
+            CostoReposicion = 100m,
+            PorcentajeGanancia = 40m,
+            PrecioVenta = 140m,
+            StockActual = 0,
+            StockMinimo = 0,
+            EsServicio = false,
+            TratamientoIva = TratamientoIvaEnum.Exento
+        };
+
+        // Act
+        _sut.ConfigurarEdicion(derivada, [], _categorias, _marcas);
+
+        // Assert
+        _sut.TratamientoIvaEditable.Should().BeFalse();
+        _sut.TratamientoIva.Should().Be(TratamientoIvaEnum.Exento);
+        _sut.NotaIvaDerivado.Should().Be("Lo hereda del artículo de origen.");
+        _sut.TratamientoIvaACambiar.Should().BeNull();
+    }
+
+    [Fact]
+    public void TratamientoIvaEditable_ArticuloDeCompra_EstaHabilitadoYSinNota()
+    {
+        // Act
+        _sut.ConfigurarEdicion(ArticuloConCosto(100m), [], _categorias, _marcas);
+
+        // Assert
+        _sut.TratamientoIvaEditable.Should().BeTrue();
+        _sut.NotaIvaDerivado.Should().BeNull();
     }
 
     private static ArticuloDto PresentacionDerivada()

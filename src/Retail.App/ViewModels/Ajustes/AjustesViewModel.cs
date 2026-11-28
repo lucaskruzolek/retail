@@ -34,6 +34,7 @@ public partial class AjustesViewModel : ObservableObject
         IAyudaDialogService? ayudaDialogService = null,
         IConfiguracionComercialService? configuracionComercial = null,
         ICurrentUserSession? session = null,
+        ITerminalService? terminales = null,
         ILogger<AjustesViewModel>? logger = null)
     {
         _servicioTema = servicioTema ?? throw new ArgumentNullException(nameof(servicioTema));
@@ -42,6 +43,18 @@ public partial class AjustesViewModel : ObservableObject
         _configuracionComercial = configuracionComercial;
         _session = session;
         _logger = logger ?? NullLogger<AjustesViewModel>.Instance;
+
+        // Facturación electrónica (módulo 5.2): solo existe si hay servicios y sesión; cada sección decide si se muestra.
+        if (configuracionComercial is not null && session is not null)
+        {
+            DatosFiscales = new DatosFiscalesViewModel(configuracionComercial, session, _logger);
+            DatosFiscales.DatosGuardados += (_, activa) => PuntosVenta?.InformarFacturacion(activa);
+        }
+
+        if (terminales is not null && session is not null)
+        {
+            PuntosVenta = new TerminalPuntoVentaViewModel(terminales, session, _logger);
+        }
 
         // Se asigna el campo (no la propiedad) para no volver a aplicar ni guardar el tema que ya está vigente.
         _temaOscuro = _preferencias.Tema == TemaVisual.Oscuro;
@@ -130,9 +143,38 @@ public partial class AjustesViewModel : ObservableObject
         }
     }
 
-    /// <summary>Lee la política vigente. Solo si la sección está visible (Gerente).</summary>
+    // ------------------------------------------------------------------ Facturación electrónica (módulo 5.2)
+
+    /// <summary>Datos fiscales del comercio (condición, CUIT, tope). Nulo si no hay servicio o sesión.</summary>
+    public DatosFiscalesViewModel? DatosFiscales { get; }
+
+    /// <summary>Puntos de venta por terminal. Nulo si no hay servicio de terminales o sesión.</summary>
+    public TerminalPuntoVentaViewModel? PuntosVenta { get; }
+
+    public bool MostrarFacturacion => DatosFiscales?.Visible == true;
+
+    public bool MostrarPuntosVenta => PuntosVenta?.Visible == true;
+
+    /// <summary>Lee la política vigente y los datos de facturación. Solo carga lo que el usuario (Gerente) puede ver.</summary>
     [RelayCommand]
     public async Task CargarAsync()
+    {
+        await CargarRedondeoAsync();
+
+        if (DatosFiscales is not null)
+        {
+            await DatosFiscales.CargarAsync();
+            PuntosVenta?.InformarFacturacion(DatosFiscales.FacturacionActiva);
+        }
+
+        if (PuntosVenta is not null)
+        {
+            await PuntosVenta.CargarAsync();
+            PuntosVenta.InformarFacturacion(DatosFiscales?.FacturacionActiva ?? false);
+        }
+    }
+
+    private async Task CargarRedondeoAsync()
     {
         if (!MostrarPrecios || _configuracionComercial is null)
         {

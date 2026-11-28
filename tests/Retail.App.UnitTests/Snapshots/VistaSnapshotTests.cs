@@ -14,6 +14,7 @@ using Retail.App.ViewModels.Articulos;
 using Retail.App.ViewModels.Clientes;
 using Retail.App.ViewModels.Compras;
 using Retail.App.ViewModels.Comun;
+using Retail.App.ViewModels.Fiscal;
 using Retail.App.ViewModels.Listas;
 using Retail.App.ViewModels.Pedidos;
 using Retail.App.ViewModels.Presupuestos;
@@ -25,6 +26,7 @@ using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Presupuestos;
@@ -1038,6 +1040,111 @@ public class VistaSnapshotTests
 
             var dialogo = new AlertaPreciosPresupuestoDialog(viewModel);
             return SnapshotRenderer.Guardar(dialogo, 580, 700, carpeta + "/AlertaPreciosPresupuestoDialog");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    private static ConsolaFiscalViewModel CrearConsolaFiscal(IReadOnlyList<ComprobanteFiscalDto> comprobantes, bool facturacionActiva)
+    {
+        var fiscal = Substitute.For<IFiscalService>();
+        fiscal.ListarNoAutorizadosAsync(Arg.Any<ConsultaComprobantesFiscalesDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ComprobantesFiscalesPaginadosDto
+            {
+                Items = comprobantes,
+                TotalRegistros = comprobantes.Count,
+                PaginaActual = 1,
+                TamanoPagina = 15
+            });
+
+        var configuracion = Substitute.For<IConfiguracionComercialService>();
+        configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+        {
+            CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+            CuitEmisor = facturacionActiva ? "20123456786" : null,
+            TopeConsumidorFinalAnonimo = 417288m
+        });
+
+        var sesion = Substitute.For<ICurrentUserSession>();
+        sesion.EsGerente.Returns(true);
+        sesion.IdUsuario.Returns(1);
+
+        return new ConsolaFiscalViewModel(
+            fiscal,
+            Substitute.For<IVentaService>(),
+            configuracion,
+            sesion,
+            Substitute.For<ILogger<ConsolaFiscalViewModel>>());
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void ConsolaFiscalView_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = CrearConsolaFiscal(DatosDeMuestra.ComprobantesNoAutorizados(), facturacionActiva: true);
+
+            var vista = new ConsolaFiscalView(viewModel);
+            return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/ConsolaFiscalView", () => viewModel.Comprobantes.Count > 0);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void ConsolaFiscalView_ConLoteEnCursoYFacturacionInactiva_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = CrearConsolaFiscal(DatosDeMuestra.ComprobantesNoAutorizados(), facturacionActiva: false);
+
+            var vista = new ConsolaFiscalView(viewModel);
+            var progresoMostrado = false;
+            return SnapshotRenderer.Guardar(
+                vista,
+                1366,
+                768,
+                carpeta + "/ConsolaFiscalView_Aviso",
+                () =>
+                {
+                    if (viewModel.Comprobantes.Count == 0)
+                    {
+                        return false;
+                    }
+
+                    // Un lote a mitad de camino sobre los tres primeros, para ver la franja de progreso: se fija una vez y la
+                    // captura espera al ciclo siguiente, para que la vista ya lo haya dibujado.
+                    if (!progresoMostrado)
+                    {
+                        viewModel.ProgresoTotal = 3;
+                        viewModel.ProgresoActual = 1;
+                        viewModel.EstaReintentando = true;
+                        progresoMostrado = true;
+                        return false;
+                    }
+
+                    return true;
+                });
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void ConsolaFiscalView_SinComprobantesPendientes_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = CrearConsolaFiscal([], facturacionActiva: true);
+
+            var vista = new ConsolaFiscalView(viewModel);
+            return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/ConsolaFiscalView_Vacia", () => viewModel.EstaVacio);
         });
 
         VerificarCaptura(ruta, error);
