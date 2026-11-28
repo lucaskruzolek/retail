@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -222,6 +223,103 @@ public class TerminalServiceTests
 
         // Assert
         await act.Should().ThrowAsync<DomainException>().WithMessage("*No se encontró la terminal 3*");
+    }
+
+    // --- AsignarPuntoVentaAsync (FE-10) ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task AsignarPuntoVentaAsync_PorUnGerente_AsignaGuardaYDevuelveElPuntoDeVenta()
+    {
+        // Arrange
+        var terminal = NuevaTerminal(3, "Mostrador 1", "PC-1");
+        _terminales.GetByIdAsync(3, Arg.Any<CancellationToken>()).Returns(terminal);
+        _terminales.FindAsync(Arg.Any<Expression<Func<Terminal, bool>>>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        // Act
+        var dto = await _sut.AsignarPuntoVentaAsync(IdGerente, 3, 7);
+
+        // Assert
+        terminal.PuntoVenta.Should().Be(7);
+        dto.PuntoVenta.Should().Be(7);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AsignarPuntoVentaAsync_PorUnCajero_LanzaOperacionNoAutorizadaSinGuardar()
+    {
+        // Act
+        var act = async () => await _sut.AsignarPuntoVentaAsync(IdCajero, 3, 7);
+
+        // Assert
+        await act.Should().ThrowAsync<OperacionNoAutorizadaException>();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task AsignarPuntoVentaAsync_TerminalInexistente_LanzaDomainException()
+    {
+        // Arrange
+        _terminales.GetByIdAsync(3, Arg.Any<CancellationToken>()).Returns((Terminal?)null);
+
+        // Act
+        var act = async () => await _sut.AsignarPuntoVentaAsync(IdGerente, 3, 7);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*No se encontró la terminal 3*");
+    }
+
+    [Fact]
+    public async Task AsignarPuntoVentaAsync_OtraTerminalYaLoUsa_LanzaDomainExceptionConSuNombreSinGuardar()
+    {
+        // Arrange
+        var terminal = NuevaTerminal(3, "Mostrador 1", "PC-1");
+        var otra = NuevaTerminal(4, "Mostrador 2", "PC-2");
+        otra.AsignarPuntoVenta(7);
+        _terminales.GetByIdAsync(3, Arg.Any<CancellationToken>()).Returns(terminal);
+        _terminales.FindAsync(Arg.Any<Expression<Func<Terminal, bool>>>(), Arg.Any<CancellationToken>()).Returns([otra]);
+
+        // Act
+        var act = async () => await _sut.AsignarPuntoVentaAsync(IdGerente, 3, 7);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*Mostrador 2*");
+        terminal.PuntoVenta.Should().BeNull();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task AsignarPuntoVentaAsync_PuntoDeVentaFueraDeRango_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        var terminal = NuevaTerminal(3, "Mostrador 1", "PC-1");
+        _terminales.GetByIdAsync(3, Arg.Any<CancellationToken>()).Returns(terminal);
+        _terminales.FindAsync(Arg.Any<Expression<Func<Terminal, bool>>>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        // Act
+        var act = async () => await _sut.AsignarPuntoVentaAsync(IdGerente, 3, 100_000);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task AsignarPuntoVentaAsync_ElIndiceUnicoRechazaElGuardado_TraduceAlMensajeDeLaTerminalEnUso()
+    {
+        // Arrange: dos Gerentes lo asignan a la vez; el chequeo previo no vio la otra asignación.
+        var terminal = NuevaTerminal(3, "Mostrador 1", "PC-1");
+        _terminales.GetByIdAsync(3, Arg.Any<CancellationToken>()).Returns(terminal);
+        _terminales.FindAsync(Arg.Any<Expression<Func<Terminal, bool>>>(), Arg.Any<CancellationToken>()).Returns([]);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new RestriccionDeUnicidadException());
+
+        // Act
+        var act = async () => await _sut.AsignarPuntoVentaAsync(IdGerente, 3, 7);
+
+        // Assert
+        var excepcion = await act.Should().ThrowAsync<DomainException>();
+        excepcion.WithMessage("*punto de venta 7*");
+        excepcion.And.InnerException.Should().BeOfType<RestriccionDeUnicidadException>();
+        _unitOfWork.Received(1).DescartarCambios();
     }
 
     private void RegistrarUsuario(int id, RolUsuarioEnum rol)

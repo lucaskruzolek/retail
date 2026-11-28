@@ -1,4 +1,5 @@
 using Retail.Application.DTOs.Articulos;
+using Retail.Domain.Enums;
 
 namespace Retail.Application.Interfaces.Services;
 
@@ -31,6 +32,13 @@ public interface IInventarioService
     Task<IReadOnlyList<AlertaStockDto>> ObtenerAlertasStockMinimoAsync(CancellationToken cancellationToken = default);
 
     Task ActualizarCostoYPrecioAsync(int idArticulo, decimal nuevoCostoReposicion, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cambia el tratamiento de IVA de un artículo (FE-06) y lo propaga a sus presentaciones derivadas (FE-08). Una
+    /// presentación derivada no puede cambiarlo por sí misma: se cambia en su origen.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.DomainException">El artículo no existe, es una presentación derivada o el tratamiento no es válido.</exception>
+    Task CambiarTratamientoIvaAsync(int idArticulo, TratamientoIvaEnum tratamiento, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Crea una presentación derivada de un artículo de compra (RF-21).

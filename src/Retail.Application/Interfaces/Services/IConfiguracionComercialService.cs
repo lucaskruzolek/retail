@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Fiscal;
 using Retail.Domain.Enums;
 
 namespace Retail.Application.Interfaces.Services;
@@ -22,4 +23,19 @@ public interface IConfiguracionComercialService
     /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
     /// <exception cref="Domain.Exceptions.DomainException">La política no es válida.</exception>
     Task CambiarRedondeoPrecioAsync(int idActor, RedondeoPrecioEnum redondeo, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Datos fiscales del comercio (FE-02, FE-03, FE-20). Si la fila de configuración no existe, los valores por
+    /// defecto del dominio: sin CUIT, y por lo tanto con la facturación inactiva (FE-31).
+    /// </summary>
+    Task<DatosFiscalesComercioDto> ObtenerDatosFiscalesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cambia los datos fiscales del comercio. Solo un Gerente. La condición fiscal y el CUIT no se pueden cambiar
+    /// mientras haya comprobantes sin autorizar (FE-04); el tope de consumidor final sí, siempre.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
+    /// <exception cref="Domain.Exceptions.DomainException">Hay comprobantes sin autorizar y el cambio toca la condición o el CUIT.</exception>
+    /// <exception cref="FluentValidation.ValidationException">Algún dato no es válido.</exception>
+    Task CambiarDatosFiscalesAsync(int idActor, CambiarDatosFiscalesDto dto, CancellationToken cancellationToken = default);
 }

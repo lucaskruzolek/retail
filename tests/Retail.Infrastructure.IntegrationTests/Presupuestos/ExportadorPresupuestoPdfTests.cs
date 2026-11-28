@@ -25,9 +25,7 @@ public class ExportadorPresupuestoPdfTests
     private static readonly TicketPrinterOptions Membrete = new()
     {
         NombreComercio = "LIBRERÍA RETAIL TEST",
-        Direccion = "Calle Falsa 123",
-        Cuit = "30-99887766-5",
-        CondicionIva = "Responsable Inscripto"
+        Direccion = "Calle Falsa 123"
     };
 
     [Fact]
@@ -59,8 +57,8 @@ public class ExportadorPresupuestoPdfTests
         // Assert
         contenido.NombreComercio.Should().Be("LIBRERÍA RETAIL TEST");
         contenido.Direccion.Should().Be("Calle Falsa 123");
-        contenido.Cuit.Should().Be("CUIT: 30-99887766-5");
-        contenido.CondicionIva.Should().Be("Responsable Inscripto");
+        // FE-34: no es un documento fiscal; el CUIT vive en la base y no se imprime en el membrete.
+        contenido.TodosLosTextos().Should().NotContain(texto => texto.Contains("CUIT") || texto.Contains("Responsable Inscripto"));
         contenido.Encabezado.Should().Be("PRESUPUESTO N.º 00000123");
         contenido.FechaEmision.Should().Be("Fecha de emisión: 05/11/2026");
         contenido.ValidoHasta.Should().Be("Válido hasta: 20/11/2026");

@@ -27,4 +27,12 @@ public interface ITerminalService
     /// Cambio de hardware: la terminal existente pasa a ser esta PC y conserva su historial. Solo un Gerente.
     /// </summary>
     Task<TerminalDto> ActivarReemplazoAsync(int idActor, int idTerminal, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asigna el punto de venta fiscal de una terminal (FE-10). Solo un Gerente. Una terminal sin punto de venta no
+    /// puede cobrar cuando la facturación está activa, y dos terminales activas no pueden compartirlo.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
+    /// <exception cref="Domain.Exceptions.DomainException">La terminal no existe, el punto de venta está fuera de rango o ya lo usa otra terminal.</exception>
+    Task<TerminalDto> AsignarPuntoVentaAsync(int idActor, int idTerminal, int puntoVenta, CancellationToken cancellationToken = default);
 }

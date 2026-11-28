@@ -3,17 +3,20 @@ using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Application.Interfaces.Services;
 using Retail.Application.Services;
 using Retail.Application.UnitTests.TestData;
 using Retail.Application.Validators.Ventas;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 using Xunit;
 
 namespace Retail.Application.UnitTests.Services;
@@ -33,6 +36,10 @@ public class VentaServiceTests
     private readonly ITicketPrinterService _ticketPrinterService;
     private readonly IRepository<Presupuesto> _presupuestoRepository;
     private readonly IPresupuestoQueryService _presupuestoQueryService;
+    private readonly IRepository<ConfiguracionComercial> _configuracionRepository;
+    private readonly IRepository<Terminal> _terminalRepository;
+    private readonly IRepository<ComprobanteFiscal> _comprobanteRepository;
+    private readonly IFiscalService _fiscalService;
     private readonly VentaService _sut;
     private readonly TurnoCaja _turno;
 
@@ -47,12 +54,21 @@ public class VentaServiceTests
         _ticketPrinterService = Substitute.For<ITicketPrinterService>();
         _presupuestoRepository = Substitute.For<IRepository<Presupuesto>>();
         _presupuestoQueryService = Substitute.For<IPresupuestoQueryService>();
+        _configuracionRepository = Substitute.For<IRepository<ConfiguracionComercial>>();
+        _terminalRepository = Substitute.For<IRepository<Terminal>>();
+        _comprobanteRepository = Substitute.For<IRepository<ComprobanteFiscal>>();
+        _fiscalService = Substitute.For<IFiscalService>();
 
         _turno = TurnoCaja.Abrir(IdUsuario, idTerminal: 1, saldoInicial: 5000m);
         _turno.Id = IdTurno;
         _turnoRepository.GetByIdAsync(IdTurno, Arg.Any<CancellationToken>()).Returns(_turno);
 
-        _sut = new VentaService(
+        _sut = CrearServicio(TimeSpan.FromSeconds(12));
+    }
+
+    private VentaService CrearServicio(TimeSpan presupuestoEmision)
+    {
+        return new VentaService(
             _articuloRepository,
             _articuloQueryService,
             _ventaRepository,
@@ -63,6 +79,11 @@ public class VentaServiceTests
             _ticketPrinterService,
             _presupuestoRepository,
             _presupuestoQueryService,
+            _configuracionRepository,
+            _terminalRepository,
+            _comprobanteRepository,
+            _fiscalService,
+            new PresupuestoEmisionFiscal(presupuestoEmision),
             RelojDePrueba.EnQuinceDeOctubre());
     }
 
@@ -951,6 +972,582 @@ public class VentaServiceTests
         // Assert
         await act.Should().ThrowAsync<ConflictoDeConcurrenciaException>();
         await _ticketPrinterService.DidNotReceiveWithAnyArgs().ImprimirTicketVentaAsync(default!, default);
+    }
+
+    // ---------- Facturación electrónica en el cobro (FE-10, FE-20, FE-21, FE-30, FE-31, FE-33) ----------
+
+    private const int IdVentaGuardada = 77;
+    private const int PuntoVentaDeLaTerminal = 3;
+
+    private void ConfigurarFacturacion(
+        CondicionFiscalEmisorEnum condicion = CondicionFiscalEmisorEnum.ResponsableInscripto,
+        int? puntoVenta = PuntoVentaDeLaTerminal,
+        decimal tope = 10_000_000m)
+    {
+        var configuracion = new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
+        configuracion.CambiarDatosFiscales(condicion, "20123456786");
+        configuracion.CambiarTopeConsumidorFinalAnonimo(tope);
+        _configuracionRepository.GetByIdAsync(ConfiguracionComercial.IdUnico, Arg.Any<CancellationToken>()).Returns(configuracion);
+
+        var terminal = Terminal.Crear("Mostrador 1", "PC-1");
+        terminal.Id = 1;
+        if (puntoVenta is int pv)
+        {
+            terminal.AsignarPuntoVenta(pv);
+        }
+
+        _terminalRepository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(terminal);
+    }
+
+    /// <summary>La venta recibe su Id recién cuando se guarda: el comprobante depende de ese Id (FE-33).</summary>
+    private Func<Venta?> SimularIdGeneradoAlGuardar()
+    {
+        Venta? ventaPersistida = null;
+        _ventaRepository.AddAsync(Arg.Do<Venta>(v => ventaPersistida = v), Arg.Any<CancellationToken>());
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            ventaPersistida!.Id = IdVentaGuardada;
+            return Task.FromResult(1);
+        });
+        return () => ventaPersistida;
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_SinCuitCargado_NoCreaComprobanteNiUsaTransaccion()
+    {
+        // Arrange: sin fila de configuración con CUIT, la facturación está inactiva (FE-31)
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+
+        // Act
+        await _sut.RegistrarVentaAsync(CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]));
+
+        // Assert
+        await _comprobanteRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().BeginTransactionAsync(default);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _terminalRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default(CancellationToken));
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ConCuit_CreaElComprobantePendienteDentroDeUnaTransaccion()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion();
+        SimularIdGeneradoAlGuardar();
+        ComprobanteFiscal? comprobante = null;
+        await _comprobanteRepository.AddAsync(Arg.Do<ComprobanteFiscal>(c => comprobante = c), Arg.Any<CancellationToken>());
+
+        // Act
+        await _sut.RegistrarVentaAsync(CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]));
+
+        // Assert
+        comprobante.Should().NotBeNull();
+        comprobante!.IdVenta.Should().Be(IdVentaGuardada);
+        comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.PendienteDeEmision);
+        comprobante.TipoComprobante.Should().Be(TipoComprobanteFiscalEnum.FacturaB);
+        comprobante.PuntoVenta.Should().Be(PuntoVentaDeLaTerminal);
+        comprobante.ImporteTotal.Should().Be(3000m);
+        comprobante.Receptor.EsAnonimo.Should().BeTrue();
+        await _unitOfWork.Received(1).BeginTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).CommitTransactionAsync(Arg.Any<CancellationToken>());
+        await _unitOfWork.DidNotReceive().RollbackTransactionAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ClienteResponsableInscriptoConEmisorInscripto_CreaFacturaAConSuCuit()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion();
+        SimularIdGeneradoAlGuardar();
+        var cliente = ClientesDePrueba.Crear(id: IdCliente, razonSocialONombre: "Papelera Sur S.A.");
+        _clienteRepository.GetByIdAsync(IdCliente, false, Arg.Any<CancellationToken>()).Returns(cliente);
+        ComprobanteFiscal? comprobante = null;
+        await _comprobanteRepository.AddAsync(Arg.Do<ComprobanteFiscal>(c => comprobante = c), Arg.Any<CancellationToken>());
+
+        // Act
+        await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 1)], [Pago(MedioPagoEnum.Efectivo, 1500m)], idCliente: IdCliente));
+
+        // Assert
+        comprobante!.TipoComprobante.Should().Be(TipoComprobanteFiscalEnum.FacturaA);
+        comprobante.Receptor.TipoDocumento.Should().Be(TipoDocumentoEnum.Cuit);
+        comprobante.Receptor.NumeroDocumento.Should().Be(cliente.NumeroDocumento);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_EmisorMonotributo_CreaFacturaC()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(CondicionFiscalEmisorEnum.Monotributo);
+        SimularIdGeneradoAlGuardar();
+        ComprobanteFiscal? comprobante = null;
+        await _comprobanteRepository.AddAsync(Arg.Do<ComprobanteFiscal>(c => comprobante = c), Arg.Any<CancellationToken>());
+
+        // Act
+        await _sut.RegistrarVentaAsync(CrearDto([Item(cuaderno, 1)], [Pago(MedioPagoEnum.Efectivo, 1500m)]));
+
+        // Assert
+        comprobante!.TipoComprobante.Should().Be(TipoComprobanteFiscalEnum.FacturaC);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_TerminalSinPuntoDeVenta_LanzaTerminalSinPuntoVentaYNoGuardaNada()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(puntoVenta: null);
+
+        // Act
+        var act = async () => await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]));
+
+        // Assert
+        var excepcion = await act.Should().ThrowAsync<TerminalSinPuntoVentaException>();
+        excepcion.And.NombreTerminal.Should().Be("Mostrador 1");
+        cuaderno.StockActual.Should().Be(8);
+        await AssertNoSeGuardoNadaAsync();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().BeginTransactionAsync(default);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_SinPuntoDeVentaPeroSinCuit_VendeComoSiempre()
+    {
+        // Arrange: FE-10 solo rige con la facturación activa
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        var terminal = Terminal.Crear("Mostrador 1", "PC-1");
+        _terminalRepository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(terminal);
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(CrearDto([Item(cuaderno, 1)], [Pago(MedioPagoEnum.Efectivo, 1500m)]));
+
+        // Assert
+        resultado.Total.Should().Be(1500m);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ConsumidorFinalAnonimoQueAlcanzaElTope_LanzaReceptorNoIdentificadoYNoGuardaNada()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(tope: 3000m);
+
+        // Act
+        var act = async () => await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]));
+
+        // Assert
+        await act.Should().ThrowAsync<ReceptorNoIdentificadoException>();
+        cuaderno.StockActual.Should().Be(8);
+        await AssertNoSeGuardoNadaAsync();
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ClienteIdentificadoConTotalSobreElTope_NoLoRechaza()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(tope: 3000m);
+        SimularIdGeneradoAlGuardar();
+        var cliente = ClientesDePrueba.Crear(id: IdCliente);
+        _clienteRepository.GetByIdAsync(IdCliente, false, Arg.Any<CancellationToken>()).Returns(cliente);
+
+        // Act
+        var act = async () => await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)], idCliente: IdCliente));
+
+        // Assert
+        await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ClienteResponsableInscriptoSinCuitConEmisorInscripto_LanzaDomainExceptionYNoGuardaNada()
+    {
+        // Arrange: un cliente cargado antes de la regla de FE-21 (hoy el dominio no permite crearlo así)
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion();
+        var cliente = ClientesDePrueba.Crear(id: IdCliente, razonSocialONombre: "Papelera Sur S.A.");
+        typeof(Cliente).GetProperty(nameof(Cliente.TipoDocumento))!.SetValue(cliente, TipoDocumentoEnum.Dni);
+        _clienteRepository.GetByIdAsync(IdCliente, false, Arg.Any<CancellationToken>()).Returns(cliente);
+
+        // Act
+        var act = async () => await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 1)], [Pago(MedioPagoEnum.Efectivo, 1500m)], idCliente: IdCliente));
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*CUIT*");
+        await AssertNoSeGuardoNadaAsync();
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_TotalCero_NoCreaComprobanteNiExigeNadaFiscal()
+    {
+        // Arrange: descuento del 100 % (FE-30), terminal sin punto de venta incluida
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(puntoVenta: null);
+
+        var dto = CrearDto([Item(cuaderno, 1)], []) with { Descuento = 1500m };
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(dto);
+
+        // Assert
+        resultado.Total.Should().Be(0m);
+        await _comprobanteRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().BeginTransactionAsync(default);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_FallaElGuardadoDelComprobante_HaceRollbackYDescartaLosCambios()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion();
+        SimularIdGeneradoAlGuardar();
+        _unitOfWork.CommitTransactionAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("falla"));
+
+        // Act
+        var act = async () => await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 1)], [Pago(MedioPagoEnum.Efectivo, 1500m)]));
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        await _unitOfWork.Received(1).RollbackTransactionAsync(Arg.Any<CancellationToken>());
+        _unitOfWork.Received(1).DescartarCambios();
+        await _ticketPrinterService.DidNotReceiveWithAnyArgs().ImprimirTicketVentaAsync(default!, default);
+    }
+
+    // ---------- Emisión fiscal dentro del cobro y ticket fiscal (FE-11, FE-22, RF-17) ----------
+
+    private const string CaeDePrueba = "74123456789012";
+
+    private static ComprobanteFiscalDto ComprobanteDto(
+        EstadoComprobanteFiscalEnum estado,
+        TipoComprobanteFiscalEnum tipo = TipoComprobanteFiscalEnum.FacturaB,
+        decimal importe = 3000m)
+    {
+        bool autorizado = estado == EstadoComprobanteFiscalEnum.Autorizado;
+        return new ComprobanteFiscalDto
+        {
+            IdComprobante = 5,
+            IdVenta = IdVentaGuardada,
+            TipoComprobante = tipo,
+            PuntoVenta = PuntoVentaDeLaTerminal,
+            NumeroComprobante = autorizado || estado == EstadoComprobanteFiscalEnum.Incierto ? 42 : null,
+            Estado = estado,
+            Cae = autorizado ? CaeDePrueba : null,
+            FechaVtoCae = autorizado ? new DateOnly(2026, 10, 25) : null,
+            FechaComprobante = autorizado ? new DateOnly(2026, 10, 15) : null,
+            ImporteTotal = importe,
+            CantidadIntentos = 1
+        };
+    }
+
+    private async Task<VentaResponseDto> CobrarCuadernoConFacturacionAsync(
+        VentaService servicio,
+        CondicionFiscalEmisorEnum condicion = CondicionFiscalEmisorEnum.ResponsableInscripto)
+    {
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(condicion);
+        SimularIdGeneradoAlGuardar();
+
+        return await servicio.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]));
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_EmisionAutorizada_ImprimeElTicketConLosDatosFiscalesYElCae()
+    {
+        // Arrange
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns(ComprobanteDto(EstadoComprobanteFiscalEnum.Autorizado));
+
+        // Act
+        var resultado = await CobrarCuadernoConFacturacionAsync(_sut);
+
+        // Assert
+        resultado.DatosFiscales.Should().NotBeNull();
+        resultado.DatosFiscales!.Comprobante.Cae.Should().Be(CaeDePrueba);
+        resultado.DatosFiscales.Comprobante.NumeroFormateado.Should().Be("00003-00000042");
+        resultado.DatosFiscales.CuitEmisor.Should().Be("20123456786");
+        resultado.DatosFiscales.CondicionFiscalEmisor.Should().Be(CondicionFiscalEmisorEnum.ResponsableInscripto);
+        resultado.DatosFiscales.ReceptorCondicionIva.Should().Be(CondicionIvaEnum.ConsumidorFinal);
+        resultado.DatosFiscales.ReceptorTipoDocumento.Should().BeNull();
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(resultado, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_EmisionAutorizada_LaEmisionOcurreDespuesDeConfirmarYDescartarCambios()
+    {
+        // Arrange
+        var orden = new List<string>();
+        _unitOfWork.When(u => u.CommitTransactionAsync(Arg.Any<CancellationToken>())).Do(_ => orden.Add("commit"));
+        _unitOfWork.When(u => u.DescartarCambios()).Do(_ => orden.Add("descartar"));
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            orden.Add("emitir");
+            return Task.FromResult<ComprobanteFiscalDto?>(ComprobanteDto(EstadoComprobanteFiscalEnum.Autorizado));
+        });
+
+        // Act
+        await CobrarCuadernoConFacturacionAsync(_sut);
+
+        // Assert
+        orden.Should().ContainInOrder("commit", "descartar", "emitir");
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_PresupuestoDeEmisionAgotado_ConfirmaLaVentaEImprimeContingencia()
+    {
+        // Arrange: la emisión no termina nunca; el presupuesto (50 ms) la cancela.
+        var servicio = CrearServicio(TimeSpan.FromMilliseconds(50));
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>()).Returns(async ci =>
+        {
+            await Task.Delay(Timeout.Infinite, ci.Arg<CancellationToken>());
+            return (ComprobanteFiscalDto?)null;
+        });
+        _fiscalService.ObtenerPorVentaAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns(ComprobanteDto(EstadoComprobanteFiscalEnum.Incierto));
+
+        // Act
+        var resultado = await CobrarCuadernoConFacturacionAsync(servicio);
+
+        // Assert
+        resultado.Total.Should().Be(3000m);
+        resultado.DatosFiscales!.Comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.Incierto);
+        resultado.DatosFiscales.Comprobante.Cae.Should().BeNull();
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(resultado, Arg.Any<CancellationToken>());
+        await _fiscalService.Received(1).ObtenerPorVentaAsync(IdVentaGuardada, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_UsuarioCancelaLaEmision_NoLanzaYReleeElEstado()
+    {
+        // Arrange
+        using var cancelacion = new CancellationTokenSource();
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>()).Returns<ComprobanteFiscalDto?>(_ =>
+        {
+            cancelacion.Cancel();
+            throw new OperationCanceledException(cancelacion.Token);
+        });
+        _fiscalService.ObtenerPorVentaAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns(ComprobanteDto(EstadoComprobanteFiscalEnum.PendienteDeEmision));
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion();
+        SimularIdGeneradoAlGuardar();
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]),
+            cancelacion.Token);
+
+        // Assert
+        resultado.DatosFiscales!.Comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.PendienteDeEmision);
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(resultado, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_LaEmisionLanzaUnaExcepcion_ElCobroNoFalla()
+    {
+        // Arrange
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns<ComprobanteFiscalDto?>(_ => throw new InvalidOperationException("falla inesperada"));
+        _fiscalService.ObtenerPorVentaAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns(ComprobanteDto(EstadoComprobanteFiscalEnum.PendienteDeEmision));
+
+        // Act
+        var resultado = await CobrarCuadernoConFacturacionAsync(_sut);
+
+        // Assert
+        resultado.Total.Should().Be(3000m);
+        resultado.DatosFiscales!.Comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.PendienteDeEmision);
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(resultado, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_NiLaEmisionNiLaRelecturaResponden_ImprimeConElComprobanteRecienGuardado()
+    {
+        // Arrange
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns<ComprobanteFiscalDto?>(_ => throw new InvalidOperationException("falla"));
+        _fiscalService.ObtenerPorVentaAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns<ComprobanteFiscalDto?>(_ => throw new InvalidOperationException("falla"));
+
+        // Act
+        var resultado = await CobrarCuadernoConFacturacionAsync(_sut);
+
+        // Assert
+        resultado.DatosFiscales!.Comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.PendienteDeEmision);
+        resultado.DatosFiscales.Comprobante.IdVenta.Should().Be(IdVentaGuardada);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_FacturacionInactiva_NoEmiteYElTicketNoTieneDatosFiscales()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]));
+
+        // Assert
+        resultado.DatosFiscales.Should().BeNull();
+        await _fiscalService.DidNotReceiveWithAnyArgs().EmitirAsync(default, default);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_EjemploDelPlan_ElIvaContenidoEs378()
+    {
+        // Arrange: cuaderno $2.420 al 21 %, libro $10.000 exento, descuento $1.242 (sección 5.3 del plan).
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 2420m, stock: 8);
+        var libro = CrearArticulo(11, "Libro", precio: 10000m, stock: 8);
+        libro.CambiarTratamientoIva(TratamientoIvaEnum.Exento);
+        ConfigurarArticulos(cuaderno, libro);
+        ConfigurarFacturacion();
+        SimularIdGeneradoAlGuardar();
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns(ComprobanteDto(EstadoComprobanteFiscalEnum.Autorizado, importe: 11178m));
+
+        var dto = CrearDto([Item(cuaderno, 1), Item(libro, 1)], [Pago(MedioPagoEnum.Efectivo, 11178m)]) with
+        {
+            Descuento = 1242m
+        };
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(dto);
+
+        // Assert
+        resultado.Total.Should().Be(11178m);
+        resultado.DatosFiscales!.IvaContenido.Should().Be(378m);
+        resultado.DatosFiscales.ImporteNetoGravado.Should().Be(1800m);
+        resultado.DatosFiscales.ImporteExento.Should().Be(9000m);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_FacturaC_ElIvaContenidoEsCero()
+    {
+        // Arrange
+        _fiscalService.EmitirAsync(IdVentaGuardada, Arg.Any<CancellationToken>())
+            .Returns(ComprobanteDto(EstadoComprobanteFiscalEnum.Autorizado, TipoComprobanteFiscalEnum.FacturaC));
+
+        // Act
+        var resultado = await CobrarCuadernoConFacturacionAsync(_sut, CondicionFiscalEmisorEnum.Monotributo);
+
+        // Assert
+        resultado.DatosFiscales!.CondicionFiscalEmisor.Should().Be(CondicionFiscalEmisorEnum.Monotributo);
+        resultado.DatosFiscales.IvaContenido.Should().Be(0m);
+    }
+
+    // ---------- Reimpresión y consulta de una venta registrada ----------
+
+    private Venta CrearVentaRegistrada(Articulo articulo)
+    {
+        var venta = Venta.Registrar(IdTurno, IdUsuario, idCliente: null);
+        venta.Id = IdVentaGuardada;
+        venta.AgregarItem(articulo.Id, 2, articulo.PrecioVenta, costoUnitario: 700m, articulo.TratamientoIva);
+        venta.ImputarPago(MedioPagoEnum.Efectivo, 3000m);
+
+        _ventaRepository
+            .GetByIdWithIncludesAsync(IdVentaGuardada, Arg.Any<CancellationToken>(), Arg.Any<Expression<Func<Venta, object>>[]>())
+            .Returns(venta);
+        _articuloRepository
+            .FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), true, Arg.Any<CancellationToken>())
+            .Returns([articulo]);
+        return venta;
+    }
+
+    private void ConfigurarComprobanteExistente(ComprobanteFiscal? comprobante)
+    {
+        _comprobanteRepository
+            .FindAsync(Arg.Any<Expression<Func<ComprobanteFiscal, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(comprobante is null ? [] : [comprobante]);
+    }
+
+    [Fact]
+    public async Task ReimprimirTicketAsync_VentaConFacturaAutorizada_ImprimeConLosDatosFiscalesDelComprobante()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        CrearVentaRegistrada(cuaderno);
+        ConfigurarFacturacion();
+        var comprobante = ComprobanteFiscal.Crear(
+            IdVentaGuardada,
+            TipoComprobanteFiscalEnum.FacturaB,
+            PuntoVentaDeLaTerminal,
+            ReceptorFiscal.ConsumidorFinalAnonimo(),
+            3000m);
+        comprobante.ReservarNumero(42, new DateTime(2026, 10, 15, 15, 0, 0, DateTimeKind.Utc));
+        comprobante.Autorizar(CaeDePrueba, new DateOnly(2026, 10, 25), new DateOnly(2026, 10, 15), new DateTime(2026, 10, 15, 15, 0, 0, DateTimeKind.Utc));
+        ConfigurarComprobanteExistente(comprobante);
+
+        // Act
+        await _sut.ReimprimirTicketAsync(IdVentaGuardada);
+
+        // Assert
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(
+            Arg.Is<VentaResponseDto>(r =>
+                r.IdVenta == IdVentaGuardada
+                && r.Total == 3000m
+                && r.ClienteNombre == "Consumidor Final"
+                && r.Items.Count == 1
+                && r.Items[0].Descripcion == "Cuaderno"
+                && r.Pagos.Count == 1
+                && r.DatosFiscales != null
+                && r.DatosFiscales.Comprobante.Cae == CaeDePrueba
+                && r.DatosFiscales.Comprobante.NumeroFormateado == "00003-00000042"
+                && r.DatosFiscales.IvaContenido == 520.66m),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReimprimirTicketAsync_VentaSinComprobante_ImprimeSinDatosFiscales()
+    {
+        // Arrange
+        CrearVentaRegistrada(CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8));
+        ConfigurarComprobanteExistente(null);
+
+        // Act
+        await _sut.ReimprimirTicketAsync(IdVentaGuardada);
+
+        // Assert
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(
+            Arg.Is<VentaResponseDto>(r => r.DatosFiscales == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReimprimirTicketAsync_VentaInexistente_LanzaDomainException()
+    {
+        // Act
+        Func<Task> act = () => _sut.ReimprimirTicketAsync(999);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*999*");
+        await _ticketPrinterService.DidNotReceiveWithAnyArgs().ImprimirTicketVentaAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task ObtenerVentaPorIdAsync_VentaInexistente_DevuelveNull()
+    {
+        var resultado = await _sut.ObtenerVentaPorIdAsync(999);
+
+        resultado.Should().BeNull();
     }
 
     private static DetalleVentaDto Item(Articulo articulo, int cantidad)

@@ -1,14 +1,17 @@
 using FluentValidation;
 using Retail.Application.DTOs.Articulos;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Application.Services;
 
@@ -28,6 +31,11 @@ public class VentaService : IVentaService
     private readonly ITicketPrinterService _ticketPrinterService;
     private readonly IRepository<Presupuesto> _presupuestoRepository;
     private readonly IPresupuestoQueryService _presupuestoQueryService;
+    private readonly IRepository<ConfiguracionComercial> _configuracionRepository;
+    private readonly IRepository<Terminal> _terminalRepository;
+    private readonly IRepository<ComprobanteFiscal> _comprobanteRepository;
+    private readonly IFiscalService _fiscalService;
+    private readonly PresupuestoEmisionFiscal _presupuestoEmision;
     private readonly TimeProvider _reloj;
 
     public VentaService(
@@ -41,6 +49,11 @@ public class VentaService : IVentaService
         ITicketPrinterService ticketPrinterService,
         IRepository<Presupuesto> presupuestoRepository,
         IPresupuestoQueryService presupuestoQueryService,
+        IRepository<ConfiguracionComercial> configuracionRepository,
+        IRepository<Terminal> terminalRepository,
+        IRepository<ComprobanteFiscal> comprobanteRepository,
+        IFiscalService fiscalService,
+        PresupuestoEmisionFiscal presupuestoEmision,
         TimeProvider reloj)
     {
         _articuloRepository = articuloRepository ?? throw new ArgumentNullException(nameof(articuloRepository));
@@ -53,6 +66,11 @@ public class VentaService : IVentaService
         _ticketPrinterService = ticketPrinterService ?? throw new ArgumentNullException(nameof(ticketPrinterService));
         _presupuestoRepository = presupuestoRepository ?? throw new ArgumentNullException(nameof(presupuestoRepository));
         _presupuestoQueryService = presupuestoQueryService ?? throw new ArgumentNullException(nameof(presupuestoQueryService));
+        _configuracionRepository = configuracionRepository ?? throw new ArgumentNullException(nameof(configuracionRepository));
+        _terminalRepository = terminalRepository ?? throw new ArgumentNullException(nameof(terminalRepository));
+        _comprobanteRepository = comprobanteRepository ?? throw new ArgumentNullException(nameof(comprobanteRepository));
+        _fiscalService = fiscalService ?? throw new ArgumentNullException(nameof(fiscalService));
+        _presupuestoEmision = presupuestoEmision ?? throw new ArgumentNullException(nameof(presupuestoEmision));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
     }
 
@@ -246,7 +264,7 @@ public class VentaService : IVentaService
             }
 
             // La foto del costo de reposición se toma en el mismo momento que la del precio (RF-25).
-            venta.AgregarItem(articulo.Id, item.Cantidad, precioEsperado, articulo.CostoReposicion);
+            venta.AgregarItem(articulo.Id, item.Cantidad, precioEsperado, articulo.CostoReposicion, articulo.TratamientoIva);
         }
 
         venta.AplicarDescuento(dto.Descuento);
@@ -257,6 +275,10 @@ public class VentaService : IVentaService
         }
 
         venta.ValidarCierre();
+
+        // 2b. Facturación electrónica (FE-31): solo rige si el comercio cargó su CUIT. Las validaciones fiscales se
+        //     hacen ANTES de confirmar (FE-10, FE-20, FE-21): detectar en el mostrador un cobro que ARCA rechazaría.
+        var datosFiscales = await PrepararDatosFiscalesAsync(venta, turno, cliente, cancellationToken);
 
         // 3. Verificar el stock de TODOS los artículos antes de descontar cualquiera (RF-10).
         //    venta.Detalles ya agrupa en una sola línea los artículos repetidos del ticket.
@@ -301,9 +323,17 @@ public class VentaService : IVentaService
         // 6. Un único SaveChanges: EF Core guarda la venta con sus ítems y pagos, el stock, el turno, la cuenta
         //    corriente y el presupuesto convertido en una sola transacción de SQL Server. O se guarda todo, o nada (RF-10). Si falla, la Unit of
         //    Work descarta los cambios en memoria para que no se guarden con la próxima venta.
+        ComprobanteFiscal? comprobanteGuardado = null;
         try
         {
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            if (datosFiscales is null)
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                comprobanteGuardado = await GuardarVentaConComprobanteAsync(venta, datosFiscales, cancellationToken);
+            }
         }
         catch (ConflictoDeConcurrenciaException ex)
         {
@@ -325,32 +355,26 @@ public class VentaService : IVentaService
         // stock y rowversion frescos y no choque con un conflicto falso si otra terminal modificó esos artículos.
         _unitOfWork.DescartarCambios();
 
-        var response = new VentaResponseDto
+        // 7. Emisión fiscal (FE-11): la venta ya está confirmada, así que nada de lo que pase con ARCA puede hacerla
+        //    fallar (RF-17). Lo que se imprime depende del estado en que haya quedado el comprobante.
+        DatosFiscalesTicketDto? datosFiscalesTicket = null;
+        if (datosFiscales is not null && comprobanteGuardado is not null)
         {
-            IdVenta = venta.Id,
-            IdTurno = venta.IdTurno,
-            IdUsuario = venta.IdUsuario,
-            IdCliente = venta.IdCliente,
-            ClienteNombre = cliente?.RazonSocialONombre ?? "Consumidor Final",
-            IdPresupuestoOrigen = venta.IdPresupuestoOrigen,
-            IdListaOrigen = venta.IdListaOrigen,
-            FechaHora = venta.FechaHora,
-            Subtotal = venta.Subtotal,
-            Descuento = venta.Descuento,
-            Total = venta.Total,
-            EstadoFiscal = venta.EstadoFiscal,
-            Items = venta.Detalles
-                .Select(d => new DetalleVentaDto
-                {
-                    IdArticulo = d.IdArticulo,
-                    CodigoBarras = articulosPorId[d.IdArticulo].CodigoBarras,
-                    Descripcion = articulosPorId[d.IdArticulo].Descripcion,
-                    Cantidad = d.Cantidad,
-                    PrecioUnitario = d.PrecioUnitario
-                })
-                .ToList(),
-            Pagos = dto.Pagos
-        };
+            var comprobanteEmitido = await EmitirSinFallarElCobroAsync(comprobanteGuardado, cancellationToken);
+            datosFiscalesTicket = ArmarDatosFiscalesTicket(
+                comprobanteEmitido,
+                datosFiscales.Receptor,
+                datosFiscales.CuitEmisor,
+                datosFiscales.CondicionFiscalEmisor,
+                venta);
+        }
+
+        var response = ArmarResponse(
+            venta,
+            cliente?.RazonSocialONombre,
+            articulosPorId,
+            dto.Pagos,
+            datosFiscalesTicket);
 
         try
         {
@@ -365,15 +389,292 @@ public class VentaService : IVentaService
         return response;
     }
 
-    public Task<VentaResponseDto?> ObtenerVentaPorIdAsync(int idVenta, CancellationToken cancellationToken = default)
+    public async Task<VentaResponseDto?> ObtenerVentaPorIdAsync(int idVenta, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult<VentaResponseDto?>(null);
+        try
+        {
+            var venta = await _ventaRepository.GetByIdWithIncludesAsync(
+                idVenta,
+                cancellationToken,
+                v => v.Detalles,
+                v => v.Pagos);
+            if (venta is null)
+            {
+                return null;
+            }
+
+            // Los artículos y el cliente dados de baja también cuentan: la venta ya los incluyó.
+            var idsArticulos = venta.Detalles.Select(d => d.IdArticulo).Distinct().ToList();
+            var articulos = await _articuloRepository.FindAsync(
+                a => idsArticulos.Contains(a.Id),
+                includeDeleted: true,
+                cancellationToken);
+
+            Cliente? cliente = venta.IdCliente is int idCliente
+                ? await _clienteRepository.GetByIdAsync(idCliente, includeDeleted: true, cancellationToken)
+                : null;
+
+            var datosFiscales = await ArmarDatosFiscalesDeVentaExistenteAsync(venta, cancellationToken);
+
+            var pagos = venta.Pagos
+                .Select(p => new PagoVentaDto
+                {
+                    MedioPago = p.MedioPago,
+                    Monto = p.Monto,
+                    ReferenciaPago = p.ReferenciaPago
+                })
+                .ToList();
+
+            return ArmarResponse(
+                venta,
+                cliente?.RazonSocialONombre,
+                articulos.ToDictionary(a => a.Id),
+                pagos,
+                datosFiscales);
+        }
+        finally
+        {
+            // Lectura pura: se liberan las entidades para que el POS no conserve datos viejos (D-15).
+            _unitOfWork.DescartarCambios();
+        }
+    }
+
+    public async Task ReimprimirTicketAsync(int idVenta, CancellationToken cancellationToken = default)
+    {
+        var response = await ObtenerVentaPorIdAsync(idVenta, cancellationToken)
+            ?? throw new DomainException($"No se encontró la venta {idVenta}.");
+
+        // A diferencia del cobro, acá la falla de la impresora sí se informa: quien reimprime pidió el ticket.
+        await _ticketPrinterService.ImprimirTicketVentaAsync(response, cancellationToken);
     }
 
     public Task<IReadOnlyList<VentaResponseDto>> ListarVentasTurnoAsync(int idTurno, CancellationToken cancellationToken = default)
     {
         return Task.FromResult<IReadOnlyList<VentaResponseDto>>(Array.Empty<VentaResponseDto>());
     }
+
+    /// <summary>
+    /// Valida lo fiscal y fija el tipo, el punto de venta y el receptor del comprobante (FE-31). Devuelve <c>null</c>
+    /// si la facturación no está activa (sin CUIT cargado) o si la venta no tiene importe (FE-30: sin operación
+    /// onerosa no hay nada que documentar); en ambos casos la venta se registra como siempre, sin comprobante. No
+    /// modifica ningún agregado: todo lo que puede fallar falla acá.
+    /// </summary>
+    /// <exception cref="TerminalSinPuntoVentaException">La terminal del turno no tiene punto de venta (FE-10).</exception>
+    /// <exception cref="ReceptorNoIdentificadoException">El total alcanza el tope y no hay cliente (FE-20).</exception>
+    /// <exception cref="DomainException">Cliente Responsable Inscripto sin CUIT (FE-21).</exception>
+    private async Task<DatosFiscalesDeLaVenta?> PrepararDatosFiscalesAsync(
+        Venta venta,
+        TurnoCaja turno,
+        Cliente? cliente,
+        CancellationToken cancellationToken)
+    {
+        var configuracion = await _configuracionRepository.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        if (configuracion is null || !configuracion.TieneDatosFiscales || venta.Total <= 0m)
+        {
+            return null;
+        }
+
+        var terminal = await _terminalRepository.GetByIdAsync(turno.IdTerminal, cancellationToken)
+            ?? throw new DomainException($"No se encontró la terminal {turno.IdTerminal} del turno.");
+        if (terminal.PuntoVenta is not int puntoVenta)
+        {
+            throw new TerminalSinPuntoVentaException(terminal.Nombre);
+        }
+
+        ReglasComprobanteFiscal.ExigirIdentificacionDelReceptor(
+            configuracion.CondicionFiscalEmisor,
+            venta.Total,
+            configuracion.TopeConsumidorFinalAnonimo,
+            cliente);
+
+        var receptor = cliente is null ? ReceptorFiscal.ConsumidorFinalAnonimo() : ReceptorFiscal.Desde(cliente);
+        var tipo = ReglasComprobanteFiscal.DeterminarTipo(configuracion.CondicionFiscalEmisor, receptor.CondicionIva);
+
+        return new DatosFiscalesDeLaVenta(tipo, puntoVenta, receptor, configuracion.CuitEmisor!, configuracion.CondicionFiscalEmisor);
+    }
+
+    /// <summary>
+    /// Guarda la venta y su comprobante en <c>PendienteDeEmision</c> en una transacción explícita (FE-33). El
+    /// comprobante es otra raíz de agregado y referencia a la venta por identidad (FE-16): ese Id recién existe después
+    /// del primer guardado. Mismo patrón que la decisión T-1 de <c>TerminoClasificacionService</c>: dos guardados y
+    /// una transacción que los hace atómicos, de modo que no puede quedar una venta con facturación activa sin su
+    /// comprobante. La emisión ante ARCA es posterior y nunca forma parte de esta transacción (RF-17).
+    /// </summary>
+    private async Task<ComprobanteFiscal> GuardarVentaConComprobanteAsync(
+        Venta venta,
+        DatosFiscalesDeLaVenta datos,
+        CancellationToken cancellationToken)
+    {
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            var comprobante = ComprobanteFiscal.Crear(venta.Id, datos.Tipo, datos.PuntoVenta, datos.Receptor, venta.Total);
+            await _comprobanteRepository.AddAsync(comprobante, cancellationToken);
+            await _unitOfWork.CommitTransactionAsync(cancellationToken);
+            return comprobante;
+        }
+        catch
+        {
+            // Sin cancelación: deshacer no debe depender de que el usuario no haya cancelado. La venta ya guardada en la
+            // transacción sigue en el Change Tracker aunque la base la haya revertido: sin descartarla, se guardaría
+            // con la próxima operación del POS.
+            await _unitOfWork.RollbackTransactionAsync(CancellationToken.None);
+            _unitOfWork.DescartarCambios();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Lleva el comprobante recién guardado a su estado final sin poner en riesgo el cobro (FE-11, RF-17). La emisión
+    /// corre con el presupuesto de tiempo configurado; si se agota, si el usuario cancela o si falla por cualquier
+    /// otro motivo, la venta ya está confirmada y el comprobante queda donde lo dejó la emisión (la reserva del número
+    /// se guarda antes de enviar, FE-12), así que se relee su estado y se imprime el ticket que corresponda: la
+    /// factura si se autorizó, o el comprobante "No válido como factura" en cualquier otro caso. Nunca lanza.
+    /// </summary>
+    private async Task<ComprobanteFiscalDto> EmitirSinFallarElCobroAsync(
+        ComprobanteFiscal comprobanteGuardado,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var presupuesto = new CancellationTokenSource(_presupuestoEmision.Duracion, _reloj);
+            using var enlazado = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, presupuesto.Token);
+
+            var emitido = await _fiscalService.EmitirAsync(comprobanteGuardado.IdVenta, enlazado.Token);
+            if (emitido is not null)
+            {
+                return emitido;
+            }
+        }
+        catch (Exception)
+        {
+            // Presupuesto agotado, cancelación del usuario o falla inesperada: contingencia. Aplicación no tiene dónde
+            // registrar el motivo; el comprobante guarda el de su último intento.
+        }
+
+        try
+        {
+            var actual = await _fiscalService.ObtenerPorVentaAsync(comprobanteGuardado.IdVenta, CancellationToken.None);
+            if (actual is not null)
+            {
+                return actual;
+            }
+        }
+        catch (Exception)
+        {
+            // Ni siquiera se pudo releer: se imprime con lo que se guardó al confirmar la venta.
+        }
+
+        return FiscalService.Mapear(comprobanteGuardado);
+    }
+
+    /// <summary>
+    /// Datos fiscales de una venta ya registrada, o <c>null</c> si no tiene comprobante o la facturación ya no tiene
+    /// CUIT cargado. Usa el receptor del propio comprobante (la foto que se informó a ARCA, FE-17) y no el cliente actual.
+    /// </summary>
+    private async Task<DatosFiscalesTicketDto?> ArmarDatosFiscalesDeVentaExistenteAsync(
+        Venta venta,
+        CancellationToken cancellationToken)
+    {
+        int idVenta = venta.Id;
+        var comprobantes = await _comprobanteRepository.FindAsync(c => c.IdVenta == idVenta, cancellationToken);
+        if (comprobantes.Count == 0)
+        {
+            return null;
+        }
+
+        var configuracion = await _configuracionRepository.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        if (configuracion is null || !configuracion.TieneDatosFiscales)
+        {
+            return null;
+        }
+
+        var comprobante = comprobantes[0];
+        return ArmarDatosFiscalesTicket(
+            FiscalService.Mapear(comprobante),
+            comprobante.Receptor,
+            configuracion.CuitEmisor!,
+            configuracion.CondicionFiscalEmisor,
+            venta);
+    }
+
+    /// <summary>
+    /// Arma los datos fiscales del ticket (FE-22). El IVA contenido se recalcula con <see cref="DesgloseIva"/> sobre las
+    /// fotos inmutables de los renglones (FE-07) y con el tipo del comprobante: en la Factura C es cero.
+    /// </summary>
+    private static DatosFiscalesTicketDto ArmarDatosFiscalesTicket(
+        ComprobanteFiscalDto comprobante,
+        ReceptorFiscal receptor,
+        string cuitEmisor,
+        CondicionFiscalEmisorEnum condicionEmisor,
+        Venta venta)
+    {
+        var renglones = venta.Detalles
+            .Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem))
+            .ToList();
+        var desglose = DesgloseIva.Calcular(renglones, venta.Descuento, comprobante.TipoComprobante);
+
+        return new DatosFiscalesTicketDto
+        {
+            Comprobante = comprobante,
+            CuitEmisor = cuitEmisor,
+            CondicionFiscalEmisor = condicionEmisor,
+            ReceptorTipoDocumento = receptor.TipoDocumento,
+            ReceptorNumeroDocumento = receptor.NumeroDocumento,
+            ReceptorCondicionIva = receptor.CondicionIva,
+            IvaContenido = desglose.ImporteIva,
+            ImporteNetoGravado = desglose.ImporteNetoGravado,
+            ImporteExento = desglose.ImporteExento
+        };
+    }
+
+    private static VentaResponseDto ArmarResponse(
+        Venta venta,
+        string? clienteNombre,
+        Dictionary<int, Articulo> articulosPorId,
+        IReadOnlyList<PagoVentaDto> pagos,
+        DatosFiscalesTicketDto? datosFiscales)
+    {
+        return new VentaResponseDto
+        {
+            IdVenta = venta.Id,
+            IdTurno = venta.IdTurno,
+            IdUsuario = venta.IdUsuario,
+            IdCliente = venta.IdCliente,
+            ClienteNombre = clienteNombre ?? "Consumidor Final",
+            IdPresupuestoOrigen = venta.IdPresupuestoOrigen,
+            IdListaOrigen = venta.IdListaOrigen,
+            FechaHora = venta.FechaHora,
+            Subtotal = venta.Subtotal,
+            Descuento = venta.Descuento,
+            Total = venta.Total,
+            Items = venta.Detalles
+                .Select(d => new DetalleVentaDto
+                {
+                    IdArticulo = d.IdArticulo,
+                    CodigoBarras = articulosPorId[d.IdArticulo].CodigoBarras,
+                    Descripcion = articulosPorId[d.IdArticulo].Descripcion,
+                    Cantidad = d.Cantidad,
+                    PrecioUnitario = d.PrecioUnitario
+                })
+                .ToList(),
+            Pagos = pagos,
+            DatosFiscales = datosFiscales
+        };
+    }
+
+    /// <summary>
+    /// Lo que se decide antes de confirmar la venta y se necesita después para emitir e imprimir: tipo, punto de venta
+    /// y receptor del comprobante (FE-05, FE-10, FE-17) y el emisor (FE-03).
+    /// </summary>
+    private sealed record DatosFiscalesDeLaVenta(
+        TipoComprobanteFiscalEnum Tipo,
+        int PuntoVenta,
+        ReceptorFiscal Receptor,
+        string CuitEmisor,
+        CondicionFiscalEmisorEnum CondicionFiscalEmisor);
 
     /// <summary>
     /// Fecha calendario local de hoy (PS-09), tomada del <see cref="TimeProvider"/> para que la vigencia sea testeable.

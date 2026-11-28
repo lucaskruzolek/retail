@@ -1,5 +1,7 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Domain.Enums;
@@ -7,119 +9,247 @@ using Retail.Domain.Enums;
 namespace Retail.Infrastructure.ExternalServices.ArcaSdk;
 
 /// <summary>
-/// Implementación simulada (Mock) de IArcaClient para desarrollo local y ejecución de tests sin requerir
-/// certificados fiscales reales de AFIP ni la instancia en ejecución del microservicio arcasdk.
-/// Cumple con la Ley 6 de AGENTS.md.
+/// Emulador de ARCA para desarrollo y pruebas (FE-26, Ley 6): mantiene talonarios en memoria por (CUIT, punto de venta,
+/// tipo) y respeta la regla central de ARCA, que solo autoriza el <b>próximo</b> número. Puede simular las fallas que
+/// importan al módulo (caída del servicio, rechazo y, sobre todo, una autorización cuya respuesta se pierde) para
+/// ejercitar la conciliación sin certificados. Su estado es el "ARCA" de la sesión: se registra como Singleton y es
+/// seguro entre hilos.
 /// </summary>
 public partial class MockArcaClient : IArcaClient
 {
-    private readonly ArcaOptions _options;
+    private const string CodigoNumeroOcupado = "10016";
+    private const int DiasVigenciaCae = 10;
+
+    private readonly object _candado = new();
+    private readonly Dictionary<(string Cuit, int PuntoVenta, TipoComprobanteFiscalEnum Tipo), Talonario> _talonarios = [];
     private readonly ILogger<MockArcaClient> _logger;
 
-    /// <summary>
-    /// Bandera configurable para simular la caída del servicio y probar la contingencia fiscal (RF-17).
-    /// </summary>
-    public bool SimularCaidaServicio { get; set; }
+    private volatile bool _simularCaidaServicio;
+    private bool _rechazarProximaSolicitud;
+    private bool _autorizarSinResponder;
 
-    /// <summary>
-    /// Bandera configurable para simular excepciones de red/socket a nivel de transporte HTTP.
-    /// </summary>
-    public bool SimularExcepcionRed { get; set; }
+    public MockArcaClient(ILogger<MockArcaClient> logger)
+    {
+        _logger = logger;
+    }
 
-    /// <summary>
-    /// Retardo simulado en milisegundos para emular la latencia de red hacia ARCA.
-    /// </summary>
+    /// <summary>Todas las operaciones fallan como si el sidecar no estuviera: solicitud no enviada, consultas fallidas.</summary>
+    public bool SimularCaidaServicio
+    {
+        get => _simularCaidaServicio;
+        set => _simularCaidaServicio = value;
+    }
+
+    /// <summary>Retardo artificial de cada operación, para sentir la espera del mostrador. Los tests lo ponen en 0.</summary>
     public int LatenciaSimuladaMs { get; set; } = 20;
 
-    public MockArcaClient(
-        IOptions<ArcaOptions> options,
-        ILogger<MockArcaClient> logger)
+    /// <summary>La próxima solicitud de CAE se rechaza con un motivo simulado, sin autorizar nada.</summary>
+    public bool RechazarProximaSolicitud
     {
-        _options = options.Value;
-        _logger = logger;
+        get { lock (_candado) { return _rechazarProximaSolicitud; } }
+        set { lock (_candado) { _rechazarProximaSolicitud = value; } }
+    }
+
+    /// <summary>
+    /// La próxima solicitud autoriza el número pero responde <c>Incierto</c>, como si la respuesta se hubiera perdido:
+    /// es el escenario que prueba la conciliación (FE-14).
+    /// </summary>
+    public bool AutorizarSinResponder
+    {
+        get { lock (_candado) { return _autorizarSinResponder; } }
+        set { lock (_candado) { _autorizarSinResponder = value; } }
+    }
+
+    public async Task<bool> VerificarSaludAsync(CancellationToken cancellationToken = default)
+    {
+        await EsperarLatenciaAsync(cancellationToken);
+        return !SimularCaidaServicio;
+    }
+
+    public async Task<ResultadoUltimoAutorizadoDto> ObtenerUltimoAutorizadoAsync(
+        string cuitEmisor,
+        int puntoVenta,
+        TipoComprobanteFiscalEnum tipo,
+        CancellationToken cancellationToken = default)
+    {
+        await EsperarLatenciaAsync(cancellationToken);
+
+        if (SimularCaidaServicio)
+        {
+            return new ResultadoUltimoAutorizadoDto { Exitoso = false, Motivo = "Servicio simulado caído." };
+        }
+
+        lock (_candado)
+        {
+            return new ResultadoUltimoAutorizadoDto { Exitoso = true, Numero = TalonarioDe(cuitEmisor, puntoVenta, tipo).Ultimo };
+        }
     }
 
     public async Task<RespuestaCaeDto> SolicitarCaeAsync(SolicitudCaeDto solicitud, CancellationToken cancellationToken = default)
     {
-        LogProcesandoSolicitud(_logger, solicitud.IdVenta, solicitud.TipoComprobante, solicitud.Total);
+        ArgumentNullException.ThrowIfNull(solicitud);
 
-        if (SimularExcepcionRed)
-        {
-            LogSimulandoExcepcionRed(_logger);
-            throw new HttpRequestException("No se pudo conectar con el microservicio fiscal arcasdk (Simulación de caída de red)");
-        }
+        await EsperarLatenciaAsync(cancellationToken);
 
         if (SimularCaidaServicio)
         {
-            LogSimulandoCaidaServicio(_logger);
             return new RespuestaCaeDto
             {
-                Exitoso = false,
-                ResultadoArca = "R",
-                MotivoError = "Microservicio fiscal arcasdk no responde en localhost:8080 (Simulación de contingencia RF-17)"
+                Resultado = ResultadoSolicitudFiscalEnum.NoEnviado,
+                Motivo = "Servicio simulado caído."
             };
         }
 
-        // Simulación de rechazo fiscal por CUIT de prueba o inconsistencia en importes
-        if (solicitud.CuitCliente == "99999999999" || solicitud.Total <= 0)
+        lock (_candado)
         {
-            LogSolicitudRechazada(_logger, solicitud.CuitCliente, solicitud.Total);
+            var talonario = TalonarioDe(solicitud.CuitEmisor, solicitud.PuntoVenta, solicitud.TipoComprobante);
+
+            if (solicitud.Numero != talonario.Ultimo + 1)
+            {
+                return new RespuestaCaeDto
+                {
+                    Resultado = ResultadoSolicitudFiscalEnum.NumeroOcupado,
+                    Motivo = $"El número {solicitud.Numero} no es el próximo a autorizar (último autorizado: {talonario.Ultimo}).",
+                    Codigos = [CodigoNumeroOcupado]
+                };
+            }
+
+            if (_rechazarProximaSolicitud)
+            {
+                _rechazarProximaSolicitud = false;
+                return new RespuestaCaeDto
+                {
+                    Resultado = ResultadoSolicitudFiscalEnum.Rechazado,
+                    Motivo = "Rechazo simulado de ARCA.",
+                    Codigos = ["10000"]
+                };
+            }
+
+            var cae = GenerarCae(solicitud);
+            var vencimiento = solicitud.FechaComprobante.AddDays(DiasVigenciaCae);
+            talonario.Autorizar(solicitud.Numero, new ComprobanteEmitido(
+                cae,
+                vencimiento,
+                solicitud.FechaComprobante,
+                solicitud.Desglose.ImporteTotal,
+                solicitud.Receptor.TipoDocumento,
+                solicitud.Receptor.NumeroDocumento));
+
+            LogAutorizado(_logger, solicitud.PuntoVenta, solicitud.Numero);
+
+            if (_autorizarSinResponder)
+            {
+                _autorizarSinResponder = false;
+                return new RespuestaCaeDto
+                {
+                    Resultado = ResultadoSolicitudFiscalEnum.Incierto,
+                    Motivo = "Respuesta perdida simulada: ARCA autorizó el número pero no se recibió la respuesta."
+                };
+            }
 
             return new RespuestaCaeDto
             {
-                Exitoso = false,
-                ResultadoArca = "R",
-                MotivoError = "Rechazo simulado AFIP/ARCA: CUIT inválido o inconsistencia en el monto del comprobante"
+                Resultado = ResultadoSolicitudFiscalEnum.Autorizado,
+                Cae = cae,
+                FechaVtoCae = vencimiento,
+                NumeroComprobante = solicitud.Numero
+            };
+        }
+    }
+
+    public async Task<ResultadoConsultaComprobanteDto> ConsultarComprobanteAsync(
+        string cuitEmisor,
+        int puntoVenta,
+        TipoComprobanteFiscalEnum tipo,
+        int numero,
+        CancellationToken cancellationToken = default)
+    {
+        await EsperarLatenciaAsync(cancellationToken);
+
+        if (SimularCaidaServicio)
+        {
+            return new ResultadoConsultaComprobanteDto
+            {
+                Resultado = ResultadoConsultaComprobanteEnum.Indeterminado,
+                Motivo = "Servicio simulado caído."
             };
         }
 
+        lock (_candado)
+        {
+            var talonario = TalonarioDe(cuitEmisor, puntoVenta, tipo);
+
+            if (!talonario.Comprobantes.TryGetValue(numero, out var emitido))
+            {
+                return new ResultadoConsultaComprobanteDto { Resultado = ResultadoConsultaComprobanteEnum.NoExiste };
+            }
+
+            return new ResultadoConsultaComprobanteDto
+            {
+                Resultado = ResultadoConsultaComprobanteEnum.Existe,
+                Cae = emitido.Cae,
+                FechaVtoCae = emitido.FechaVtoCae,
+                FechaComprobante = emitido.FechaComprobante,
+                ImporteTotal = emitido.ImporteTotal,
+                TipoDocumentoReceptor = emitido.TipoDocumento,
+                NumeroDocumentoReceptor = emitido.NumeroDocumento
+            };
+        }
+    }
+
+    /// <summary>Debe llamarse con el candado tomado.</summary>
+    private Talonario TalonarioDe(string cuit, int puntoVenta, TipoComprobanteFiscalEnum tipo)
+    {
+        var clave = (cuit, puntoVenta, tipo);
+        if (!_talonarios.TryGetValue(clave, out var talonario))
+        {
+            talonario = new Talonario();
+            _talonarios[clave] = talonario;
+        }
+
+        return talonario;
+    }
+
+    private async Task EsperarLatenciaAsync(CancellationToken cancellationToken)
+    {
         if (LatenciaSimuladaMs > 0)
         {
             await Task.Delay(LatenciaSimuladaMs, cancellationToken);
         }
-
-        int puntoVenta = solicitud.PuntoVenta > 0 ? solicitud.PuntoVenta : _options.PuntoVentaDefecto;
-        int nroComprobante = solicitud.IdVenta > 0 ? solicitud.IdVenta : 1;
-
-        // Generación de CAE simulado estándar de 14 dígitos: '74' + PV (4 dígitos) + Nro (8 dígitos)
-        string caeSimulado = $"74{puntoVenta:D4}{nroComprobante:D8}";
-        DateOnly vtoCae = DateOnly.FromDateTime(solicitud.FechaComprobante.AddDays(10));
-
-        LogCaeAsignado(_logger, caeSimulado, vtoCae);
-
-        return new RespuestaCaeDto
-        {
-            Exitoso = true,
-            Cae = caeSimulado,
-            FechaVtoCae = vtoCae,
-            NumeroComprobante = nroComprobante,
-            ResultadoArca = "A",
-            MotivoError = null
-        };
     }
 
-    public Task<bool> VerificarSaludServicioAsync(CancellationToken cancellationToken = default)
+    /// <summary>CAE de 14 dígitos derivado del talonario y el número: el mismo comprobante siempre recibe el mismo CAE.</summary>
+    private static string GenerarCae(SolicitudCaeDto solicitud)
     {
-        bool estaSaludable = !SimularCaidaServicio && !SimularExcepcionRed;
-        LogVerificacionSalud(_logger, estaSaludable);
-        return Task.FromResult(estaSaludable);
+        var semilla = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{solicitud.CuitEmisor}|{solicitud.PuntoVenta}|{(int)solicitud.TipoComprobante}|{solicitud.Numero}");
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(semilla));
+        var valor = BitConverter.ToUInt64(hash, 0) % 100_000_000_000_000UL;
+        return valor.ToString("D14", CultureInfo.InvariantCulture);
     }
 
-    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "MockArcaClient: Procesando solicitud CAE para Venta #{IdVenta}, Tipo: {TipoComprobante}, Total: {Total}")]
-    private static partial void LogProcesandoSolicitud(ILogger logger, int idVenta, TipoComprobanteFiscalEnum tipoComprobante, decimal total);
+    [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "MockArcaClient: autorizado el número {Numero} del punto de venta {PuntoVenta}")]
+    private static partial void LogAutorizado(ILogger logger, int puntoVenta, int numero);
 
-    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "MockArcaClient: Simulando excepción de transporte HTTP hacia arcasdk")]
-    private static partial void LogSimulandoExcepcionRed(ILogger logger);
+    private sealed record ComprobanteEmitido(
+        string Cae,
+        DateOnly FechaVtoCae,
+        DateOnly FechaComprobante,
+        decimal ImporteTotal,
+        TipoDocumentoEnum? TipoDocumento,
+        string? NumeroDocumento);
 
-    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "MockArcaClient: Simulando respuesta de contingencia por servicio no disponible")]
-    private static partial void LogSimulandoCaidaServicio(ILogger logger);
+    private sealed class Talonario
+    {
+        public int Ultimo { get; private set; }
 
-    [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "MockArcaClient: Solicitud rechazada por CUIT inválido o total inconsistente (CUIT: {Cuit}, Total: {Total})")]
-    private static partial void LogSolicitudRechazada(ILogger logger, string? cuit, decimal total);
+        public Dictionary<int, ComprobanteEmitido> Comprobantes { get; } = [];
 
-    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "MockArcaClient: CAE asignado con éxito: {Cae}, Vto: {Vto}")]
-    private static partial void LogCaeAsignado(ILogger logger, string cae, DateOnly vto);
-
-    [LoggerMessage(EventId = 6, Level = LogLevel.Debug, Message = "MockArcaClient: Verificación de salud simulada -> {Saludable}")]
-    private static partial void LogVerificacionSalud(ILogger logger, bool saludable);
+        public void Autorizar(int numero, ComprobanteEmitido comprobante)
+        {
+            Comprobantes[numero] = comprobante;
+            Ultimo = numero;
+        }
+    }
 }

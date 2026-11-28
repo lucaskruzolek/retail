@@ -75,7 +75,6 @@ public sealed class ExportadorListaPdf : IExportadorListaPdf
             columna.Spacing(2);
             columna.Item().Text(contenido.NombreComercio).FontSize(16).Bold();
             columna.Item().Text(contenido.Direccion).FontColor(Colors.Grey.Darken2);
-            columna.Item().Text($"{contenido.Cuit}  ·  {contenido.CondicionIva}").FontColor(Colors.Grey.Darken2);
         });
     }
 

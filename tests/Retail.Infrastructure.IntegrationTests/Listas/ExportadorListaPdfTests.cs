@@ -21,9 +21,7 @@ public class ExportadorListaPdfTests
     private static readonly TicketPrinterOptions Membrete = new()
     {
         NombreComercio = "LIBRERÍA RETAIL TEST",
-        Direccion = "Calle Falsa 123",
-        Cuit = "30-99887766-5",
-        CondicionIva = "Responsable Inscripto"
+        Direccion = "Calle Falsa 123"
     };
 
     [Fact]
@@ -54,7 +52,8 @@ public class ExportadorListaPdfTests
 
         // Assert
         contenido.NombreComercio.Should().Be("LIBRERÍA RETAIL TEST");
-        contenido.Cuit.Should().Be("CUIT: 30-99887766-5");
+        // FE-34: no es un documento fiscal; el CUIT vive en la base y no se imprime en el membrete.
+        contenido.TodosLosTextos().Should().NotContain(texto => texto.Contains("CUIT") || texto.Contains("Responsable Inscripto"));
         contenido.Titulo.Should().Be("3.º Grado Colegio N");
         contenido.LeyendaPrecios.Should().Be("Precios al 19/11/2026, sujetos a modificación");
 

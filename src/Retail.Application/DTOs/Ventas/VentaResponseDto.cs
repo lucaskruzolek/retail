@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Fiscal;
 using Retail.Domain.Enums;
 
 namespace Retail.Application.DTOs.Ventas;
@@ -18,7 +19,12 @@ public record class VentaResponseDto
     public required decimal Subtotal { get; init; }
     public required decimal Descuento { get; init; }
     public required decimal Total { get; init; }
-    public required EstadoFiscalEnum EstadoFiscal { get; init; }
     public required IReadOnlyList<DetalleVentaDto> Items { get; init; }
     public required IReadOnlyList<PagoVentaDto> Pagos { get; init; }
+
+    /// <summary>
+    /// Datos fiscales del comprobante (FE-22), o nulo si la venta no tiene comprobante: facturación inactiva al cobrar
+    /// (FE-31), total cero (FE-30) o venta anterior al módulo.
+    /// </summary>
+    public DatosFiscalesTicketDto? DatosFiscales { get; init; }
 }

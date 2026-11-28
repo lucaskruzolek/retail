@@ -408,6 +408,111 @@ public class InventarioServiceTests
         resultado[1].NombreMarca.Should().Be("Pelikan");
     }
 
+    // ---------- Tratamiento de IVA (FE-06, FE-08) ----------
+
+    [Fact]
+    public async Task CrearArticuloAsync_ConTratamientoExento_CreaElArticuloExentoYLoInformaEnElDto()
+    {
+        // Arrange
+        _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+        Articulo? agregado = null;
+        await _articuloRepository.AddAsync(Arg.Do<Articulo>(a => agregado = a), Arg.Any<CancellationToken>());
+
+        var dto = new CrearArticuloDto
+        {
+            Descripcion = "Libro de cuentos",
+            CostoReposicion = 4000m,
+            PorcentajeGanancia = 50m,
+            StockActual = 3,
+            StockMinimo = 1,
+            EsServicio = false,
+            TratamientoIva = TratamientoIvaEnum.Exento
+        };
+
+        // Act
+        var resultado = await _sut.CrearArticuloAsync(dto);
+
+        // Assert
+        agregado.Should().NotBeNull();
+        agregado!.TratamientoIva.Should().Be(TratamientoIvaEnum.Exento);
+        resultado.TratamientoIva.Should().Be(TratamientoIvaEnum.Exento);
+    }
+
+    [Fact]
+    public async Task CrearArticuloAsync_SinIndicarTratamiento_QuedaGravadoAl21()
+    {
+        // Arrange
+        _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+        Articulo? agregado = null;
+        await _articuloRepository.AddAsync(Arg.Do<Articulo>(a => agregado = a), Arg.Any<CancellationToken>());
+
+        var dto = new CrearArticuloDto
+        {
+            Descripcion = "Cuaderno",
+            CostoReposicion = 1000m,
+            PorcentajeGanancia = 50m,
+            StockActual = 3,
+            StockMinimo = 1,
+            EsServicio = false
+        };
+
+        // Act
+        await _sut.CrearArticuloAsync(dto);
+
+        // Assert
+        agregado!.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado21);
+    }
+
+    [Fact]
+    public async Task CambiarTratamientoIvaAsync_OrigenConPresentaciones_PropagaALasDerivadasYGuardaUnaVez()
+    {
+        // Arrange
+        var origen = CrearOrigen();
+        var derivado = CrearDerivado(origen);
+        PrepararTienda(origen, derivado);
+
+        // Act
+        await _sut.CambiarTratamientoIvaAsync(origen.Id, TratamientoIvaEnum.Gravado10_5);
+
+        // Assert
+        origen.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado10_5);
+        derivado.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado10_5);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarTratamientoIvaAsync_PresentacionDerivada_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        var origen = CrearOrigen();
+        var derivado = CrearDerivado(origen);
+        PrepararTienda(origen, derivado);
+
+        // Act
+        var act = async () => await _sut.CambiarTratamientoIvaAsync(derivado.Id, TratamientoIvaEnum.Exento);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*origen*");
+        derivado.TratamientoIva.Should().Be(TratamientoIvaEnum.Gravado21);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task CambiarTratamientoIvaAsync_ArticuloInexistente_LanzaDomainException()
+    {
+        // Arrange
+        PrepararTienda();
+
+        // Act
+        var act = async () => await _sut.CambiarTratamientoIvaAsync(99, TratamientoIvaEnum.Exento);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*99*");
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
     // ---------- Presentaciones derivadas y fraccionamiento (RF-21) ----------
 
     [Fact]

@@ -220,6 +220,9 @@ public class InventarioService : IInventarioService
             esServicio: dto.EsServicio,
             redondeo: redondeo);
 
+        // FE-06: un artículo nuevo nunca es derivado, así que el dominio acepta el tratamiento que elija el alta.
+        articulo.CambiarTratamientoIva(dto.TratamientoIva);
+
         try
         {
             await AplicarFuentesDelFormularioAsync(articulo, dto.IdsFuentes, dto.IdCatalogoProveedor, redondeo, cancellationToken);
@@ -419,6 +422,34 @@ public class InventarioService : IInventarioService
         {
             var presentaciones = await ObtenerPresentacionesAsync(articulo.Id, cancellationToken);
             await PropagarCostoAPresentacionesAsync(articulo, presentaciones, redondeo, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CambiarTratamientoIvaAsync(int idArticulo, TratamientoIvaEnum tratamiento, CancellationToken cancellationToken = default)
+    {
+        if (idArticulo <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(idArticulo), "El identificador del artículo debe ser mayor a cero.");
+        }
+
+        var articulo = await _articuloRepository.GetByIdAsync(idArticulo, includeDeleted: false, cancellationToken);
+        if (articulo == null)
+        {
+            throw new DomainException($"No se encontró ningún artículo activo con el identificador {idArticulo}.");
+        }
+
+        // El dominio rechaza las presentaciones derivadas (FE-08): el IVA se cambia en el origen.
+        articulo.CambiarTratamientoIva(tratamiento);
+        await _articuloRepository.UpdateAsync(articulo, cancellationToken);
+
+        // Las presentaciones heredan el tratamiento del origen (FE-08), igual que heredan su costo: un solo SaveChanges.
+        var presentaciones = await ObtenerPresentacionesAsync(articulo.Id, cancellationToken);
+        foreach (var presentacion in presentaciones)
+        {
+            presentacion.HeredarTratamientoIvaDe(articulo);
+            await _articuloRepository.UpdateAsync(presentacion, cancellationToken);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -689,7 +720,8 @@ public class InventarioService : IInventarioService
             PrecioVenta = articulo.PrecioVenta,
             StockActual = articulo.StockActual,
             StockMinimo = articulo.StockMinimo,
-            EsServicio = articulo.EsServicio
+            EsServicio = articulo.EsServicio,
+            TratamientoIva = articulo.TratamientoIva
         };
     }
 

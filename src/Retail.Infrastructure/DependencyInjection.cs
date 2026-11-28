@@ -34,6 +34,10 @@ public static class DependencyInjection
 
         var arcaOptions = arcaSection.Get<ArcaOptions>() ?? new ArcaOptions();
 
+        // Presupuesto de tiempo de la emisión en el cobro (FE-11): Aplicación lo recibe como un valor, sin opciones.
+        services.AddSingleton(new Retail.Application.Services.PresupuestoEmisionFiscal(
+            TimeSpan.FromSeconds(arcaOptions.PresupuestoEmisionSegundos)));
+
         if (arcaOptions.UseMockArca)
         {
             services.AddSingleton<IArcaClient, MockArcaClient>();
@@ -81,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<IClienteQueryService, Retail.Infrastructure.Persistence.Services.ClienteQueryService>();
         services.AddScoped<IPedidoQueryService, Retail.Infrastructure.Persistence.Services.PedidoQueryService>();
         services.AddScoped<IPresupuestoQueryService, Retail.Infrastructure.Persistence.Services.PresupuestoQueryService>();
+        services.AddScoped<IComprobanteFiscalQueryService, Retail.Infrastructure.Persistence.Services.ComprobanteFiscalQueryService>();
         services.AddScoped<IListaQueryService, Retail.Infrastructure.Persistence.Services.ListaQueryService>();
         services.AddScoped<ITurnoQueryService, Retail.Infrastructure.Persistence.Services.TurnoQueryService>();
         services.AddScoped<IReporteQueryService, Retail.Infrastructure.Persistence.Services.ReporteQueryService>();
