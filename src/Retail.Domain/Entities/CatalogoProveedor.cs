@@ -8,6 +8,21 @@ namespace Retail.Domain.Entities;
 /// </summary>
 public class CatalogoProveedor : BaseEntity
 {
+    /// <summary>
+    /// Longitud máxima del código del proveedor; coincide con la columna codigo_proveedor.
+    /// </summary>
+    public const int LongitudMaximaCodigo = 50;
+
+    /// <summary>
+    /// Longitud máxima de la descripción del proveedor; coincide con la columna descripcion_proveedor.
+    /// </summary>
+    public const int LongitudMaximaDescripcion = 200;
+
+    /// <summary>
+    /// Longitud máxima del código de barras; coincide con la columna codigo_barras.
+    /// </summary>
+    public const int LongitudMaximaCodigoBarras = 50;
+
     public int IdProveedor { get; set; }
 
     public Proveedor? Proveedor { get; set; }
@@ -21,6 +36,13 @@ public class CatalogoProveedor : BaseEntity
     public decimal CostoReposicion { get; set; }
 
     public DateTime FechaActualizacion { get; set; } = DateTime.UtcNow;
+
+    /// <summary>
+    /// Verdadero si un usuario cargó el ítem a mano. La primera planilla que trae su código lo absorbe
+    /// (<see cref="ActualizarPrecio"/>) y pasa a falso. Sirve para que la fecha de la última planilla no cuente los
+    /// ítems manuales.
+    /// </summary>
+    public bool EsCargaManual { get; private set; }
 
     /// <summary>
     /// Rubro con que el proveedor clasifica el ítem en su planilla, tal como lo escribe (Track 6.6, M-12). Es un
@@ -58,6 +80,101 @@ public class CatalogoProveedor : BaseEntity
     public DateTime? FechaClasificacion { get; private set; }
 
     public bool ClasificacionPendiente => FechaClasificacion is null;
+
+    /// <summary>
+    /// Crea un ítem del catálogo del proveedor, ya sea desde una fila de planilla o por carga manual. Valida y
+    /// normaliza todo antes de construir, así un dato inválido nunca deja un ítem a medias. La clasificación sugerida
+    /// queda pendiente (M-74).
+    /// </summary>
+    public static CatalogoProveedor Crear(
+        int idProveedor,
+        string codigoProveedor,
+        string descripcion,
+        decimal costoReposicion,
+        string? codigoBarras,
+        string? rubroProveedor,
+        string? categoriaProveedor,
+        string? marcaProveedor,
+        bool esCargaManual)
+    {
+        if (idProveedor <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(idProveedor), "El proveedor del ítem debe ser un identificador válido.");
+        }
+
+        // Código y descripción solo se recortan, como en ActualizarPrecio: el código es la clave con que la planilla
+        // vuelve a encontrar el ítem, y una descripción con los espacios internos cambiados se leería como un cambio
+        // en cada reimportación y dejaría la clasificación pendiente (M-74).
+        var codigoNormalizado = (codigoProveedor ?? string.Empty).Trim();
+        if (codigoNormalizado.Length == 0)
+        {
+            throw new DomainException("El código del proveedor es obligatorio.");
+        }
+
+        if (codigoNormalizado.Length > LongitudMaximaCodigo)
+        {
+            throw new DomainException($"El código '{codigoNormalizado}' supera los {LongitudMaximaCodigo} caracteres.");
+        }
+
+        var descripcionNormalizada = (descripcion ?? string.Empty).Trim();
+        if (descripcionNormalizada.Length == 0)
+        {
+            throw new DomainException("La descripción del ítem es obligatoria.");
+        }
+
+        if (descripcionNormalizada.Length > LongitudMaximaDescripcion)
+        {
+            throw new DomainException($"La descripción supera los {LongitudMaximaDescripcion} caracteres.");
+        }
+
+        var codigoBarrasNormalizado = string.IsNullOrWhiteSpace(codigoBarras) ? null : codigoBarras.Trim();
+        if (codigoBarrasNormalizado is { Length: > LongitudMaximaCodigoBarras })
+        {
+            throw new DomainException($"El código de barras supera los {LongitudMaximaCodigoBarras} caracteres.");
+        }
+
+        if (costoReposicion <= 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(costoReposicion), "El costo de reposición debe ser estrictamente positivo.");
+        }
+
+        var textos = NormalizarTextosDeClasificacion(rubroProveedor, categoriaProveedor, marcaProveedor);
+
+        return new CatalogoProveedor
+        {
+            IdProveedor = idProveedor,
+            CodigoProveedor = codigoNormalizado,
+            DescripcionProveedor = descripcionNormalizada,
+            CostoReposicion = costoReposicion,
+            CodigoBarras = codigoBarrasNormalizado,
+            FechaActualizacion = DateTime.UtcNow,
+            RubroProveedor = textos.Rubro,
+            CategoriaProveedor = textos.Categoria,
+            MarcaProveedor = textos.Marca,
+            EsCargaManual = esCargaManual
+        };
+    }
+
+    /// <summary>
+    /// Da de baja el ítem (borrado lógico). Un ítem que es fuente de un artículo no se puede dar de baja: el filtro
+    /// global ocultaría el ítem y el artículo quedaría con un vínculo hacia un registro invisible. Primero hay que
+    /// desvincularlo. Si ya estaba dado de baja no hace nada.
+    /// </summary>
+    public void DarDeBaja()
+    {
+        if (IsDeleted)
+        {
+            return;
+        }
+
+        if (EstaVinculado)
+        {
+            throw new DomainException(
+                $"El ítem '{CodigoProveedor}' es fuente de un artículo de la tienda. Desvincúlelo desde el artículo antes de eliminarlo.");
+        }
+
+        MarkAsDeleted();
+    }
 
     /// <summary>
     /// Artículos que tienen este ítem como fuente principal (A-16). El índice único filtrado de ARTICULOS admite a lo
@@ -157,7 +274,7 @@ public class CatalogoProveedor : BaseEntity
     /// trae esa columna no borra lo que trajo otra. Todo se valida antes de asignar, para que una fila con error no
     /// quede a medio actualizar (atomicidad por fila del importador, Ley 9 de persistencia). Si cambia la descripción, el
     /// código de barras o un texto del proveedor, la clasificación queda pendiente (M-74); si cambia solo el costo, se
-    /// conserva.
+    /// conserva. Un ítem de carga manual queda absorbido por la planilla: deja de ser manual.
     /// </summary>
     public void ActualizarPrecio(
         decimal nuevoCosto,
@@ -177,6 +294,7 @@ public class CatalogoProveedor : BaseEntity
 
         CostoReposicion = nuevoCosto;
         FechaActualizacion = DateTime.UtcNow;
+        EsCargaManual = false;
 
         if (!string.IsNullOrWhiteSpace(descripcion))
         {

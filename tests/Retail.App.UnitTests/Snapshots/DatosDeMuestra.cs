@@ -3,9 +3,11 @@ using NSubstitute;
 using Retail.App.Services;
 using Retail.App.ViewModels.Terminales;
 using Retail.Application.DTOs.Articulos;
+using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
+using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Terminales;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Services;
@@ -29,6 +31,24 @@ internal static class DatosDeMuestra
             new CategoriaDto { IdCategoria = 3, NombreCategoria = "Papel para impresión", IdRubro = 2, NombreRubro = "Oficina" },
             new CategoriaDto { IdCategoria = 4, NombreCategoria = "Servicios", IdRubro = 3, NombreRubro = "Servicios" }
         ];
+    }
+
+    /// <summary>Valores de rubro, categoría y marca que ya traen las planillas de un proveedor, para las sugerencias del alta manual.</summary>
+    public static IReadOnlyList<ValorDelProveedorDto> ValoresDeClasificacionDelProveedor()
+    {
+        return
+        [
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Categoria, Rubro = "Papelería", Texto = "Cuadernos", CantidadDeItems = 40 },
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Categoria, Rubro = "Papelería", Texto = "Lápices", CantidadDeItems = 22 },
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Categoria, Rubro = "Oficina", Texto = "Resmas", CantidadDeItems = 9 },
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Marca, Texto = "Rivadavia", CantidadDeItems = 31 },
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Marca, Texto = "Faber-Castell", CantidadDeItems = 12 }
+        ];
+    }
+
+    public static ProveedorDto ProveedorDeEjemplo()
+    {
+        return new ProveedorDto { IdProveedor = 1, RazonSocial = "Distribuidora Sur S.R.L.", Cuit = "30712345678" };
     }
 
     public static IReadOnlyList<RubroDto> Rubros()

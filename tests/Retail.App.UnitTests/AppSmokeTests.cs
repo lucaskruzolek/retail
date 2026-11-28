@@ -1860,6 +1860,33 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void NuevoItemCatalogoDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        NuevoItemCatalogoDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                dialog = new NuevoItemCatalogoDialog();
+                dialog.Measure(new System.Windows.Size(520, 700));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 520, 700));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de NuevoItemCatalogoDialog debe resolverse sin errores");
+        dialog.Should().NotBeNull();
+    }
+
+    [Fact]
     public void VincularArticuloModalDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
     {
         // Arrange

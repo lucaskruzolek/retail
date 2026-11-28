@@ -177,6 +177,116 @@ public class ImportadorCatalogosViewModelTests : IDisposable
         _sut.MensajeEstado.Should().Contain("vinculado con éxito");
     }
 
+    private static CatalogoProveedorDto ItemDeCatalogo(bool vinculado = false)
+    {
+        return new CatalogoProveedorDto
+        {
+            Id = 31,
+            IdProveedor = 5,
+            CodigoProveedor = "MAN-01",
+            DescripcionProveedor = "Ítem cargado a mano",
+            CostoReposicion = 150m,
+            EstaVinculado = vinculado,
+            EsCargaManual = true,
+            FechaActualizacion = DateTime.UtcNow
+        };
+    }
+
+    private async Task InicializarConProveedorCincoAsync()
+    {
+        await _sut.InicializarAsync(new ProveedorDto { IdProveedor = 5, RazonSocial = "Proveedor 5", Cuit = "30-55555555-5" });
+        _proveedorService.ClearReceivedCalls();
+    }
+
+    [Fact]
+    public async Task NuevoItemCatalogoCommand_CuandoSeGuarda_RecargaElCatalogoYNotifica()
+    {
+        // Arrange
+        await InicializarConProveedorCincoAsync();
+        _dialogService.AbrirNuevoItemCatalogoAsync(_sut.ProveedorActivo!).Returns(ItemDeCatalogo());
+
+        // Act
+        await _sut.NuevoItemCatalogoCommand.ExecuteAsync(null);
+
+        // Assert
+        await _proveedorService.ReceivedWithAnyArgs(1).ListarItemsCatalogoAsync(default!, default);
+        _sut.MensajeEstado.Should().Contain("MAN-01");
+    }
+
+    [Fact]
+    public async Task NuevoItemCatalogoCommand_CuandoSeCancela_NoRecargaElCatalogo()
+    {
+        // Arrange
+        await InicializarConProveedorCincoAsync();
+        _dialogService.AbrirNuevoItemCatalogoAsync(_sut.ProveedorActivo!).Returns((CatalogoProveedorDto?)null);
+
+        // Act
+        await _sut.NuevoItemCatalogoCommand.ExecuteAsync(null);
+
+        // Assert
+        await _proveedorService.DidNotReceiveWithAnyArgs().ListarItemsCatalogoAsync(default!, default);
+        _sut.MensajeEstado.Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task EliminarItemCatalogoCommand_SinConfirmar_NoLlamaAlServicio()
+    {
+        // Arrange
+        await InicializarConProveedorCincoAsync();
+        var item = ItemDeCatalogo();
+        _dialogService.ConfirmarEliminacionItemCatalogoAsync(item).Returns(false);
+
+        // Act
+        await _sut.EliminarItemCatalogoCommand.ExecuteAsync(item);
+
+        // Assert
+        await _proveedorService.DidNotReceiveWithAnyArgs().EliminarItemCatalogoAsync(default, default);
+        await _proveedorService.DidNotReceiveWithAnyArgs().ListarItemsCatalogoAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task EliminarItemCatalogoCommand_ConfirmadoYSinVinculo_EliminaYRecarga()
+    {
+        // Arrange
+        await InicializarConProveedorCincoAsync();
+        var item = ItemDeCatalogo();
+        _dialogService.ConfirmarEliminacionItemCatalogoAsync(item).Returns(true);
+
+        // Act
+        await _sut.EliminarItemCatalogoCommand.ExecuteAsync(item);
+
+        // Assert
+        await _proveedorService.Received(1).EliminarItemCatalogoAsync(31, Arg.Any<CancellationToken>());
+        await _proveedorService.ReceivedWithAnyArgs(1).ListarItemsCatalogoAsync(default!, default);
+        _sut.MensajeEstado.Should().Contain("eliminado");
+    }
+
+    [Fact]
+    public async Task EliminarItemCatalogoCommand_CuandoElServicioRechaza_MuestraElErrorYNoRecarga()
+    {
+        // Arrange
+        await InicializarConProveedorCincoAsync();
+        var item = ItemDeCatalogo();
+        _dialogService.ConfirmarEliminacionItemCatalogoAsync(item).Returns(true);
+        _proveedorService.EliminarItemCatalogoAsync(31, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new DomainException("Desvincúlelo desde el artículo antes de eliminarlo")));
+
+        // Act
+        await _sut.EliminarItemCatalogoCommand.ExecuteAsync(item);
+
+        // Assert
+        _sut.MensajeError.Should().Contain("Desvincúlelo");
+        await _proveedorService.DidNotReceiveWithAnyArgs().ListarItemsCatalogoAsync(default!, default);
+    }
+
+    [Fact]
+    public void EliminarItemCatalogoCommand_ConItemVinculado_NoSePuedeEjecutar()
+    {
+        // Act & Assert
+        _sut.EliminarItemCatalogoCommand.CanExecute(ItemDeCatalogo(vinculado: true)).Should().BeFalse();
+        _sut.EliminarItemCatalogoCommand.CanExecute(ItemDeCatalogo(vinculado: false)).Should().BeTrue();
+    }
+
     [Fact]
     public async Task IncorporarSeleccionadosCommand_SinElementosSeleccionados_EstableceMensajeDeError()
     {

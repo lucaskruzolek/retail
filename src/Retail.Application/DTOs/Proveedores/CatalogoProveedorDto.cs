@@ -21,6 +21,11 @@ public record class CatalogoProveedorDto : BaseDto
 
     public DateTime FechaActualizacion { get; init; }
 
+    /// <summary>
+    /// Verdadero si el ítem lo cargó un usuario a mano y ninguna planilla lo absorbió todavía.
+    /// </summary>
+    public bool EsCargaManual { get; init; }
+
     // Propiedades de vinculación y curaduría (RF-05)
     public bool EstaVinculado { get; init; }
 

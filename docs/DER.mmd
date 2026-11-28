@@ -255,6 +255,7 @@ erDiagram
         datetime fecha_clasificacion "nullable: nula = pendiente de clasificar (M-74)"
         decimal precio_costo
         datetime fecha_actualizacion
+        bool es_carga_manual "default false: item cargado a mano; la primera planilla que trae su codigo lo absorbe y pasa a false"
         datetime deleted_at
     }
 

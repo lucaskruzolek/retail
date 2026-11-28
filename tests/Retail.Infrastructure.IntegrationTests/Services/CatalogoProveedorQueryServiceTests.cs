@@ -704,4 +704,50 @@ public class CatalogoProveedorQueryServiceTests : IAsyncLifetime, IDisposable
         _context.ChangeTracker.Clear();
         return proveedor.Id;
     }
+
+    [Fact]
+    public async Task ObtenerCatalogoPaginadoAsync_ConItemManualMasRecienteQueLaPlanilla_FechaUltimaPlanillaIgnoraAlManual()
+    {
+        // Arrange: el ítem manual es más nuevo, pero no viene de ninguna planilla
+        var proveedor = await CrearProveedorAsync();
+        var dePlanilla = CrearItem(proveedor.Id, "P-1", "Cuaderno rayado");
+        dePlanilla.FechaActualizacion = new DateTime(2026, 10, 1, 12, 0, 0);
+        var manual = CatalogoProveedor.Crear(proveedor.Id, "M-1", "Lápiz cargado a mano", 50m, null, null, null, null, esCargaManual: true);
+        manual.FechaActualizacion = new DateTime(2026, 11, 20, 12, 0, 0);
+        _context.CatalogosProveedores.AddRange(dePlanilla, manual);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var resultado = await _sut.ObtenerCatalogoPaginadoAsync(new ConsultaCatalogoProveedorDto { IdProveedor = proveedor.Id });
+
+        // Assert
+        resultado.FechaUltimaPlanilla.Should().Be(new DateTime(2026, 10, 1, 12, 0, 0));
+        resultado.Items.Single(i => i.CodigoProveedor == "M-1").EsCargaManual.Should().BeTrue();
+        resultado.Items.Single(i => i.CodigoProveedor == "P-1").EsCargaManual.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ActualizarAsync_ItemManualAbsorbidoPorLaPlanilla_QuedaConEsCargaManualFalsoEnLaBase()
+    {
+        // Arrange
+        var proveedor = await CrearProveedorAsync();
+        var manual = CatalogoProveedor.Crear(proveedor.Id, "M-1", "Lápiz", 50m, null, null, null, null, esCargaManual: true);
+        _context.CatalogosProveedores.Add(manual);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var seguido = await _context.CatalogosProveedores.SingleAsync(c => c.CodigoProveedor == "M-1");
+
+        // Act
+        seguido.ActualizarPrecio(60m);
+        await _sut.ActualizarAsync(seguido);
+        await _context.SaveChangesAsync();
+
+        // Assert
+        await using var lectura = new RetailDbContext(_options);
+        var guardado = await lectura.CatalogosProveedores.AsNoTracking().SingleAsync(c => c.CodigoProveedor == "M-1");
+        guardado.EsCargaManual.Should().BeFalse();
+        guardado.CostoReposicion.Should().Be(60m);
+    }
 }

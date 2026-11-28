@@ -56,6 +56,12 @@ public class CatalogoProveedorConfiguration : IEntityTypeConfiguration<CatalogoP
             .HasColumnName("fecha_actualizacion")
             .IsRequired();
 
+        // Ítem cargado a mano; la primera planilla que trae su código lo absorbe y pasa a falso.
+        builder.Property(cp => cp.EsCargaManual)
+            .HasColumnName("es_carga_manual")
+            .HasDefaultValue(false)
+            .IsRequired();
+
         // Clasificación del proveedor tal como la escribe (Track 6.6, M-12): texto para mostrar, no clave foránea.
         builder.Property(cp => cp.RubroProveedor)
             .HasColumnName("rubro_proveedor")

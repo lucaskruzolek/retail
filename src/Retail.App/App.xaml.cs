@@ -186,6 +186,8 @@ public partial class App : System.Windows.Application
         services.AddTransient<Retail.App.ViewModels.Proveedores.ProveedorFormViewModel>();
         services.AddTransient<Retail.App.Views.Dialogs.VincularArticuloModalDialog>();
         services.AddTransient<Retail.App.ViewModels.Proveedores.VincularArticuloModalViewModel>();
+        services.AddTransient<Retail.App.Views.Dialogs.NuevoItemCatalogoDialog>();
+        services.AddTransient<Retail.App.ViewModels.Proveedores.NuevoItemCatalogoViewModel>();
         // Punto de Venta y Mostrador (Módulo 4.1)
         services.AddScoped<Retail.App.Services.IVentaDialogService, Retail.App.Services.VentaDialogService>();
         services.AddTransient<Retail.App.ViewModels.Ventas.PosViewModel>();

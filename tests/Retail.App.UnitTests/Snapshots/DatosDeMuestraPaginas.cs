@@ -183,7 +183,7 @@ internal static class DatosDeMuestraPaginas
             ItemCatalogo(6, "DS-CO-044", "7790006000073", "Corrector líquido Bic Wite-Out", 570m, hoy, true, true, 9, "Corrector líquido Bic Wite-Out", 950m, 18, "Correctores", "Bic"),
             ItemCatalogo(7, "DS-CA-090", null, "Carpeta oficio 3 anillos lomo ancho", 2100m, hoy, false, false, null, null, null, null, null, null, pendiente: true),
             ItemCatalogo(8, "DS-RE-012", "7790003000035", "Resma A4 Autor 75g x 500 hojas", 4500m, hoy, true, true, 3, "Resma A4 Autor 75g x 500 hojas", 6900m, 0, null, null),
-            ItemCatalogo(9, "DS-TI-055", "7790008000097", "Tijera escolar punta redonda 13 cm", 890m, hoy, false, false, null, null, null, null, null, null, pendiente: true)
+            ItemCatalogo(9, "DS-TI-055", "7790008000097", "Tijera escolar punta redonda 13 cm", 890m, hoy, false, false, null, null, null, null, null, null, pendiente: true, manual: true)
         ];
     }
 
@@ -384,7 +384,8 @@ internal static class DatosDeMuestraPaginas
         int? stock,
         string? categoriaSugerida = null,
         string? marcaSugerida = null,
-        bool pendiente = false)
+        bool pendiente = false,
+        bool manual = false)
     {
         return new CatalogoProveedorDto
         {
@@ -404,6 +405,7 @@ internal static class DatosDeMuestraPaginas
             StockActualTienda = stock,
             CategoriaSugerida = categoriaSugerida,
             MarcaSugerida = marcaSugerida,
+            EsCargaManual = manual,
             FechaClasificacion = pendiente ? null : actualizado
         };
     }

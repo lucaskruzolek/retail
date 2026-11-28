@@ -15,7 +15,8 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
 {
     /// <summary>
     /// Columnas que una reimportación puede cambiar en un ítem existente: las que asigna
-    /// <see cref="CatalogoProveedor.ActualizarPrecio"/>, incluida la clasificación que deja pendiente (M-74). Las demás
+    /// <see cref="CatalogoProveedor.ActualizarPrecio"/>, incluida la clasificación que deja pendiente (M-74) y la marca de carga manual, que la planilla
+    /// absorbe: si no se persistiera, el ítem seguiría siendo manual en la base. Las demás
     /// (proveedor, código, alta, baja y artículo vinculado) la importación no las toca.
     /// </summary>
     private static readonly string[] ColumnasQueRenuevaLaPlanilla =
@@ -29,7 +30,8 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
         nameof(CatalogoProveedor.MarcaProveedor),
         nameof(CatalogoProveedor.IdCategoriaSugerida),
         nameof(CatalogoProveedor.IdMarcaSugerida),
-        nameof(CatalogoProveedor.FechaClasificacion)
+        nameof(CatalogoProveedor.FechaClasificacion),
+        nameof(CatalogoProveedor.EsCargaManual)
     ];
 
     private readonly RetailDbContext _context;
@@ -127,6 +129,7 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
                 DescripcionProveedor = c.DescripcionProveedor,
                 CostoReposicion = c.CostoReposicion,
                 FechaActualizacion = c.FechaActualizacion,
+                EsCargaManual = c.EsCargaManual,
                 IdCategoriaSugerida = c.IdCategoriaSugerida,
                 CategoriaSugerida = _context.Categorias
                     .Where(cat => cat.Id == c.IdCategoriaSugerida)
@@ -164,13 +167,14 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
             .ToListAsync(cancellationToken);
 
         // Se calcula sobre todo el catálogo vigente del proveedor, no sobre la consulta filtrada: la búsqueda no debe
-        // cambiar la fecha de la lista. MaxAsync se traduce a MAX en SQL Server (Ley 8).
+        // cambiar la fecha de la lista. Los ítems de carga manual no cuentan: no vienen de ninguna planilla, y uno cargado
+        // hoy haría parecer vigente una lista que no se importó. MaxAsync se traduce a MAX en SQL Server (Ley 8).
         DateTime? fechaUltimaPlanilla = null;
         if (consulta.IdProveedor is > 0)
         {
             fechaUltimaPlanilla = await _context.CatalogosProveedores
                 .AsNoTracking()
-                .Where(c => c.IdProveedor == consulta.IdProveedor.Value)
+                .Where(c => c.IdProveedor == consulta.IdProveedor.Value && !c.EsCargaManual)
                 .MaxAsync(c => (DateTime?)c.FechaActualizacion, cancellationToken);
         }
 

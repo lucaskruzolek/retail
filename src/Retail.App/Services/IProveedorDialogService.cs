@@ -38,6 +38,15 @@ public interface IProveedorDialogService
     Task<ResultadoImportacionDto?> AbrirImportarPlanillaAsync(ProveedorDto proveedor);
 
     /// <summary>
+    /// Abre el diálogo para cargar a mano un ítem en el catálogo del proveedor. Devuelve el ítem creado, o <c>null</c> si
+    /// el usuario canceló.
+    /// </summary>
+    Task<CatalogoProveedorDto?> AbrirNuevoItemCatalogoAsync(ProveedorDto proveedor);
+
+    /// <summary>Pide confirmar la baja de un ítem del catálogo. Retorna true si el usuario confirma.</summary>
+    Task<bool> ConfirmarEliminacionItemCatalogoAsync(CatalogoProveedorDto item);
+
+    /// <summary>
     /// Abre el modal de incorporación con el ViewModel ya inicializado por la pantalla (G5 del Track 4.3): calcula las
     /// sugerencias con el diálogo abierto y las cancela al cerrarlo. Devuelve <c>true</c> si el usuario confirmó; la
     /// incorporación la guarda quien lo abre, con <see cref="IncorporarArticulosModalViewModel.ObtenerDto"/>.

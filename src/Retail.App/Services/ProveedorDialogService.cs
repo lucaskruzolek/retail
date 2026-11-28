@@ -175,6 +175,39 @@ public class ProveedorDialogService : IProveedorDialogService
         return await Task.FromResult<ResultadoImportacionDto?>(null);
     }
 
+    public async Task<CatalogoProveedorDto?> AbrirNuevoItemCatalogoAsync(ProveedorDto proveedor)
+    {
+        ArgumentNullException.ThrowIfNull(proveedor);
+
+        var vm = _serviceProvider.GetRequiredService<NuevoItemCatalogoViewModel>();
+
+        var dialog = new NuevoItemCatalogoDialog
+        {
+            DataContext = vm,
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+
+        // Las sugerencias se cargan en segundo plano mientras el diálogo ya está abierto (Ley 4).
+        _ = vm.InicializarAsync(proveedor);
+        var resultado = dialog.ShowDialog();
+
+        return await Task.FromResult(resultado == true && vm.DialogResult ? vm.ItemCreado : null);
+    }
+
+    public async Task<bool> ConfirmarEliminacionItemCatalogoAsync(CatalogoProveedorDto item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        var resultado = MessageBox.Show(
+            $"¿Eliminar el ítem \"{item.CodigoProveedor} — {item.DescripcionProveedor}\" del catálogo? "
+            + "Si una planilla futura vuelve a traer este código, el ítem se creará de nuevo.",
+            "Confirmar eliminación",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        return await Task.FromResult(resultado == MessageBoxResult.Yes);
+    }
+
     public bool MostrarIncorporacion(IncorporarArticulosModalViewModel modal)
     {
         ArgumentNullException.ThrowIfNull(modal);
