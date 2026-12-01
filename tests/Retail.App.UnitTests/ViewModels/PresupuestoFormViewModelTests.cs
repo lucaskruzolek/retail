@@ -745,7 +745,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         await sut.ImprimirCommand.ExecuteAsync(null);
 
         await _presupuestoService.Received(1).ImprimirAsync(IdNuevo, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Presupuesto impreso", Arg.Is<string>(m => m.Contains("00000045")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("00000045")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]

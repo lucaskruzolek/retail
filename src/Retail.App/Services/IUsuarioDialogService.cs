@@ -15,6 +15,12 @@ public interface IUsuarioDialogService
 
     void MostrarInformacion(string titulo, string mensaje);
 
+    /// <summary>
+    /// Aviso flotante que se oculta solo (<see cref="IAvisoFlotanteService"/>): para confirmar una operación o dar una guía sin
+    /// interrumpir. Los errores y las reglas de negocio rechazadas siguen usando los diálogos modales.
+    /// </summary>
+    void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null);
+
     CrearUsuarioDto? MostrarDialogoCrear(
         IReadOnlyList<RolUsuarioEnum> rolesAsignables,
         Func<CrearUsuarioDto, Task>? onGuardarAsync = null);

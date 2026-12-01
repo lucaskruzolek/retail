@@ -118,6 +118,9 @@ public partial class App : System.Windows.Application
         services.AddSingleton<Retail.App.Services.LatidoSesion>();
         services.AddTransient<Retail.App.Views.Dialogs.ActivarTerminalDialog>();
 
+        // Avisos flotantes no bloqueantes: Singleton, porque deben sobrevivir al scope de la pantalla que los emite.
+        services.AddSingleton<Retail.App.Services.IAvisoFlotanteService, Retail.App.Services.AvisoFlotanteService>();
+
         // Ajustes y tema visual claro/oscuro
         services.AddSingleton<Retail.App.Services.IPreferenciasUsuario>(proveedor =>
             new Retail.App.Services.PreferenciasUsuario(

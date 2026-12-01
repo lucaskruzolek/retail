@@ -22,6 +22,7 @@ public class PosViewModelFacturacionTests
 {
     private readonly IVentaService _ventaService = Substitute.For<IVentaService>();
     private readonly IVentaDialogService _dialogService = Substitute.For<IVentaDialogService>();
+    private readonly IAvisoFlotanteService _avisos = Substitute.For<IAvisoFlotanteService>();
     private readonly List<PagoVentaDto> _pagos =
     [
         new() { MedioPago = MedioPagoEnum.Efectivo, Monto = 5000m, MontoRecibido = 5000m, Vuelto = 0m }
@@ -74,7 +75,8 @@ public class PosViewModelFacturacionTests
             Substitute.For<IClienteService>(),
             Substitute.For<IListaService>(),
             Substitute.For<IListaDialogService>(),
-            configuracionComercial: configuracion);
+            configuracionComercial: configuracion,
+            avisos: _avisos);
         await viewModel.CargarEstadoCajaAsync().WaitAsync(TimeSpan.FromSeconds(5));
         viewModel.AgregarArticuloAlTicket(new ArticuloVentaDto
         {
@@ -146,7 +148,7 @@ public class PosViewModelFacturacionTests
         await viewModel.CobrarVentaAsync();
 
         viewModel.Items.Should().BeEmpty();
-        viewModel.MostrarAvisoFiscal.Should().BeFalse();
+        _avisos.DidNotReceiveWithAnyArgs().Mostrar(default!, default, default);
     }
 
     [Fact]
@@ -158,9 +160,10 @@ public class PosViewModelFacturacionTests
         await viewModel.CobrarVentaAsync();
 
         viewModel.Items.Should().BeEmpty();
-        viewModel.MostrarAvisoFiscal.Should().BeTrue();
-        viewModel.AvisoFiscalEsAdvertencia.Should().BeFalse();
-        viewModel.AvisoFiscal.Should().Be("Factura B N.º 00003-00000042 · CAE 74123456789012");
+        _avisos.Received(1).Mostrar(
+            "Factura B N.º 00003-00000042 · CAE 74123456789012",
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
     }
 
     [Theory]
@@ -174,10 +177,11 @@ public class PosViewModelFacturacionTests
         await viewModel.CobrarVentaAsync();
 
         viewModel.Items.Should().BeEmpty();
-        viewModel.AvisoFiscalEsAdvertencia.Should().BeTrue();
-        viewModel.AvisoFiscal.Should().Be(
+        _avisos.Received(1).Mostrar(
             "La venta se registró. ARCA no respondió: se imprimió un comprobante no válido como factura " +
-            "y la factura se emitirá desde la Consola Fiscal.");
+            "y la factura se emitirá desde la Consola Fiscal.",
+            TipoAvisoFlotanteEnum.Advertencia,
+            Arg.Any<TimeSpan?>());
         _dialogService.DidNotReceiveWithAnyArgs().MostrarAlerta(default!, default!);
         _dialogService.DidNotReceiveWithAnyArgs().MostrarError(default!, default!);
     }
@@ -191,21 +195,10 @@ public class PosViewModelFacturacionTests
 
         await viewModel.CobrarVentaAsync();
 
-        viewModel.AvisoFiscalEsAdvertencia.Should().BeTrue();
-        viewModel.AvisoFiscal.Should().Be(
-            "ARCA rechazó el comprobante: DocNro inválido. Corrija los datos del cliente y reintente desde la Consola Fiscal.");
-    }
-
-    [Fact]
-    public async Task CerrarAvisoFiscal_ConAvisoVisible_LoOculta()
-    {
-        var viewModel = await CrearViewModelConTicketAsync();
-        RegistrarDevuelve(Venta(DatosFiscales(EstadoComprobanteFiscalEnum.Incierto)));
-        await viewModel.CobrarVentaAsync();
-
-        viewModel.CerrarAvisoFiscalCommand.Execute(null);
-
-        viewModel.MostrarAvisoFiscal.Should().BeFalse();
+        _avisos.Received(1).Mostrar(
+            "ARCA rechazó el comprobante: DocNro inválido. Corrija los datos del cliente y reintente desde la Consola Fiscal.",
+            TipoAvisoFlotanteEnum.Advertencia,
+            Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -222,7 +215,7 @@ public class PosViewModelFacturacionTests
             "La terminal Caja 2 no tiene punto de venta fiscal asignado. " +
             "Un Gerente debe asignarlo en Ajustes > Facturación electrónica.");
         viewModel.Items.Should().HaveCount(1);
-        viewModel.MostrarAvisoFiscal.Should().BeFalse();
+        _avisos.DidNotReceiveWithAnyArgs().Mostrar(default!, default, default);
     }
 
     [Fact]

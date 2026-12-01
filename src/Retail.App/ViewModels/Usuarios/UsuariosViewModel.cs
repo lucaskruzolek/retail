@@ -110,7 +110,7 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
 
             if (cambiada)
             {
-                _dialogService.MostrarInformacion("Contraseña Actualizada", "Su contraseña fue cambiada correctamente.");
+                _dialogService.MostrarAviso("Su contraseña fue cambiada correctamente.", TipoAvisoFlotanteEnum.Exito);
             }
         }
         catch (Exception ex)
@@ -246,7 +246,9 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
             var cerrada = await Task.Run(() => _sesionService.ForzarCierreAsync(IdActor, fila.IdUsuario));
             if (!cerrada)
             {
-                _dialogService.MostrarInformacion("Aviso", $"'{fila.NombreCompleto}' ya no tenía una sesión abierta.");
+                _dialogService.MostrarAviso(
+                    $"'{fila.NombreCompleto}' ya no tenía una sesión abierta.",
+                    TipoAvisoFlotanteEnum.Informacion);
             }
 
             await CargarUsuariosAsync();
@@ -285,7 +287,9 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            _dialogService.MostrarInformacion("Operación Exitosa", $"El operador '{dto.NombreUsuario}' fue creado exitosamente.");
+            _dialogService.MostrarAviso(
+                $"El operador '{dto.NombreUsuario}' fue creado exitosamente.",
+                TipoAvisoFlotanteEnum.Exito);
 
             await CargarUsuariosAsync();
             UsuarioSeleccionado = nuevo != null
@@ -334,7 +338,7 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
 
             // Se muestra el nombre que devolvió el servicio, ya normalizado por el agregado, que es el que se guardó.
             var nombreGuardado = actualizado?.NombreCompleto ?? $"{dto.Nombre} {dto.Apellido}";
-            _dialogService.MostrarInformacion("Operación Exitosa", $"Los datos de '{nombreGuardado}' fueron actualizados.");
+            _dialogService.MostrarAviso($"Los datos de '{nombreGuardado}' fueron actualizados.", TipoAvisoFlotanteEnum.Exito);
 
             await CargarUsuariosAsync();
             UsuarioSeleccionado = Usuarios.FirstOrDefault(u => u.IdUsuario == (actualizado?.IdUsuario ?? dto.IdUsuario));
@@ -369,7 +373,9 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
 
         if (!target.Activo)
         {
-            _dialogService.MostrarInformacion("Aviso", $"El operador '{target.NombreUsuario}' ya se encuentra dado de baja.");
+            _dialogService.MostrarAviso(
+                $"El operador '{target.NombreUsuario}' ya se encuentra dado de baja.",
+                TipoAvisoFlotanteEnum.Informacion);
             return;
         }
 
@@ -393,7 +399,9 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
             MensajeError = null;
 
             await _usuarioService.BajaUsuarioAsync(IdActor, target.IdUsuario);
-            _dialogService.MostrarInformacion("Baja Aplicada", $"El operador '{target.NombreCompleto}' fue dado de baja correctamente.");
+            _dialogService.MostrarAviso(
+                $"El operador '{target.NombreCompleto}' fue dado de baja correctamente.",
+                TipoAvisoFlotanteEnum.Exito);
 
             await CargarUsuariosAsync();
         }
@@ -445,7 +453,9 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
 
             // Ley 4: la escritura en la base no corre en el hilo de la UI.
             await Task.Run(() => _usuarioService.DesbloquearUsuarioAsync(IdActor, target.IdUsuario));
-            _dialogService.MostrarInformacion("Cuenta Desbloqueada", $"La cuenta de '{target.NombreCompleto}' fue desbloqueada correctamente.");
+            _dialogService.MostrarAviso(
+                $"La cuenta de '{target.NombreCompleto}' fue desbloqueada correctamente.",
+                TipoAvisoFlotanteEnum.Exito);
 
             await CargarUsuariosAsync();
         }
@@ -497,7 +507,9 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            _dialogService.MostrarInformacion("Contraseña Actualizada", $"Se restableció la contraseña para el operador '{target.NombreUsuario}'.");
+            _dialogService.MostrarAviso(
+                $"Se restableció la contraseña para el operador '{target.NombreUsuario}'.",
+                TipoAvisoFlotanteEnum.Exito);
         }
         catch (Exception ex)
         {

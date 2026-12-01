@@ -334,7 +334,9 @@ public partial class ListasViewModel : ObservableObject, IDisposable
         try
         {
             await _carga.EjecutarOperacionEnFilaAsync(token => _listaService.ImprimirAsync(fila.IdLista, token));
-            _dialogService.MostrarInformacion("Lista impresa", $"Se envió la lista «{fila.Nombre}» a la impresora de tickets.");
+            _dialogService.MostrarAviso(
+                $"Se envió la lista «{fila.Nombre}» a la impresora de tickets.",
+                TipoAvisoFlotanteEnum.Exito);
         }
         catch (Exception ex)
         {

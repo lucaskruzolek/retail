@@ -135,7 +135,7 @@ public class DetallePresupuestoViewModelTests
         await _sut.ImprimirCommand.ExecuteAsync(null);
 
         await _presupuestoService.Received(1).ImprimirAsync(IdPresupuesto, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Presupuesto impreso", Arg.Is<string>(m => m.Contains("00000123")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("00000123")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class DetallePresupuestoViewModelTests
 
             File.ReadAllText(ruta).Should().Be("%PDF-1.7");
             _dialogService.Received(1).ElegirRutaPdf(Arg.Any<string>());
-            _dialogService.Received(1).MostrarInformacion("PDF guardado", Arg.Any<string>());
+            _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
         }
         finally
         {

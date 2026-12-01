@@ -335,15 +335,17 @@ public partial class ClientesViewModel : ObservableObject, IDisposable
         var cliente = clienteParametro ?? ClienteSeleccionado;
         if (cliente == null)
         {
-            _dialogService.MostrarInformacion("Atención", "Debe seleccionar un cliente para registrar una cobranza.");
+            _dialogService.MostrarAviso(
+                "Debe seleccionar un cliente para registrar una cobranza.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
         if (cliente.SaldoCuentaCorriente <= 0m)
         {
-            _dialogService.MostrarInformacion(
-                "Sin Saldo Deudor",
-                $"El cliente '{cliente.RazonSocialONombre}' no registra deudas pendientes de cuenta corriente.");
+            _dialogService.MostrarAviso(
+                $"El cliente '{cliente.RazonSocialONombre}' no registra deudas pendientes de cuenta corriente.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
@@ -353,9 +355,9 @@ public partial class ClientesViewModel : ObservableObject, IDisposable
             await CargarClientesAsync();
             ClienteSeleccionado = Clientes.FirstOrDefault(c => c.IdCliente == cliente.IdCliente);
             MensajeEstado = $"Cobranza #{resultado.IdCobranza:D6} registrada con éxito. Monto: {resultado.MontoAbonado:C}. Nuevo saldo: {resultado.NuevoSaldo:C}.";
-            _dialogService.MostrarInformacion(
-                "Cobranza Registrada",
-                $"Se registró exitosamente la cobranza #{resultado.IdCobranza:D6} por {resultado.MontoAbonado:C}.\nNuevo saldo: {resultado.NuevoSaldo:C}");
+            _dialogService.MostrarAviso(
+                $"Se registró exitosamente la cobranza #{resultado.IdCobranza:D6} por {resultado.MontoAbonado:C}.\nNuevo saldo: {resultado.NuevoSaldo:C}",
+                TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(8));
         }
     }
 

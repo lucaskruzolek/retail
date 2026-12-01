@@ -421,7 +421,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
             if (nuevoDto != null)
             {
-                _dialogService.MostrarInformacion("Catálogo de Artículos", "El artículo fue incorporado al catálogo exitosamente.");
+                _dialogService.MostrarAviso("El artículo fue incorporado al catálogo exitosamente.", TipoAvisoFlotanteEnum.Exito);
                 await CargarArticulosAsync();
             }
         }
@@ -443,7 +443,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         var target = param ?? ArticuloSeleccionado;
         if (target == null)
         {
-            _dialogService.MostrarInformacion("Catálogo", "Seleccione un artículo de la grilla para modificar.");
+            _dialogService.MostrarAviso("Seleccione un artículo de la grilla para modificar.", TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
@@ -475,7 +475,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
             if (modificadoDto != null)
             {
-                _dialogService.MostrarInformacion("Catálogo de Artículos", "El artículo fue actualizado exitosamente.");
+                _dialogService.MostrarAviso("El artículo fue actualizado exitosamente.", TipoAvisoFlotanteEnum.Exito);
                 await CargarArticulosAsync();
             }
         }
@@ -497,7 +497,9 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         var target = param ?? ArticuloSeleccionado;
         if (target == null)
         {
-            _dialogService.MostrarInformacion("Catálogo", "Seleccione un artículo de la grilla para dar de baja.");
+            _dialogService.MostrarAviso(
+                "Seleccione un artículo de la grilla para dar de baja.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
@@ -514,7 +516,9 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         {
             IsBusy = true;
             await _inventarioService.BajaArticuloAsync(target.IdArticulo);
-            _dialogService.MostrarInformacion("Baja Exitosa", $"El artículo '{target.Descripcion}' fue dado de baja correctamente.");
+            _dialogService.MostrarAviso(
+                $"El artículo '{target.Descripcion}' fue dado de baja correctamente.",
+                TipoAvisoFlotanteEnum.Exito);
             await CargarArticulosAsync();
         }
         catch (Exception ex)
@@ -537,20 +541,26 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         var origen = param ?? ArticuloSeleccionado;
         if (origen == null)
         {
-            _dialogService.MostrarInformacion("Presentaciones", "Seleccione el artículo de compra (por ejemplo, el pack) para crear su presentación.");
+            _dialogService.MostrarAviso(
+                "Seleccione el artículo de compra (por ejemplo, el pack) para crear su presentación.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
         // Aviso temprano con las mismas reglas que valida el Dominio (un solo nivel, sin servicios).
         if (origen.EsDerivado)
         {
-            _dialogService.MostrarInformacion("Presentaciones", $"'{origen.Descripcion}' ya es una presentación derivada: no puede ser origen de otra.");
+            _dialogService.MostrarAviso(
+                $"'{origen.Descripcion}' ya es una presentación derivada: no puede ser origen de otra.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
         if (origen.EsServicio)
         {
-            _dialogService.MostrarInformacion("Presentaciones", "Un servicio no maneja stock y no puede tener presentaciones.");
+            _dialogService.MostrarAviso(
+                "Un servicio no maneja stock y no puede tener presentaciones.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
@@ -567,9 +577,9 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
             if (creada != null)
             {
-                _dialogService.MostrarInformacion(
-                    "Presentaciones",
-                    $"Se creó la presentación '{creada.Descripcion}'. Para darle stock, fraccione el artículo de origen.");
+                _dialogService.MostrarAviso(
+                    $"Se creó la presentación '{creada.Descripcion}'. Para darle stock, fraccione el artículo de origen.",
+                    TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(8));
                 await CargarArticulosAsync();
             }
         }
@@ -594,13 +604,17 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         var derivado = param ?? ArticuloSeleccionado;
         if (derivado == null)
         {
-            _dialogService.MostrarInformacion("Fraccionamiento", "Seleccione la presentación (por ejemplo, la unidad suelta) que quiere reponer.");
+            _dialogService.MostrarAviso(
+                "Seleccione la presentación (por ejemplo, la unidad suelta) que quiere reponer.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
         if (derivado.IdArticuloOrigen is not int idArticuloOrigen)
         {
-            _dialogService.MostrarInformacion("Fraccionamiento", $"'{derivado.Descripcion}' no es una presentación derivada: no tiene un artículo de origen para fraccionar.");
+            _dialogService.MostrarAviso(
+                $"'{derivado.Descripcion}' no es una presentación derivada: no tiene un artículo de origen para fraccionar.",
+                TipoAvisoFlotanteEnum.Advertencia);
             return;
         }
 
@@ -621,9 +635,9 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
             if (unidades != null)
             {
-                _dialogService.MostrarInformacion(
-                    "Fraccionamiento",
-                    $"Se sumaron {unidades} unidad(es) a '{derivado.Descripcion}'.");
+                _dialogService.MostrarAviso(
+                    $"Se sumaron {unidades} unidad(es) a '{derivado.Descripcion}'.",
+                    TipoAvisoFlotanteEnum.Exito);
                 await CargarArticulosAsync();
             }
         }

@@ -566,6 +566,15 @@
                 </ListBox>
             </Border>
 
+            <!-- B.7 Avisos flotantes -->
+            <TextBlock Text="Avisos flotantes (AvisosFlotantesHost)" Style="{StaticResource GaleriaSeccionStyle}" />
+            <TextBlock Text="Confirman algo sin interrumpir: flotan abajo y al centro de la página, no mueven nada y se ocultan solos (5 s los de éxito e informativos, 12 s las advertencias). Se emiten con IAvisoFlotanteService; los errores y las reglas rechazadas siguen siendo diálogos modales."
+                       Style="{StaticResource GaleriaNotaStyle}" />
+            <components:AvisosFlotantesHost Avisos="{Binding AvisosMuestra, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            HorizontalAlignment="Left"
+                                            VerticalAlignment="Top"
+                                            Margin="0,0,0,8" />
+
             <!-- ============================================================================================ -->
             <!-- C. PATRONES DE PANTALLA                                                                      -->
             <!-- ============================================================================================ -->

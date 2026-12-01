@@ -479,9 +479,9 @@ public partial class VentasViewModel : ObservableObject, IDisposable
 
             if (comprobante is { Estado: EstadoComprobanteFiscalEnum.Autorizado })
             {
-                _dialogService.MostrarInformacion(
-                    "Factura emitida",
-                    $"La venta {fila.VentaTexto} se facturó: {TipoYNumero(comprobante)}.\nCAE {comprobante.Cae}.");
+                _dialogService.MostrarAviso(
+                    $"La venta {fila.VentaTexto} se facturó: {TipoYNumero(comprobante)}.\nCAE {comprobante.Cae}.",
+                    TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(8));
             }
             else
             {
@@ -576,7 +576,7 @@ public partial class VentasViewModel : ObservableObject, IDisposable
             }
 
             await Task.Run(() => _exportadorFactura.ExportarAsync(factura, ruta));
-            _dialogService.MostrarInformacion("Factura guardada", $"La factura se guardó en {ruta}");
+            _dialogService.MostrarAviso($"La factura se guardó en {ruta}", TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(10));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -610,7 +610,9 @@ public partial class VentasViewModel : ObservableObject, IDisposable
             var completado = await _carga.EjecutarOperacionEnFilaAsync(token => _ventaService.ReimprimirTicketAsync(fila.IdVenta, token));
             if (completado)
             {
-                _dialogService.MostrarInformacion("Ticket reimpreso", $"Se envió el ticket de la venta {fila.VentaTexto} a la impresora.");
+                _dialogService.MostrarAviso(
+                    $"Se envió el ticket de la venta {fila.VentaTexto} a la impresora.",
+                    TipoAvisoFlotanteEnum.Exito);
             }
         }
         catch (Exception ex)

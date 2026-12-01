@@ -78,7 +78,9 @@ public sealed class FlujoExportarPdfPresupuesto
                 throw;
             }
 
-            _dialogService.MostrarInformacion("PDF guardado", $"El presupuesto se guardó en {ruta}");
+            _dialogService.MostrarAviso(
+                $"El presupuesto se guardó en {ruta}",
+                TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(10));
             return true;
         }
     }

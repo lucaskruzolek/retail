@@ -7,6 +7,13 @@ namespace Retail.App.Services;
 
 public class CajaDialogService : ICajaDialogService
 {
+    private readonly IAvisoFlotanteService _avisos;
+
+    public CajaDialogService(IAvisoFlotanteService? avisos = null)
+    {
+        _avisos = avisos ?? new AvisoFlotanteService();
+    }
+
     public bool? MostrarDialogoApertura(out decimal saldoInicial)
     {
         saldoInicial = 0;
@@ -65,6 +72,11 @@ public class CajaDialogService : ICajaDialogService
         }
 
         return result;
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)

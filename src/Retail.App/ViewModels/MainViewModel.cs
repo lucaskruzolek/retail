@@ -26,6 +26,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfirmacionesAvisoRestauracion? _confirmaciones;
     private readonly IAyudaDialogService? _ayudaDialogService;
+    private readonly IAvisoFlotanteService? _avisosFlotantes;
     private readonly ILogger<MainViewModel> _logger;
 
     /// <summary>
@@ -110,6 +111,22 @@ public partial class MainViewModel : ObservableObject
     public bool MostrarAvisoRestauracion => !string.IsNullOrWhiteSpace(AvisoRestauracion);
 
     /// <summary>
+    /// Avisos flotantes visibles (los de <see cref="IAvisoFlotanteService"/>): el anfitrión del shell los dibuja sobre la
+    /// página activa, sin ocupar lugar en ella.
+    /// </summary>
+    public ReadOnlyObservableCollection<AvisoFlotante> Avisos { get; }
+
+    /// <summary>La ✕ de un aviso flotante: lo oculta antes de que venza su tiempo.</summary>
+    [RelayCommand]
+    private void CerrarAviso(AvisoFlotante? aviso)
+    {
+        if (aviso is not null)
+        {
+            _avisosFlotantes?.Cerrar(aviso);
+        }
+    }
+
+    /// <summary>
     /// Salud del servicio fiscal (FE-31, IU-07): lo actualiza un sondeo periódico mientras hay una sesión abierta. El menú
     /// lateral lo muestra como un indicador de color con su detalle en el tooltip.
     /// </summary>
@@ -169,7 +186,8 @@ public partial class MainViewModel : ObservableObject
         IConfirmacionesAvisoRestauracion? confirmaciones = null,
         ILogger<MainViewModel>? logger = null,
         NavegacionSecciones? navegacion = null,
-        IAyudaDialogService? ayudaDialogService = null)
+        IAyudaDialogService? ayudaDialogService = null,
+        IAvisoFlotanteService? avisosFlotantes = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
@@ -177,6 +195,11 @@ public partial class MainViewModel : ObservableObject
         _confirmaciones = confirmaciones;
         _logger = logger ?? NullLogger<MainViewModel>.Instance;
         _ayudaDialogService = ayudaDialogService;
+        _avisosFlotantes = avisosFlotantes;
+
+        // Sin servicio (pruebas de otras áreas) el shell no muestra avisos: la lista queda vacía.
+        Avisos = avisosFlotantes?.Activos
+            ?? new ReadOnlyObservableCollection<AvisoFlotante>(new ObservableCollection<AvisoFlotante>());
 
         _navegacion = navegacion ?? new NavegacionSecciones(_session, _navigationService);
 
