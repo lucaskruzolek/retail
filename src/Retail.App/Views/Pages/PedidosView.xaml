@@ -240,84 +240,91 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- 3.2 Renglones -->
-                        <DataGrid Grid.Row="1"
-                                  ItemsSource="{Binding Renglones}"
-                                  Style="{StaticResource DataGridRetailStyle}"
-                                  AutoGenerateColumns="False"
-                                  BorderThickness="1"
-                                  Margin="16,0,16,8">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="Código"
-                                                    Binding="{Binding CodigoProveedor}"
-                                                    ElementStyle="{StaticResource TextBlockMonospaceCell}"
-                                                    Width="90" />
-                                <DataGridTemplateColumn Header="Descripción" Width="*" MinWidth="160">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <StackPanel VerticalAlignment="Center" Margin="12,4">
-                                                <TextBlock Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" ToolTip="{Binding Descripcion}" />
-                                                <Border Style="{StaticResource BadgeWarningStyle}"
-                                                        HorizontalAlignment="Left"
-                                                        Margin="0,4,0,0"
-                                                        Visibility="{Binding ArticuloDadoDeBaja, Converter={StaticResource BoolToVisConverter}}">
-                                                    <TextBlock Text="Artículo dado de baja" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
-                                                </Border>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <!-- Cantidad (SelectorCantidad): editable solo en un borrador. Lo escrito no se guarda solo: "Guardar
-                                     cambios" (o Enter en cualquier cantidad) persiste todos los renglones juntos -->
-                                <DataGridTemplateColumn Header="Cantidad" HeaderStyle="{StaticResource DataGridColumnHeaderCenterStyle}" Width="136">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Grid VerticalAlignment="Center">
-                                                <!-- Solo lectura fuera de un borrador -->
-                                                <TextBlock Text="{Binding Cantidad}"
-                                                           FontFamily="{StaticResource FontFamilyNumeric}"
-                                                           Typography.NumeralAlignment="Tabular"
-                                                           FontWeight="SemiBold"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"
-                                                           Visibility="{Binding EsEditable, Converter={StaticResource InverseBoolToVisConverter}}" />
-                                                <components:SelectorCantidad Valor="{Binding Cantidad, Mode=TwoWay}"
-                                                                             Minimo="1"
-                                                                             NombreAutomatizacion="Cantidad pedida"
-                                                                             HorizontalAlignment="Center"
-                                                                             VerticalAlignment="Center"
-                                                                             Visibility="{Binding EsEditable, Converter={StaticResource BoolToVisConverter}}">
-                                                    <!-- El ancestro es la grilla y no un UserControl: el más cercano sería el propio selector -->
-                                                    <components:SelectorCantidad.InputBindings>
-                                                        <KeyBinding Key="Enter"
-                                                                    Command="{Binding DataContext.GuardarCambiosCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
-                                                    </components:SelectorCantidad.InputBindings>
-                                                </components:SelectorCantidad>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Subtotal"
-                                                    HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
-                                                    Binding="{Binding Subtotal, StringFormat=C0}"
-                                                    ElementStyle="{StaticResource TextBlockCurrencyCell}"
-                                                    Width="104" />
-                                <!-- El tacho solo existe en un borrador: Auto evita reservar 44 px vacíos a la derecha del subtotal -->
-                                <DataGridTemplateColumn Header="" Width="Auto" CanUserSort="False">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <Button Style="{StaticResource IconDangerButtonStyle}"
-                                                    Command="{Binding DataContext.QuitarRenglonCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip="Quitar el renglón del pedido"
-                                                    Visibility="{Binding EsEditable, Converter={StaticResource BoolToVisConverter}}">
-                                                <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="14" Height="14" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                            </DataGrid.Columns>
-                        </DataGrid>
+                        <!-- 3.2 Renglones: componente de grilla de la galería (TablaListadoStyle + DataGridListadoStyle),
+                             la misma superficie única que la tabla de la izquierda -->
+                        <Border Grid.Row="1" Style="{StaticResource TablaListadoStyle}" Margin="16,0,16,8">
+                            <DataGrid ItemsSource="{Binding Renglones}"
+                                      Style="{StaticResource DataGridListadoStyle}"
+                                      AutoGenerateColumns="False"
+                                      BorderThickness="0"
+                                      helpers:EsquinasHelper.Esquinas="7">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Código"
+                                                        Binding="{Binding CodigoProveedor}"
+                                                        ElementStyle="{StaticResource TextBlockMonospaceCell}"
+                                                        Width="112" />
+                                    <DataGridTemplateColumn Header="Descripción" Width="*" MinWidth="160">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center" Margin="12,0">
+                                                    <TextBlock Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" ToolTip="{Binding Descripcion}" />
+                                                    <Border Style="{StaticResource BadgeWarningStyle}"
+                                                            HorizontalAlignment="Left"
+                                                            Margin="0,4,0,0"
+                                                            Visibility="{Binding ArticuloDadoDeBaja, Converter={StaticResource BoolToVisConverter}}">
+                                                        <TextBlock Text="Artículo dado de baja" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <!-- Cantidad (SelectorCantidad): editable solo en un borrador. Lo escrito no se guarda solo: "Guardar
+                                         cambios" (o Enter en cualquier cantidad) persiste todos los renglones juntos -->
+                                    <DataGridTemplateColumn Header="Cantidad" HeaderStyle="{StaticResource DataGridColumnHeaderCenterListadoStyle}" Width="136">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid VerticalAlignment="Center">
+                                                    <!-- Solo lectura fuera de un borrador -->
+                                                    <TextBlock Text="{Binding Cantidad}"
+                                                               FontFamily="{StaticResource FontFamilyNumeric}"
+                                                               Typography.NumeralAlignment="Tabular"
+                                                               FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Visibility="{Binding EsEditable, Converter={StaticResource InverseBoolToVisConverter}}" />
+                                                    <components:SelectorCantidad Valor="{Binding Cantidad, Mode=TwoWay}"
+                                                                                 Minimo="1"
+                                                                                 NombreAutomatizacion="Cantidad pedida"
+                                                                                 HorizontalAlignment="Center"
+                                                                                 VerticalAlignment="Center"
+                                                                                 Visibility="{Binding EsEditable, Converter={StaticResource BoolToVisConverter}}">
+                                                        <!-- El ancestro es la grilla y no un UserControl: el más cercano sería el propio selector -->
+                                                        <components:SelectorCantidad.InputBindings>
+                                                            <KeyBinding Key="Enter"
+                                                                        Command="{Binding DataContext.GuardarCambiosCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                                                        </components:SelectorCantidad.InputBindings>
+                                                    </components:SelectorCantidad>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Subtotal"
+                                                        HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                        Binding="{Binding Subtotal, StringFormat=C0}"
+                                                        ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                        Width="104" />
+                                    <!-- Columna de acción de la galería: 36 px, sin relleno. El tacho solo existe en un borrador -->
+                                    <DataGridTemplateColumn Header="" Width="36" CanUserResize="False" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellStyle>
+                                            <Style TargetType="DataGridCell" BasedOn="{StaticResource DataGridCellRetailStyle}">
+                                                <Setter Property="Padding" Value="0" />
+                                            </Style>
+                                        </DataGridTemplateColumn.CellStyle>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource IconDangerButtonStyle}"
+                                                        Command="{Binding DataContext.QuitarRenglonCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Quitar el renglón del pedido"
+                                                        Visibility="{Binding EsEditable, Converter={StaticResource BoolToVisConverter}}">
+                                                    <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="14" Height="14" />
+                                                </Button>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
 
                         <!-- 3.3 Total y acciones según el estado -->
                         <Border Grid.Row="2"

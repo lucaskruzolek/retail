@@ -105,17 +105,13 @@
                                             ElementStyle="{StaticResource TextBlockTextCell}" />
 
                         <!-- Tipo y Número de Documento -->
-                        <DataGridTemplateColumn Header="Documento / CUIT"
+                        <DataGridTemplateColumn Header="DNI / CUIT"
                                                 HeaderStyle="{StaticResource DataGridColumnHeaderListadoStyle}"
-                                                Width="152">
+                                                Width="125">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding TipoDocumento, Converter={StaticResource EnumATextoConverter}}"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                   FontSize="{StaticResource FontSizeXs}"
-                                                   Margin="0,0,8,0"
-                                                   VerticalAlignment="Center" />
+
                                         <TextBlock Text="{Binding NumeroDocumento}" Style="{StaticResource TextBlockMonospaceCell}" />
                                     </StackPanel>
                                 </DataTemplate>
@@ -145,7 +141,7 @@
 
                         <!-- Cuenta corriente: su cabecera lleva el filtro de selección múltiple (FiltroColumna). Una columna no
                              está en el árbol visual: el filtro toma el DataContext de la página buscando el UserControl ancestro. -->
-                        <DataGridTemplateColumn Width="140">
+                        <DataGridTemplateColumn Width="125">
                             <DataGridTemplateColumn.Header>
                                 <components:FiltroColumna Filtro="{Binding DataContext.FiltroCuentaCorriente, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                             </DataGridTemplateColumn.Header>

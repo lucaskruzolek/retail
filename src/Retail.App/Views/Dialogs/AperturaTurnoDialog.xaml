@@ -29,13 +29,6 @@
         <StackPanel Grid.Row="1" Margin="12,0,12,12">
             <Border Style="{StaticResource DialogSectionStyle}">
                 <StackPanel>
-                    <TextBlock Text="Efectivo inicial" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-
-                    <TextBlock Text="Ingrese el efectivo inicial con el que arranca la gaveta."
-                               Style="{StaticResource TextBlockBodySecondary}"
-                               TextWrapping="Wrap"
-                               Margin="{StaticResource StackMd}" />
-
                     <TextBlock Text="Saldo Inicial en Efectivo ($):"
                                Style="{StaticResource TextBlockBodySecondary}"
                                Margin="{StaticResource StackXs}" />
