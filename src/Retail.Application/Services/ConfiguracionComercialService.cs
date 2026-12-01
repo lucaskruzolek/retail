@@ -17,14 +17,17 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
     private readonly IRepository<ComprobanteFiscal> _comprobantes;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<CambiarDatosFiscalesDto> _datosFiscalesValidator;
+    private readonly TimeProvider _reloj;
 
     public ConfiguracionComercialService(
         IRepository<ConfiguracionComercial> configuraciones,
         IRepository<Usuario> usuarios,
         IRepository<ComprobanteFiscal> comprobantes,
         IUnitOfWork unitOfWork,
-        IValidator<CambiarDatosFiscalesDto> datosFiscalesValidator)
+        IValidator<CambiarDatosFiscalesDto> datosFiscalesValidator,
+        TimeProvider reloj)
     {
+        _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _configuraciones = configuraciones ?? throw new ArgumentNullException(nameof(configuraciones));
         _usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
         _comprobantes = comprobantes ?? throw new ArgumentNullException(nameof(comprobantes));
@@ -83,7 +86,12 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         {
             CondicionFiscalEmisor = configuracion.CondicionFiscalEmisor,
             CuitEmisor = configuracion.CuitEmisor,
-            TopeConsumidorFinalAnonimo = configuracion.TopeConsumidorFinalAnonimo
+            TopeConsumidorFinalAnonimo = configuracion.TopeConsumidorFinalAnonimo,
+            PoliticaFacturacion = configuracion.PoliticaFacturacion,
+            RazonSocialEmisor = configuracion.RazonSocialEmisor,
+            DomicilioComercialEmisor = configuracion.DomicilioComercialEmisor,
+            IngresosBrutosEmisor = configuracion.IngresosBrutosEmisor,
+            InicioActividadesEmisor = configuracion.InicioActividadesEmisor
         };
     }
 
@@ -127,6 +135,22 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         }
 
         configuracion.CambiarTopeConsumidorFinalAnonimo(dto.TopeConsumidorFinalAnonimo);
+
+        // La política y los datos del emisor no afectan a los comprobantes ya creados: no están sujetos a FE-04.
+        if (dto.PoliticaFacturacion is PoliticaFacturacionEnum politica)
+        {
+            configuracion.CambiarPoliticaFacturacion(politica);
+        }
+
+        if (dto.InformaDatosEmisor)
+        {
+            configuracion.CambiarDatosEmisor(
+                dto.RazonSocialEmisor!,
+                dto.DomicilioComercialEmisor!,
+                dto.IngresosBrutosEmisor!,
+                dto.InicioActividadesEmisor!.Value,
+                DateOnly.FromDateTime(_reloj.GetLocalNow().DateTime));
+        }
 
         if (esNueva)
         {

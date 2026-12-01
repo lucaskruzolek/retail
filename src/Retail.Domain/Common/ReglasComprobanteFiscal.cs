@@ -100,4 +100,30 @@ public static class ReglasComprobanteFiscal
                 $"El cliente {cliente.RazonSocialONombre} es Responsable Inscripto: complete su CUIT para poder facturarle.");
         }
     }
+
+    /// <summary>
+    /// Sugerencia del check <i>Facturar</i> del cobro (Módulo 5.5, VF-03). Con <c>SiempreFacturar</c>, siempre. Con
+    /// <c>SegunMedioDePago</c>, se sugiere facturar si algún pago no es en efectivo ni por transferencia o QR; así los
+    /// pagos con tarjeta, los mixtos con tarjeta y la cuenta corriente quedan marcados. Un receptor Responsable
+    /// Inscripto siempre se factura, porque necesita el comprobante para su crédito fiscal. Sin pagos todavía, la
+    /// sugerencia es conservadora: facturar.
+    /// </summary>
+    public static bool SugerirFacturacion(
+        PoliticaFacturacionEnum politica,
+        IEnumerable<MedioPagoEnum> medios,
+        CondicionIvaEnum? condicionReceptor)
+    {
+        ArgumentNullException.ThrowIfNull(medios);
+
+        if (politica == PoliticaFacturacionEnum.SiempreFacturar
+            || condicionReceptor == CondicionIvaEnum.ResponsableInscripto)
+        {
+            return true;
+        }
+
+        var lista = medios.ToList();
+
+        return lista.Count == 0
+            || lista.Any(m => m is not (MedioPagoEnum.Efectivo or MedioPagoEnum.TransferenciaQr));
+    }
 }

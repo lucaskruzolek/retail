@@ -38,7 +38,8 @@ public class ConfiguracionComercialServiceTests
             _usuarios,
             _comprobantes,
             _unitOfWork,
-            new CambiarDatosFiscalesValidator());
+            new CambiarDatosFiscalesValidator(TimeProvider.System),
+            TimeProvider.System);
     }
 
     private void RegistrarUsuario(int id, string nombreUsuario, RolUsuarioEnum rol)
@@ -273,5 +274,128 @@ public class ConfiguracionComercialServiceTests
 
         await accion.Should().ThrowAsync<ValidationException>();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ---------- Política de facturación y datos del emisor (Módulo 5.5, VF-02, VF-14) ----------
+
+    private static CambiarDatosFiscalesDto ConEmisor(PoliticaFacturacionEnum? politica = null)
+    {
+        return DatosFiscales() with
+        {
+            PoliticaFacturacion = politica,
+            RazonSocialEmisor = "  Librería Central S.R.L.  ",
+            DomicilioComercialEmisor = "Av. Corrientes 1234, CABA",
+            IngresosBrutosEmisor = "901-123456-7",
+            InicioActividadesEmisor = new DateOnly(2018, 3, 1)
+        };
+    }
+
+    [Fact]
+    public async Task ObtenerDatosFiscalesAsync_SinFilaDeConfiguracion_SugiereSiempreFacturarYSinDatosDelEmisor()
+    {
+        var datos = await _sut.ObtenerDatosFiscalesAsync();
+
+        datos.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SiempreFacturar);
+        datos.TieneDatosEmisorCompletos.Should().BeFalse();
+        datos.RazonSocialEmisor.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ObtenerDatosFiscalesAsync_ConPoliticaYDatosDelEmisor_LosDevuelve()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        configuracion.CambiarPoliticaFacturacion(PoliticaFacturacionEnum.SegunMedioDePago);
+        configuracion.CambiarDatosEmisor("Librería Central", "Calle 1", "123", new DateOnly(2018, 3, 1), new DateOnly(2026, 12, 1));
+
+        var datos = await _sut.ObtenerDatosFiscalesAsync();
+
+        datos.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+        datos.RazonSocialEmisor.Should().Be("Librería Central");
+        datos.DomicilioComercialEmisor.Should().Be("Calle 1");
+        datos.IngresosBrutosEmisor.Should().Be("123");
+        datos.InicioActividadesEmisor.Should().Be(new DateOnly(2018, 3, 1));
+        datos.TieneDatosEmisorCompletos.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_ConPoliticaYDatosDelEmisor_LosGuardaRecortados()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        RegistrarComprobantesSinAutorizar(0);
+
+        await _sut.CambiarDatosFiscalesAsync(IdGerente, ConEmisor(PoliticaFacturacionEnum.SegunMedioDePago));
+
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+        configuracion.RazonSocialEmisor.Should().Be("Librería Central S.R.L.");
+        configuracion.DomicilioComercialEmisor.Should().Be("Av. Corrientes 1234, CABA");
+        configuracion.IngresosBrutosEmisor.Should().Be("901-123456-7");
+        configuracion.InicioActividadesEmisor.Should().Be(new DateOnly(2018, 3, 1));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_SinPoliticaNiDatosDelEmisor_NoLosToca()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        configuracion.CambiarPoliticaFacturacion(PoliticaFacturacionEnum.SegunMedioDePago);
+        configuracion.CambiarDatosEmisor("Librería Central", "Calle 1", "123", new DateOnly(2018, 3, 1), new DateOnly(2026, 12, 1));
+        RegistrarComprobantesSinAutorizar(0);
+
+        await _sut.CambiarDatosFiscalesAsync(IdGerente, DatosFiscales());
+
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+        configuracion.RazonSocialEmisor.Should().Be("Librería Central");
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_ConComprobantesSinAutorizar_PermiteCambiarPoliticaYEmisor()
+    {
+        // Arrange: FE-04 solo bloquea la condición fiscal y el CUIT, no la política ni los datos del emisor
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        RegistrarComprobantesSinAutorizar(2);
+
+        // Act
+        await _sut.CambiarDatosFiscalesAsync(IdGerente, ConEmisor(PoliticaFacturacionEnum.SegunMedioDePago));
+
+        // Assert
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+        configuracion.TieneDatosEmisorCompletos.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_PoliticaDeUnNoGerente_LanzaOperacionNoAutorizadaSinCambiar()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+
+        var accion = async () => await _sut.CambiarDatosFiscalesAsync(IdEncargado, ConEmisor(PoliticaFacturacionEnum.SegunMedioDePago));
+
+        await accion.Should().ThrowAsync<OperacionNoAutorizadaException>();
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SiempreFacturar);
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_EmisorConDatosIncompletos_LanzaValidationExceptionSinGuardar()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        var dto = DatosFiscales() with { RazonSocialEmisor = "Librería Central" };
+
+        var accion = async () => await _sut.CambiarDatosFiscalesAsync(IdGerente, dto);
+
+        await accion.Should().ThrowAsync<ValidationException>();
+        configuracion.RazonSocialEmisor.Should().BeNull();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_InicioDeActividadesFuturo_LanzaValidationExceptionSinGuardar()
+    {
+        RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        var dto = ConEmisor() with { InicioActividadesEmisor = new DateOnly(2999, 1, 1) };
+
+        var accion = async () => await _sut.CambiarDatosFiscalesAsync(IdGerente, dto);
+
+        await accion.Should().ThrowAsync<ValidationException>();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 }
