@@ -296,6 +296,14 @@
                           Content="Imprimir ticket"
                           VerticalAlignment="Center"
                           Margin="{StaticResource InlineMd}" />
+
+                <CheckBox DockPanel.Dock="Right"
+                          IsChecked="{Binding Facturar, Mode=TwoWay}"
+                          Content="Facturar"
+                          ToolTip="Emite la factura electrónica de esta venta"
+                          Visibility="{Binding MostrarFacturar, Converter={StaticResource BoolToVisConverter}}"
+                          VerticalAlignment="Center"
+                          Margin="{StaticResource InlineMd}" />
             </DockPanel>
         </Border>
     </Grid>

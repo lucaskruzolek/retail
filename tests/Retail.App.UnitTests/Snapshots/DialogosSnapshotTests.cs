@@ -400,7 +400,8 @@ public class DialogosSnapshotTests
             // Consumidor final en el caso de error: la cuenta corriente se ve deshabilitada
             var viewModel = new CobroModalViewModel(
                 18650m,
-                estado == "_Error" ? null : ClienteConCuentaCorriente());
+                estado == "_Error" ? null : ClienteConCuentaCorriente(),
+                new OpcionesFacturacionCobro(true, PoliticaFacturacionEnum.SegunMedioDePago));
 
             switch (estado)
             {

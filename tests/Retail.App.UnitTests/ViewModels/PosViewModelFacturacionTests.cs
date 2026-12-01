@@ -53,14 +53,14 @@ public class PosViewModelFacturacionTests
         _ventaService
             .VerificarTicketAsync(Arg.Any<IReadOnlyList<DetalleVentaDto>>(), Arg.Any<int?>(), Arg.Any<CancellationToken>())
             .Returns(new VerificacionTicketDto { PreciosActualizados = [], Faltantes = [], ArticulosNoDisponibles = [] });
-        _dialogService.MostrarCobroModalAsync(Arg.Any<decimal>(), Arg.Any<Retail.Application.DTOs.Clientes.ClienteDto?>())
-            .Returns(_pagos);
+        _dialogService.MostrarCobroModalAsync(Arg.Any<decimal>(), Arg.Any<Retail.Application.DTOs.Clientes.ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>())
+            .Returns(new ResultadoCobro(_pagos, true, true));
     }
 
     private readonly ICajaService _cajaService;
     private readonly ICurrentUserSession _session;
 
-    private async Task<PosViewModel> CrearViewModelConTicketAsync()
+    private async Task<PosViewModel> CrearViewModelConTicketAsync(IConfiguracionComercialService? configuracion = null)
     {
         var viewModel = new PosViewModel(
             _ventaService,
@@ -73,7 +73,8 @@ public class PosViewModelFacturacionTests
             Substitute.For<IPresupuestoDialogService>(),
             Substitute.For<IClienteService>(),
             Substitute.For<IListaService>(),
-            Substitute.For<IListaDialogService>());
+            Substitute.For<IListaDialogService>(),
+            configuracionComercial: configuracion);
         await viewModel.CargarEstadoCajaAsync().WaitAsync(TimeSpan.FromSeconds(5));
         viewModel.AgregarArticuloAlTicket(new ArticuloVentaDto
         {
@@ -307,5 +308,88 @@ public class PosViewModelFacturacionTests
 
             await Task.Delay(10);
         }
+    }
+
+    private static IConfiguracionComercialService ConfiguracionConFacturacion(
+        bool activa,
+        PoliticaFacturacionEnum politica = PoliticaFacturacionEnum.SegunMedioDePago)
+    {
+        var configuracion = Substitute.For<IConfiguracionComercialService>();
+        configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+        {
+            CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+            CuitEmisor = activa ? "20111111112" : null,
+            TopeConsumidorFinalAnonimo = 417288m,
+            PoliticaFacturacion = politica
+        });
+        return configuracion;
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task CobrarVentaAsync_ConElResultadoDelModal_EnviaImprimirTicketYFacturarAlServicio(bool imprimir, bool facturar)
+    {
+        var viewModel = await CrearViewModelConTicketAsync(ConfiguracionConFacturacion(activa: true));
+        _dialogService.MostrarCobroModalAsync(
+                Arg.Any<decimal>(),
+                Arg.Any<Retail.Application.DTOs.Clientes.ClienteDto?>(),
+                Arg.Any<OpcionesFacturacionCobro>())
+            .Returns(new ResultadoCobro(_pagos, imprimir, facturar));
+        RegistrarDevuelve(Venta(null));
+
+        await viewModel.CobrarVentaAsync();
+
+        await _ventaService.Received(1).RegistrarVentaAsync(
+            Arg.Is<CrearVentaDto>(dto => dto.ImprimirTicket == imprimir && dto.Facturar == facturar),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CobrarVentaAsync_ConLaConfiguracionLeida_PasaAlModalLaFacturacionActivaYLaPolitica()
+    {
+        var viewModel = await CrearViewModelConTicketAsync(ConfiguracionConFacturacion(activa: true));
+        RegistrarDevuelve(Venta(null));
+
+        await viewModel.CobrarVentaAsync();
+
+        await _dialogService.Received(1).MostrarCobroModalAsync(
+            Arg.Any<decimal>(),
+            Arg.Any<Retail.Application.DTOs.Clientes.ClienteDto?>(),
+            new OpcionesFacturacionCobro(true, PoliticaFacturacionEnum.SegunMedioDePago));
+    }
+
+    [Fact]
+    public async Task CobrarVentaAsync_SinCuitCargado_PasaAlModalLaFacturacionInactiva()
+    {
+        var viewModel = await CrearViewModelConTicketAsync(ConfiguracionConFacturacion(activa: false));
+        RegistrarDevuelve(Venta(null));
+
+        await viewModel.CobrarVentaAsync();
+
+        await _dialogService.Received(1).MostrarCobroModalAsync(
+            Arg.Any<decimal>(),
+            Arg.Any<Retail.Application.DTOs.Clientes.ClienteDto?>(),
+            Arg.Is<OpcionesFacturacionCobro>(o => !o.FacturacionActiva));
+    }
+
+    [Fact]
+    public async Task CobrarVentaAsync_SiFallaLaLecturaDeLaConfiguracion_CobraIgualFacturandoComoAntes()
+    {
+        var configuracion = Substitute.For<IConfiguracionComercialService>();
+        configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>())
+            .Throws(new InvalidOperationException("Sin conexión con la base."));
+        var viewModel = await CrearViewModelConTicketAsync(configuracion);
+        RegistrarDevuelve(Venta(null));
+
+        await viewModel.CobrarVentaAsync();
+
+        await _ventaService.Received(1).RegistrarVentaAsync(
+            Arg.Is<CrearVentaDto>(dto => dto.Facturar && dto.ImprimirTicket),
+            Arg.Any<CancellationToken>());
+        viewModel.Items.Should().BeEmpty();
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarError(default!, default!);
     }
 }

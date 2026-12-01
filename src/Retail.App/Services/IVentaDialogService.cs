@@ -1,5 +1,4 @@
 using Retail.Application.DTOs.Clientes;
-using Retail.Application.DTOs.Ventas;
 
 namespace Retail.App.Services;
 
@@ -9,7 +8,11 @@ namespace Retail.App.Services;
 /// </summary>
 public interface IVentaDialogService
 {
-    Task<IReadOnlyList<PagoVentaDto>?> MostrarCobroModalAsync(decimal totalVenta, ClienteDto? cliente);
+    /// <summary>
+    /// Abre el modal de cobro. Devuelve los pagos y las opciones elegidas (imprimir, facturar), o <c>null</c> si el cajero
+    /// cancela. <paramref name="opcionesFacturacion"/> dice si el check <i>Facturar</i> se muestra y con qué política se sugiere.
+    /// </summary>
+    Task<ResultadoCobro?> MostrarCobroModalAsync(decimal totalVenta, ClienteDto? cliente, OpcionesFacturacionCobro opcionesFacturacion);
 
     Task<ClienteDto?> MostrarSeleccionarClienteModalAsync(ClienteDto? clienteActual);
 

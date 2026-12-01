@@ -21,9 +21,12 @@ public class VentaDialogService : IVentaDialogService
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
     }
 
-    public Task<IReadOnlyList<PagoVentaDto>?> MostrarCobroModalAsync(decimal totalVenta, ClienteDto? cliente)
+    public Task<ResultadoCobro?> MostrarCobroModalAsync(
+        decimal totalVenta,
+        ClienteDto? cliente,
+        OpcionesFacturacionCobro opcionesFacturacion)
     {
-        var viewModel = new CobroModalViewModel(totalVenta, cliente);
+        var viewModel = new CobroModalViewModel(totalVenta, cliente, opcionesFacturacion);
         var dialog = new CobroModalDialog(viewModel)
         {
             Owner = System.Windows.Application.Current?.MainWindow
@@ -32,10 +35,13 @@ public class VentaDialogService : IVentaDialogService
         bool? resultado = dialog.ShowDialog();
         if (resultado == true && viewModel.OperacionConfirmada)
         {
-            return Task.FromResult<IReadOnlyList<PagoVentaDto>?>(viewModel.PagosImputados.ToList());
+            return Task.FromResult<ResultadoCobro?>(new ResultadoCobro(
+                viewModel.PagosImputados.ToList(),
+                viewModel.ImprimirTicket,
+                viewModel.MostrarFacturar && viewModel.Facturar));
         }
 
-        return Task.FromResult<IReadOnlyList<PagoVentaDto>?>(null);
+        return Task.FromResult<ResultadoCobro?>(null);
     }
 
     public Task<ClienteDto?> MostrarSeleccionarClienteModalAsync(ClienteDto? clienteActual)

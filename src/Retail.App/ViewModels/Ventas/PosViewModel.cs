@@ -46,6 +46,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     private readonly IListaService _listaService;
     private readonly IListaDialogService _listaDialogService;
     private readonly IEstadoMantenimiento _estadoMantenimiento;
+    private readonly IConfiguracionComercialService? _configuracionComercial;
     private readonly ILogger<PosViewModel> _logger;
 
     private static readonly TimeSpan EsperaBusqueda = TimeSpan.FromMilliseconds(180);
@@ -259,7 +260,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
         IListaService listaService,
         IListaDialogService listaDialogService,
         ILogger<PosViewModel>? logger = null,
-        IEstadoMantenimiento? estadoMantenimiento = null)
+        IEstadoMantenimiento? estadoMantenimiento = null,
+        IConfiguracionComercialService? configuracionComercial = null)
     {
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _cajaService = cajaService ?? throw new ArgumentNullException(nameof(cajaService));
@@ -273,6 +275,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
         _listaService = listaService ?? throw new ArgumentNullException(nameof(listaService));
         _listaDialogService = listaDialogService ?? throw new ArgumentNullException(nameof(listaDialogService));
         _logger = logger ?? NullLogger<PosViewModel>.Instance;
+        _configuracionComercial = configuracionComercial;
 
         // Sin estado inyectado (pruebas de otras áreas) se asume que no hay mantenimiento programado.
         _estadoMantenimiento = estadoMantenimiento ?? new EstadoMantenimiento();
@@ -597,8 +600,9 @@ public partial class PosViewModel : ObservableObject, IDisposable
             }
 
             IsBusy = false;
-            var pagos = await _dialogService.MostrarCobroModalAsync(Total, Cliente);
-            if (pagos == null || pagos.Count == 0)
+            var (opcionesFacturacion, configuracionLeida) = await ObtenerOpcionesFacturacionAsync();
+            var resultadoCobro = await _dialogService.MostrarCobroModalAsync(Total, Cliente, opcionesFacturacion);
+            if (resultadoCobro is null || resultadoCobro.Pagos.Count == 0)
             {
                 // Operación cancelada por el cajero
                 return;
@@ -615,7 +619,10 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 IdListaOrigen = ListaCargada?.Id,
                 Descuento = Descuento,
                 Items = CrearDetallesDelTicket(),
-                Pagos = pagos
+                Pagos = resultadoCobro.Pagos,
+                ImprimirTicket = resultadoCobro.ImprimirTicket,
+                // Sin configuración legible el modal no mostró el check: se factura como antes y el servicio decide.
+                Facturar = !configuracionLeida || resultadoCobro.Facturar
             };
 
             var (completado, venta) = await RegistrarConLeyendaAsync(crearVentaDto);
@@ -667,6 +674,35 @@ public partial class PosViewModel : ObservableObject, IDisposable
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Lee de la configuración comercial si la facturación está activa y la política (VF-03, VF-04), en la fila de acceso
+    /// a datos y fuera del hilo de la UI (Ley 4). Si la lectura falla no se bloquea el cobro: se registra el error y se
+    /// devuelve <c>Leida = false</c>, con lo que la venta se factura como antes de este módulo.
+    /// </summary>
+    private async Task<(OpcionesFacturacionCobro Opciones, bool Leida)> ObtenerOpcionesFacturacionAsync()
+    {
+        if (_configuracionComercial is null)
+        {
+            return (OpcionesFacturacionCobro.Inactiva, false);
+        }
+
+        try
+        {
+            var (completado, datos) = await _accesoDatos.EjecutarEnFilaAsync(
+                token => _configuracionComercial.ObtenerDatosFiscalesAsync(token));
+            if (completado)
+            {
+                return (new OpcionesFacturacionCobro(datos.FacturacionActiva, datos.PoliticaFacturacion), true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo leer la configuración fiscal para el cobro: {Mensaje}", ex.Message);
+        }
+
+        return (OpcionesFacturacionCobro.Inactiva, false);
     }
 
     /// <summary>

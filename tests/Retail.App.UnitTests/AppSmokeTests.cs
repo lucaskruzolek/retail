@@ -1105,7 +1105,10 @@ public class AppSmokeTests
                 SaldoCuentaCorriente = 12000m
             };
 
-            var viewModel = new CobroModalViewModel(8500m, clienteEjemplo);
+            var viewModel = new CobroModalViewModel(
+                8500m,
+                clienteEjemplo,
+                new OpcionesFacturacionCobro(true, PoliticaFacturacionEnum.SegunMedioDePago));
 
             try
             {
@@ -1123,6 +1126,34 @@ public class AppSmokeTests
         // Assert
         xamlException.Should().BeNull("el XAML de CobroModalDialog debe resolverse sin errores");
         dialog.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void CobroModalDialog_ConFacturacionInactiva_DebeCargarXAMLSinMostrarElCheckFacturar()
+    {
+        Exception? xamlException = null;
+        bool? checkVisible = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var viewModel = new CobroModalViewModel(8500m, null);
+
+            try
+            {
+                var dialog = new CobroModalDialog(viewModel);
+                dialog.Measure(new System.Windows.Size(560, 680));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 560, 680));
+                dialog.UpdateLayout();
+                checkVisible = viewModel.MostrarFacturar;
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        xamlException.Should().BeNull("el XAML de CobroModalDialog debe resolverse sin errores");
+        checkVisible.Should().BeFalse();
     }
 
     [Fact]
