@@ -55,6 +55,7 @@ public class ImportacionPlanillaIntegrationTests : IAsyncLifetime, IDisposable
             new MapeoColumnasValidator(),
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
+            new CrearItemCatalogoValidator(),
             ConfiguracionComercialDePrueba.ConRedondeoEntero());
     }
 

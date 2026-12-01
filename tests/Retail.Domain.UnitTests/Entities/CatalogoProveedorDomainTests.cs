@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Exceptions;
 using Xunit;
@@ -426,5 +427,191 @@ public class CatalogoProveedorDomainTests
             DescripcionProveedor = "Resma A4",
             CostoReposicion = 100m
         };
+    }
+
+    [Fact]
+    public void Crear_ConDatosValidos_RecortaYDejaLaClasificacionPendiente()
+    {
+        // Act
+        var item = CatalogoProveedor.Crear(
+            3,
+            "  COD   001 ",
+            "  Cuaderno   Rivadavia  ",
+            2500m,
+            " 7791234567890 ",
+            "  Papelería ",
+            "Cuadernos",
+            " Rivadavia  ",
+            esCargaManual: true);
+
+        // Assert
+        item.IdProveedor.Should().Be(3);
+        // Código y descripción solo se recortan: los espacios internos se conservan como en ActualizarPrecio.
+        item.CodigoProveedor.Should().Be("COD   001");
+        item.DescripcionProveedor.Should().Be("Cuaderno   Rivadavia");
+        item.CodigoBarras.Should().Be("7791234567890");
+        item.CostoReposicion.Should().Be(2500m);
+        item.RubroProveedor.Should().Be("Papelería");
+        item.CategoriaProveedor.Should().Be("Cuadernos");
+        item.MarcaProveedor.Should().Be("Rivadavia");
+        item.EsCargaManual.Should().BeTrue();
+        item.ClasificacionPendiente.Should().BeTrue();
+        item.FechaActualizacion.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void Crear_ConEspaciosInternosYReimportacionIgual_ConservaLaClasificacion()
+    {
+        // Arrange: la planilla trae la descripción con dos espacios; el ítem ya fue clasificado.
+        var item = CatalogoProveedor.Crear(1, "A-1", "Lápiz  HB", 10m, null, null, null, null, esCargaManual: false);
+        item.RegistrarClasificacionSugerida(5, null);
+
+        // Act: la reimportación trae exactamente el mismo texto.
+        item.ActualizarPrecio(12m, "Lápiz  HB");
+
+        // Assert: no es un cambio de origen, la sugerencia sigue vigente (M-74).
+        item.ClasificacionPendiente.Should().BeFalse();
+        item.IdCategoriaSugerida.Should().Be(5);
+    }
+
+    [Fact]
+    public void Crear_ConCodigoDeBarrasVacio_LoDejaNulo()
+    {
+        var item = CatalogoProveedor.Crear(1, "A-1", "Lápiz", 10m, "   ", null, null, null, esCargaManual: false);
+
+        item.CodigoBarras.Should().BeNull();
+        item.EsCargaManual.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Crear_ConProveedorInvalido_LanzaArgumentOutOfRangeException(int idProveedor)
+    {
+        var act = () => CatalogoProveedor.Crear(idProveedor, "A-1", "Lápiz", 10m, null, null, null, null, true);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Crear_ConCodigoVacio_LanzaDomainException(string codigo)
+    {
+        var act = () => CatalogoProveedor.Crear(1, codigo, "Lápiz", 10m, null, null, null, null, true);
+
+        act.Should().Throw<DomainException>().WithMessage("*código*obligatorio*");
+    }
+
+    [Fact]
+    public void Crear_ConCodigoMasLargoQueElMaximo_LanzaDomainException()
+    {
+        var act = () => CatalogoProveedor.Crear(
+            1, new string('A', CatalogoProveedor.LongitudMaximaCodigo + 1), "Lápiz", 10m, null, null, null, null, true);
+
+        act.Should().Throw<DomainException>().WithMessage("*supera los 50 caracteres*");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Crear_ConDescripcionVacia_LanzaDomainException(string descripcion)
+    {
+        var act = () => CatalogoProveedor.Crear(1, "A-1", descripcion, 10m, null, null, null, null, true);
+
+        act.Should().Throw<DomainException>().WithMessage("*descripción*obligatoria*");
+    }
+
+    [Fact]
+    public void Crear_ConDescripcionMasLargaQueElMaximo_LanzaDomainException()
+    {
+        var act = () => CatalogoProveedor.Crear(
+            1, "A-1", new string('D', CatalogoProveedor.LongitudMaximaDescripcion + 1), 10m, null, null, null, null, true);
+
+        act.Should().Throw<DomainException>().WithMessage("*supera los 200 caracteres*");
+    }
+
+    [Fact]
+    public void Crear_ConCodigoDeBarrasMasLargoQueElMaximo_LanzaDomainException()
+    {
+        var act = () => CatalogoProveedor.Crear(
+            1, "A-1", "Lápiz", 10m, new string('9', CatalogoProveedor.LongitudMaximaCodigoBarras + 1), null, null, null, true);
+
+        act.Should().Throw<DomainException>().WithMessage("*código de barras*");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Crear_ConCostoNoPositivo_LanzaArgumentOutOfRangeException(decimal costo)
+    {
+        var act = () => CatalogoProveedor.Crear(1, "A-1", "Lápiz", costo, null, null, null, null, true);
+
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*estrictamente positivo*");
+    }
+
+    [Fact]
+    public void Crear_ConMarcaDelProveedorDemasiadoLarga_LanzaDomainException()
+    {
+        var act = () => CatalogoProveedor.Crear(
+            1, "A-1", "Lápiz", 10m, null, null, null, new string('M', ReglasClasificacion.LongitudMaximaTextoDeProveedor + 1), true);
+
+        act.Should().Throw<DomainException>().WithMessage("*marca del proveedor*");
+    }
+
+    [Fact]
+    public void ActualizarPrecio_EnItemDeCargaManual_LoAbsorbeYDejaDeSerManual()
+    {
+        var item = CatalogoProveedor.Crear(1, "A-1", "Lápiz", 10m, null, null, null, null, esCargaManual: true);
+
+        item.ActualizarPrecio(12m);
+
+        item.EsCargaManual.Should().BeFalse();
+        item.CostoReposicion.Should().Be(12m);
+    }
+
+    [Fact]
+    public void ActualizarPrecio_ConPrecioInvalido_ConservaLaMarcaManual()
+    {
+        var item = CatalogoProveedor.Crear(1, "A-1", "Lápiz", 10m, null, null, null, null, esCargaManual: true);
+
+        var act = () => item.ActualizarPrecio(0m);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+        item.EsCargaManual.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DarDeBaja_ConItemVinculadoAUnArticulo_LanzaDomainExceptionYNoLoMarca()
+    {
+        var item = CrearItem();
+        item.AsignarArticulo(new Articulo { Descripcion = "Resma" });
+
+        var act = () => item.DarDeBaja();
+
+        act.Should().Throw<DomainException>().WithMessage("*COD-001*fuente de un artículo*");
+        item.IsDeleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public void DarDeBaja_ConItemLibre_LoMarcaComoBorrado()
+    {
+        var item = CrearItem();
+
+        item.DarDeBaja();
+
+        item.IsDeleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void DarDeBaja_ConItemYaBorrado_ConservaLaFechaDeBaja()
+    {
+        var item = CrearItem();
+        item.DarDeBaja();
+        var fechaDeBaja = item.DeletedAt;
+
+        item.DarDeBaja();
+
+        item.DeletedAt.Should().Be(fechaDeBaja);
     }
 }

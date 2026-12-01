@@ -1,0 +1,177 @@
+<ui:FluentWindow x:Class="Retail.App.Views.Dialogs.NuevoItemCatalogoDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:components="clr-namespace:Retail.App.Views.Components"
+                 xmlns:helpers="clr-namespace:Retail.App.Helpers"
+                 xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+                 Title="{Binding TituloVentana}"
+                 Width="520"
+                 MinWidth="460"
+                 MinHeight="0"
+                 SizeToContent="Height"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 Background="{DynamicResource DialogBackgroundBrush}"
+                 ResizeMode="NoResize">
+
+    <ui:FluentWindow.Resources>
+        <ResourceDictionary>
+            <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+        </ResourceDictionary>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Barra de título: título y botones de ventana en la misma banda -->
+        <components:EncabezadoDialogo Titulo="{Binding TituloVentana}" />
+
+        <!-- Contenido Central -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
+            <StackPanel>
+                <!-- Datos del ítem -->
+                <Border Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}">
+                    <StackPanel>
+                        <TextBlock Text="Datos del ítem" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
+
+                        <Grid Margin="{StaticResource StackMd}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Código del proveedor -->
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Código del proveedor *"
+                                           Style="{StaticResource TextBlockBodySecondary}"
+                                           Margin="{StaticResource StackXs}" />
+                                <ui:TextBox Text="{Binding Codigo, UpdateSourceTrigger=PropertyChanged}"
+                                            FontFamily="{StaticResource FontFamilyMonospace}"
+                                            MaxLength="50" />
+                            </StackPanel>
+
+                            <!-- Costo de reposición: solo dígitos y un separador decimal. El Language fija la cultura con la
+                                 que el helper elige el separador, y es la misma con la que el binding lee el número. -->
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Costo de reposición ($) *"
+                                           Style="{StaticResource TextBlockBodySecondary}"
+                                           Margin="{StaticResource StackXs}" />
+                                <ui:TextBox Text="{Binding Costo, UpdateSourceTrigger=PropertyChanged, ConverterCulture=es-AR}"
+                                            Language="es-AR"
+                                            helpers:EntradaNumericaHelper.SoloDecimal="True"
+                                            FontFamily="{StaticResource FontFamilyNumeric}"
+                                            Typography.NumeralAlignment="Tabular"
+                                            TextAlignment="Right" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Descripción -->
+                        <TextBlock Text="Descripción *"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ui:TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}"
+                                    MaxLength="200"
+                                    Margin="{StaticResource StackMd}" />
+
+                        <!-- Código de barras (opcional) -->
+                        <TextBlock Text="Código de barras"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ui:TextBox Text="{Binding CodigoBarras, UpdateSourceTrigger=PropertyChanged}"
+                                    helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                    FontFamily="{StaticResource FontFamilyMonospace}"
+                                    MaxLength="50" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Clasificación del proveedor -->
+                <Border Style="{StaticResource DialogSectionStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Clasificación del proveedor" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
+                        <TextBlock Text="Use los mismos textos que trae la planilla del proveedor para que se apliquen sus equivalencias."
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource StackMd}" />
+
+                        <!-- Rubro y categoría lado a lado: la categoría sugerida depende del rubro escrito -->
+                        <Grid Margin="{StaticResource StackMd}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Rubro"
+                                           Style="{StaticResource TextBlockBodySecondary}"
+                                           Margin="{StaticResource StackXs}" />
+                                <ComboBox IsEditable="True"
+                                          ItemsSource="{Binding RubrosSugeridos}"
+                                          Text="{Binding Rubro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Categoría"
+                                           Style="{StaticResource TextBlockBodySecondary}"
+                                           Margin="{StaticResource StackXs}" />
+                                <ComboBox IsEditable="True"
+                                          ItemsSource="{Binding CategoriasSugeridas}"
+                                          Text="{Binding Categoria, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Text="Marca"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ComboBox IsEditable="True"
+                                  ItemsSource="{Binding MarcasSugeridas}"
+                                  Text="{Binding Marca, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Error de validación o de negocio, justo arriba de los botones -->
+                <Border Background="{DynamicResource DangerBackgroundBrush}"
+                        BorderBrush="{DynamicResource DangerBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="{StaticResource InsetCompact}"
+                        Margin="0,12,0,0"
+                        Visibility="{Binding TieneError, Converter={StaticResource BoolToVisConverter}}">
+                    <TextBlock Text="{Binding MensajeError}"
+                               Foreground="{DynamicResource DangerForegroundBrush}"
+                               FontSize="{StaticResource FontSizeSm}"
+                               TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Barra Inferior de Acciones -->
+        <Border Grid.Row="2" Style="{StaticResource DialogFooterStyle}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Command="{Binding CancelarCommand}"
+                        CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        Margin="{StaticResource InlineSm}"
+                        IsCancel="True">
+                    <TextBlock Text="Cancelar" VerticalAlignment="Center" />
+                </Button>
+
+                <Button Command="{Binding GuardarCommand}"
+                        CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        IsDefault="True">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularSave" Width="14" Height="14" Margin="{StaticResource InlineSm}" VerticalAlignment="Center" />
+                        <TextBlock Text="Guardar" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

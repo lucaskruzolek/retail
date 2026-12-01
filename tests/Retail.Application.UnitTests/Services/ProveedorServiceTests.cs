@@ -3,6 +3,7 @@ using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
@@ -49,6 +50,7 @@ public class ProveedorServiceTests
             new MapeoColumnasValidator(),
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
+            new CrearItemCatalogoValidator(),
             _configuracionComercialMock
         );
     }
@@ -1069,5 +1071,188 @@ public class ProveedorServiceTests
         // Assert
         await act.Should().ThrowAsync<DomainException>()
             .WithMessage("*otro proveedor activo registrado con el CUIT 30888888884*");
+    }
+
+    private static CrearItemCatalogoDto ItemManualValido()
+    {
+        return new CrearItemCatalogoDto
+        {
+            IdProveedor = 5,
+            CodigoProveedor = "  COD-001 ",
+            Descripcion = "Cuaderno Rivadavia",
+            CostoReposicion = 2500m,
+            CodigoBarras = "7791234567890"
+        };
+    }
+
+    private void DarProveedorExistente()
+    {
+        var proveedor = ProveedoresDePrueba.ConId(5, Proveedor.Crear("Papelera Central", "30-11223344-6"));
+        _proveedorRepoMock.GetByIdAsync(5, false, Arg.Any<CancellationToken>()).Returns(proveedor);
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConDatosValidos_GuardaItemManualYDevuelveDto()
+    {
+        // Arrange
+        DarProveedorExistente();
+        _catalogoQueryMock.ObtenerMapaPorCodigosProveedorAsync(5, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, CatalogoProveedor>());
+
+        // Act
+        var resultado = await _service.CrearItemCatalogoAsync(ItemManualValido());
+
+        // Assert
+        resultado.CodigoProveedor.Should().Be("COD-001");
+        resultado.ProveedorRazonSocial.Should().Be("Papelera Central");
+        resultado.EsCargaManual.Should().BeTrue();
+        resultado.EstaVinculado.Should().BeFalse();
+
+        await _catalogoQueryMock.Received(1).AgregarAsync(
+            Arg.Is<CatalogoProveedor>(c => c.IdProveedor == 5 && c.CodigoProveedor == "COD-001" && c.EsCargaManual),
+            Arg.Any<CancellationToken>());
+        await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConCodigoYaExistente_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        DarProveedorExistente();
+        _catalogoQueryMock.ObtenerMapaPorCodigosProveedorAsync(5, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, CatalogoProveedor>
+            {
+                ["COD-001"] = CatalogoProveedor.Crear(5, "COD-001", "Ya cargado", 10m, null, null, null, null, false)
+            });
+
+        // Act
+        var act = async () => await _service.CrearItemCatalogoAsync(ItemManualValido());
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>()
+            .WithMessage("Ya existe un ítem con el código 'COD-001' en el catálogo de Papelera Central.");
+        await _catalogoQueryMock.DidNotReceive().AgregarAsync(Arg.Any<CatalogoProveedor>(), Arg.Any<CancellationToken>());
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConProveedorInexistente_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        _proveedorRepoMock.GetByIdAsync(5, false, Arg.Any<CancellationToken>()).Returns((Proveedor?)null);
+
+        // Act
+        var act = async () => await _service.CrearItemCatalogoAsync(ItemManualValido());
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*proveedor*");
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConProveedorDadoDeBaja_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        var proveedor = ProveedoresDePrueba.ConId(5, Proveedor.Crear("Papelera Central", "30-11223344-6"));
+        proveedor.MarkAsDeleted();
+        _proveedorRepoMock.GetByIdAsync(5, false, Arg.Any<CancellationToken>()).Returns(proveedor);
+
+        // Act
+        var act = async () => await _service.CrearItemCatalogoAsync(ItemManualValido());
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*dado de baja*");
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConDatosInvalidos_LanzaValidationExceptionSinGuardar()
+    {
+        // Act
+        var act = async () => await _service.CrearItemCatalogoAsync(ItemManualValido() with { CostoReposicion = 0m });
+
+        // Assert
+        await act.Should().ThrowAsync<ValidationException>();
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConConflictoDeUnicidadConOtraTerminal_LanzaMensajeDeDuplicado()
+    {
+        // Arrange
+        DarProveedorExistente();
+        _catalogoQueryMock.ObtenerMapaPorCodigosProveedorAsync(5, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, CatalogoProveedor>());
+        _unitOfWorkMock.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new RestriccionDeUnicidadException("choque", new InvalidOperationException("índice único")));
+
+        // Act
+        var act = async () => await _service.CrearItemCatalogoAsync(ItemManualValido());
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*Ya existe un ítem con el código 'COD-001'*");
+    }
+
+    [Fact]
+    public async Task ListarValoresDeClasificacionAsync_DelegaEnLaConsultaDelCatalogo()
+    {
+        // Arrange
+        IReadOnlyList<ValorDelProveedorDto> valores =
+        [
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Categoria, Rubro = "Papelería", Texto = "Resmas", CantidadDeItems = 3 }
+        ];
+        _catalogoQueryMock.ObtenerValoresDeClasificacionAsync(5, Arg.Any<CancellationToken>()).Returns(valores);
+
+        // Act
+        var resultado = await _service.ListarValoresDeClasificacionAsync(5);
+
+        // Assert
+        resultado.Should().BeSameAs(valores);
+    }
+
+    [Fact]
+    public async Task EliminarItemCatalogoAsync_ConItemInexistente_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        _catalogoQueryMock.ObtenerPorIdAsync(99, Arg.Any<CancellationToken>()).Returns((CatalogoProveedor?)null);
+
+        // Act
+        var act = async () => await _service.EliminarItemCatalogoAsync(99);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*No se encontró el ítem de catálogo con ID 99*");
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EliminarItemCatalogoAsync_ConItemVinculado_LanzaDomainExceptionSinGuardar()
+    {
+        // Arrange
+        var item = CatalogoProveedor.Crear(5, "COD-001", "Resma", 100m, null, null, null, null, true);
+        item.AsignarArticulo(new Articulo { Descripcion = "Resma A4" });
+        _catalogoQueryMock.ObtenerPorIdAsync(7, Arg.Any<CancellationToken>()).Returns(item);
+
+        // Act
+        var act = async () => await _service.EliminarItemCatalogoAsync(7);
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*fuente de un artículo*");
+        item.IsDeleted.Should().BeFalse();
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EliminarItemCatalogoAsync_ConItemLibre_LoDaDeBajaYGuarda()
+    {
+        // Arrange
+        var item = CatalogoProveedor.Crear(5, "COD-001", "Resma", 100m, null, null, null, null, true);
+        _catalogoQueryMock.ObtenerPorIdAsync(7, Arg.Any<CancellationToken>()).Returns(item);
+
+        // Act
+        await _service.EliminarItemCatalogoAsync(7);
+
+        // Assert
+        item.IsDeleted.Should().BeTrue();
+        await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

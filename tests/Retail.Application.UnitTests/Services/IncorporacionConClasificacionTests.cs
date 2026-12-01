@@ -52,6 +52,7 @@ public class IncorporacionConClasificacionTests
             new MapeoColumnasValidator(),
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
+            new CrearItemCatalogoValidator(),
             ConfiguracionComercialConRedondeoEntero());
     }
 

@@ -40,6 +40,7 @@ public class ImportadorHandlerTests
             new MapeoColumnasValidator(),
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
+            new CrearItemCatalogoValidator(),
             ConfiguracionComercialConRedondeoEntero()
         );
     }

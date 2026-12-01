@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 
 namespace Retail.Application.Interfaces.Services;
@@ -26,6 +27,24 @@ public interface IProveedorService
     Task<CatalogoPaginadoDto> ListarItemsCatalogoAsync(ConsultaCatalogoProveedorDto consulta, CancellationToken cancellationToken = default);
 
     Task<ResultadoIncorporacionDto> IncorporarArticulosATiendaAsync(IncorporarCatalogoArticulosDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Da de alta a mano un ítem en el catálogo del proveedor. Falla si el proveedor no existe o está dado de baja, o si
+    /// ya hay un ítem con ese código. El ítem queda marcado como de carga manual hasta que una planilla lo absorba.
+    /// </summary>
+    Task<CatalogoProveedorDto> CrearItemCatalogoAsync(CrearItemCatalogoDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Da de baja (borrado lógico) un ítem del catálogo. Falla si no existe o si es fuente de un artículo: hay que
+    /// desvincularlo antes.
+    /// </summary>
+    Task EliminarItemCatalogoAsync(int idCatalogoProveedor, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lista los valores distintos de rubro, categoría y marca que traen los ítems vigentes del proveedor, tal como los
+    /// escribe, con la cantidad de ítems de cada uno. Sirve de sugerencia al cargar un ítem a mano.
+    /// </summary>
+    Task<IReadOnlyList<ValorDelProveedorDto>> ListarValoresDeClasificacionAsync(int idProveedor, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Registra el ítem como fuente del artículo (Track 4.3, J4). Con <paramref name="comoPrincipal"/>, además lo hace

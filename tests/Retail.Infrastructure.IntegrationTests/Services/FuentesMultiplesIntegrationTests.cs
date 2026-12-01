@@ -54,6 +54,7 @@ public class FuentesMultiplesIntegrationTests : IAsyncLifetime, IDisposable
             new MapeoColumnasValidator(),
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
+            new CrearItemCatalogoValidator(),
             ConfiguracionComercialDePrueba.ConRedondeoEntero());
 
         _inventario = new InventarioService(

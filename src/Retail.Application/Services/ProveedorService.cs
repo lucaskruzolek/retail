@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FluentValidation;
+using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
@@ -17,8 +18,9 @@ namespace Retail.Application.Services;
 /// </summary>
 public class ProveedorService : IProveedorService
 {
-    private const int LongitudMaximaCodigo = 50;
-    private const int LongitudMaximaDescripcion = 200;
+    // Los límites de la planilla son los de la columna: los define la entidad.
+    private const int LongitudMaximaCodigo = CatalogoProveedor.LongitudMaximaCodigo;
+    private const int LongitudMaximaDescripcion = CatalogoProveedor.LongitudMaximaDescripcion;
 
     private readonly IRepository<Proveedor> _proveedorRepository;
     private readonly ICatalogoProveedorQueryService _catalogoQueryService;
@@ -30,6 +32,7 @@ public class ProveedorService : IProveedorService
     private readonly IValidator<MapeoColumnasDto> _mapeoColumnasValidator;
     private readonly IValidator<IncorporarCatalogoArticulosDto> _incorporarArticulosValidator;
     private readonly IValidator<ConsultaCatalogoProveedorDto> _consultaCatalogoValidator;
+    private readonly IValidator<CrearItemCatalogoDto> _crearItemCatalogoValidator;
     private readonly IConfiguracionComercialService _configuracionComercial;
 
     public ProveedorService(
@@ -43,6 +46,7 @@ public class ProveedorService : IProveedorService
         IValidator<MapeoColumnasDto> mapeoColumnasValidator,
         IValidator<IncorporarCatalogoArticulosDto> incorporarArticulosValidator,
         IValidator<ConsultaCatalogoProveedorDto> consultaCatalogoValidator,
+        IValidator<CrearItemCatalogoDto> crearItemCatalogoValidator,
         IConfiguracionComercialService configuracionComercial)
     {
         _proveedorRepository = proveedorRepository ?? throw new ArgumentNullException(nameof(proveedorRepository));
@@ -55,6 +59,7 @@ public class ProveedorService : IProveedorService
         _mapeoColumnasValidator = mapeoColumnasValidator ?? throw new ArgumentNullException(nameof(mapeoColumnasValidator));
         _incorporarArticulosValidator = incorporarArticulosValidator ?? throw new ArgumentNullException(nameof(incorporarArticulosValidator));
         _consultaCatalogoValidator = consultaCatalogoValidator ?? throw new ArgumentNullException(nameof(consultaCatalogoValidator));
+        _crearItemCatalogoValidator = crearItemCatalogoValidator ?? throw new ArgumentNullException(nameof(crearItemCatalogoValidator));
         _configuracionComercial = configuracionComercial ?? throw new ArgumentNullException(nameof(configuracionComercial));
     }
 
@@ -292,21 +297,18 @@ public class ProveedorService : IProveedorService
                     }
                     else
                     {
-                        var nuevoCatalogo = new CatalogoProveedor
-                        {
-                            IdProveedor = mapeo.IdProveedor,
-                            CodigoProveedor = item.CodigoProveedor,
-                            CodigoBarras = item.CodigoBarras,
-                            DescripcionProveedor = item.Descripcion,
-                            CostoReposicion = item.PrecioCosto,
-                            FechaActualizacion = DateTime.UtcNow
-                        };
-
-                        // Antes de agregarlo: si un texto es inválido, la fila se informa y el ítem no se crea.
-                        nuevoCatalogo.ActualizarClasificacionDelProveedor(
+                        // La fábrica valida todo antes de construir: si un dato es inválido, la fila se informa y el
+                        // ítem no se crea.
+                        var nuevoCatalogo = CatalogoProveedor.Crear(
+                            mapeo.IdProveedor,
+                            item.CodigoProveedor,
+                            item.Descripcion,
+                            item.PrecioCosto,
+                            item.CodigoBarras,
                             item.RubroProveedor,
                             item.CategoriaProveedor,
-                            item.MarcaProveedor);
+                            item.MarcaProveedor,
+                            esCargaManual: false);
                         await _catalogoQueryService.AgregarAsync(nuevoCatalogo, cancellationToken);
                         mapCatalogos[item.CodigoProveedor] = nuevoCatalogo;
                         nuevosRegistros++;
@@ -398,6 +400,84 @@ public class ProveedorService : IProveedorService
         }
 
         return validas;
+    }
+
+    public Task<IReadOnlyList<ValorDelProveedorDto>> ListarValoresDeClasificacionAsync(int idProveedor, CancellationToken cancellationToken = default)
+    {
+        return _catalogoQueryService.ObtenerValoresDeClasificacionAsync(idProveedor, cancellationToken);
+    }
+
+    public async Task<CatalogoProveedorDto> CrearItemCatalogoAsync(CrearItemCatalogoDto dto, CancellationToken cancellationToken = default)
+    {
+        await _crearItemCatalogoValidator.ValidateAndThrowAsync(dto, cancellationToken);
+
+        var proveedor = await _proveedorRepository.GetByIdAsync(dto.IdProveedor, includeDeleted: false, cancellationToken);
+        if (proveedor == null || proveedor.IsDeleted)
+        {
+            throw new DomainException($"No se encontró el proveedor con ID {dto.IdProveedor} o está dado de baja.");
+        }
+
+        // Misma forma que guarda CatalogoProveedor.Crear: solo recortado.
+        string codigoNormalizado = dto.CodigoProveedor.Trim();
+        string mensajeDuplicado = $"Ya existe un ítem con el código '{codigoNormalizado}' en el catálogo de {proveedor.RazonSocial}.";
+
+        var existentes = await _catalogoQueryService.ObtenerMapaPorCodigosProveedorAsync(
+            dto.IdProveedor,
+            [codigoNormalizado],
+            cancellationToken);
+        if (existentes.Count > 0)
+        {
+            throw new DomainException(mensajeDuplicado);
+        }
+
+        var catalogo = CatalogoProveedor.Crear(
+            dto.IdProveedor,
+            dto.CodigoProveedor,
+            dto.Descripcion,
+            dto.CostoReposicion,
+            dto.CodigoBarras,
+            dto.RubroProveedor,
+            dto.CategoriaProveedor,
+            dto.MarcaProveedor,
+            esCargaManual: true);
+
+        await _catalogoQueryService.AgregarAsync(catalogo, cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (RestriccionDeUnicidadException ex)
+        {
+            // Otra terminal cargó el mismo código entre la comprobación y el guardado: el índice único es la garantía
+            // final.
+            throw new DomainException(mensajeDuplicado, ex);
+        }
+
+        return new CatalogoProveedorDto
+        {
+            Id = catalogo.Id,
+            IdProveedor = catalogo.IdProveedor,
+            ProveedorRazonSocial = proveedor.RazonSocial,
+            CodigoProveedor = catalogo.CodigoProveedor,
+            CodigoBarras = catalogo.CodigoBarras,
+            DescripcionProveedor = catalogo.DescripcionProveedor,
+            CostoReposicion = catalogo.CostoReposicion,
+            FechaActualizacion = catalogo.FechaActualizacion,
+            EsCargaManual = catalogo.EsCargaManual
+        };
+    }
+
+    public async Task EliminarItemCatalogoAsync(int idCatalogoProveedor, CancellationToken cancellationToken = default)
+    {
+        // ObtenerPorIdAsync devuelve el ítem con seguimiento: el DeletedAt que fija DarDeBaja lo detecta EF Core al guardar.
+        var catalogo = await _catalogoQueryService.ObtenerPorIdAsync(idCatalogoProveedor, cancellationToken);
+        if (catalogo == null)
+        {
+            throw new DomainException($"No se encontró el ítem de catálogo con ID {idCatalogoProveedor}.");
+        }
+
+        catalogo.DarDeBaja();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<CatalogoPaginadoDto> ListarItemsCatalogoAsync(ConsultaCatalogoProveedorDto consulta, CancellationToken cancellationToken = default)

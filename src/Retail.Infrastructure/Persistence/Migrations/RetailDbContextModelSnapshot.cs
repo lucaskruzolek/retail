@@ -233,6 +233,12 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnName("descripcion_proveedor")
                         .UseCollation("Modern_Spanish_CI_AI");
 
+                    b.Property<bool>("EsCargaManual")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("es_carga_manual");
+
                     b.Property<DateTime>("FechaActualizacion")
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_actualizacion");

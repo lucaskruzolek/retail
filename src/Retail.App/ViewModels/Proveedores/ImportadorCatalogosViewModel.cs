@@ -790,6 +790,65 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
     // Curaduría y Vinculación Asistida (RF-05)                           //
     // ------------------------------------------------------------------ //
 
+    /// <summary>
+    /// Abre el diálogo para dar de alta a mano un ítem en el catálogo del proveedor activo. Si se guardó, recarga la
+    /// grilla; si se cancela, no toca nada.
+    /// </summary>
+    [RelayCommand]
+    private async Task NuevoItemCatalogoAsync()
+    {
+        if (ProveedorActivo is null)
+        {
+            return;
+        }
+
+        var creado = await _dialogService.AbrirNuevoItemCatalogoAsync(ProveedorActivo);
+        if (creado is null)
+        {
+            return;
+        }
+
+        MensajeEstado = $"Ítem {creado.CodigoProveedor} agregado al catálogo.";
+        await CargarCatalogoAsync();
+    }
+
+    /// <summary>
+    /// Da de baja un ítem del catálogo tras confirmar. Un ítem que es fuente de un artículo no se puede eliminar: la
+    /// grilla ya deshabilita el botón y el servicio lo rechaza igual, con un mensaje que se muestra como error.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(PuedeEliminarItemCatalogo))]
+    private async Task EliminarItemCatalogoAsync(CatalogoProveedorDto? item)
+    {
+        if (item is null || !await _dialogService.ConfirmarEliminacionItemCatalogoAsync(item))
+        {
+            return;
+        }
+
+        try
+        {
+            await _proveedorService.EliminarItemCatalogoAsync(item.Id);
+        }
+        catch (DomainException dominio)
+        {
+            MensajeError = dominio.Message;
+            return;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo eliminar el ítem {Id} del catálogo.", item.Id);
+            MensajeError = "No se pudo eliminar el ítem del catálogo.";
+            return;
+        }
+
+        MensajeEstado = $"Ítem {item.CodigoProveedor} eliminado del catálogo.";
+        await CargarCatalogoAsync();
+    }
+
+    private static bool PuedeEliminarItemCatalogo(CatalogoProveedorDto? item)
+    {
+        return item is { EstaVinculado: false };
+    }
+
     [RelayCommand]
     private async Task VincularArticuloAsync(CatalogoProveedorDto? item)
     {
