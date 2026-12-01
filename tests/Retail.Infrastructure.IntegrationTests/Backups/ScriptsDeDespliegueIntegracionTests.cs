@@ -79,6 +79,12 @@ public sealed class ScriptsDeDespliegueIntegracionTests : IDisposable
             StandardOutputEncoding = Encoding.UTF8
         };
 
+        // Si las pruebas corren desde PowerShell 7 (el shell por defecto de GitHub Actions en Windows), el proceso hijo
+        // hereda su PSModulePath y Windows PowerShell 5.1 intenta cargar los módulos de PowerShell 7, que no son
+        // compatibles (ConvertTo-SecureString falla con CouldNotAutoloadMatchingModule). Sin la variable, 5.1 arma su
+        // ruta de módulos por defecto, la misma que tiene el administrador en las PC del local.
+        proceso.Environment.Remove("PSModulePath");
+
         if (carpetaConfiguracion is not null)
         {
             proceso.Environment["RETAIL_CONFIG_DIR"] = carpetaConfiguracion;

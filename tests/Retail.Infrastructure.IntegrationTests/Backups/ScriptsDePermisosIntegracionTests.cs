@@ -78,6 +78,10 @@ public sealed class ScriptsDePermisosIntegracionTests : IDisposable
             StandardOutputEncoding = Encoding.UTF8
         };
 
+        // Sin el PSModulePath heredado de PowerShell 7 (por ejemplo, en GitHub Actions), Windows PowerShell 5.1 usa su
+        // ruta de módulos por defecto y no intenta cargar módulos incompatibles de PowerShell 7.
+        proceso.Environment.Remove("PSModulePath");
+
         using var powershell = Process.Start(proceso)!;
         var salida = powershell.StandardOutput.ReadToEndAsync();
         var error = powershell.StandardError.ReadToEndAsync();
