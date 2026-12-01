@@ -19,11 +19,18 @@ public static class SidecarServiceCollectionExtensions
     {
         services.Configure<ArcaOptions>(configuration.GetSection(ArcaOptions.SectionName));
         services.TryAddSingleton<ILanzadorSidecar, LanzadorSidecarProceso>();
+
+        // FE-42: la señal es una pieza aparte que comparten ArcaClient (la dispara) y el supervisor (la escucha).
+        // Así ArcaClient no depende del servicio hospedado, que a su vez depende de IArcaClient: sin ciclo.
+        services.TryAddSingleton<SenalSupervisionSidecar>();
+        services.TryAddSingleton<ISupervisorSidecar>(serviceProvider => serviceProvider.GetRequiredService<SenalSupervisionSidecar>());
+
         services.AddSingleton<IHostedService>(serviceProvider => new ProcesoSidecarHostedService(
             serviceProvider.GetRequiredService<IArcaClient>(),
             serviceProvider.GetRequiredService<IOptions<ArcaOptions>>(),
             serviceProvider.GetRequiredService<ILanzadorSidecar>(),
-            serviceProvider.GetRequiredService<ILogger<ProcesoSidecarHostedService>>()));
+            serviceProvider.GetRequiredService<ILogger<ProcesoSidecarHostedService>>(),
+            senal: serviceProvider.GetRequiredService<SenalSupervisionSidecar>()));
         return services;
     }
 }

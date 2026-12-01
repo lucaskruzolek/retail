@@ -135,6 +135,7 @@ Al actualizar a este módulo, **todos los artículos quedaron con IVA 21 %**. Lo
 | :--- | :--- |
 | Las ventas quedan «Pendientes» y el indicador fiscal muestra que no hay conexión | El servicio fiscal no responde (o ARCA no está disponible). **Las ventas no se pierden:** siguen en contingencia. Verifique la sección siguiente y reintente desde la **Consola Fiscal**. |
 | El servicio fiscal no arranca | Compruebe que existen `sidecar\node.exe` y `sidecar\sidecar.bundle.js` junto a `Retail.App.exe`, que `UseMockArca` es `false` y que ningún otro programa usa el puerto 8085. Revise los registros (logs) de la aplicación: busque las líneas que empiezan con `Sidecar fiscal:` y `[sidecar]`. |
+| El servicio fiscal se detuvo con Retail abierto | Retail lo vigila cada 15 s y lo vuelve a lanzar solo; si una venta falla por falta de conexión, el chequeo se adelanta. En los registros aparece `Sidecar fiscal: relanzado`. Los comprobantes que quedaron «Pendientes» se emiten desde la Consola Fiscal. Si se relanza una y otra vez, Retail espera cada vez más entre intentos (hasta 5 minutos): revise las líneas `[sidecar]` del registro. |
 | El antivirus bloquea `node.exe` | Agregue una excepción para la carpeta `sidecar` de la aplicación. |
 | Comprobantes «Rechazados» | Lea el motivo en la Consola Fiscal: suele ser el CUIT o la condición del cliente, o el punto de venta mal dado de alta. |
 | Comprobantes «Inciertos» | La solicitud se envió pero no se recibió respuesta. En la Consola Fiscal use «Reintentar»: Retail consulta primero a ARCA y **no emite duplicados**. |
