@@ -206,6 +206,9 @@ public partial class ArticuloFormViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TituloVentana))]
     [NotifyPropertyChangedFor(nameof(AvisoCostoDerivado))]
     [NotifyPropertyChangedFor(nameof(MostrarFuentes))]
+    [NotifyPropertyChangedFor(nameof(TratamientoIvaEditable))]
+    [NotifyPropertyChangedFor(nameof(NotaIvaDerivado))]
+    [NotifyPropertyChangedFor(nameof(TratamientoIvaACambiar))]
     private bool _esDerivado;
 
     [ObservableProperty]
@@ -220,6 +223,48 @@ public partial class ArticuloFormViewModel : ObservableObject
     public string AvisoCostoDerivado => EsDerivado
         ? $"Costo derivado del artículo de origen (÷ {UnidadesPorOrigen}). Si lo edita, se reemplazará la próxima vez que cambie el costo del origen."
         : string.Empty;
+
+    /// <summary>
+    /// Opciones del selector de IVA (FE-06).
+    /// </summary>
+    public IReadOnlyList<OpcionTratamientoIva> OpcionesTratamientoIva { get; } = OpcionTratamientoIva.Todas;
+
+    /// <summary>
+    /// IVA del artículo. Por defecto 21 % en el alta. En una presentación derivada muestra el del artículo de origen y
+    /// no se edita (FE-08).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TratamientoIvaACambiar))]
+    private TratamientoIvaEnum _tratamientoIva = TratamientoIvaEnum.Gravado21;
+
+    /// <summary>
+    /// IVA con el que se abrió el formulario: base para saber si hay que llamar a
+    /// <c>CambiarTratamientoIvaAsync</c> (la edición no lo manda en <c>ActualizarArticuloDto</c>).
+    /// </summary>
+    private TratamientoIvaEnum _tratamientoIvaOriginal = TratamientoIvaEnum.Gravado21;
+
+    public bool TratamientoIvaEditable => !EsDerivado;
+
+    public string? NotaIvaDerivado => EsDerivado ? "Lo hereda del artículo de origen." : null;
+
+    /// <summary>
+    /// Tratamiento a aplicar con <c>CambiarTratamientoIvaAsync</c> después de actualizar, o <c>null</c> si no hay que
+    /// llamarlo: en el alta (el IVA viaja en <c>CrearArticuloDto</c>), en una presentación derivada o sin cambio.
+    /// </summary>
+    public TratamientoIvaEnum? TratamientoIvaACambiar =>
+        EsModoEdicion && !EsDerivado && TratamientoIva != _tratamientoIvaOriginal
+            ? TratamientoIva
+            : null;
+
+    /// <summary>
+    /// Registra que el IVA ya se aplicó: si el guardado se reintenta (por ejemplo, tras un error posterior), no se
+    /// vuelve a pedir el mismo cambio.
+    /// </summary>
+    public void ConfirmarTratamientoIvaAplicado()
+    {
+        _tratamientoIvaOriginal = TratamientoIva;
+        OnPropertyChanged(nameof(TratamientoIvaACambiar));
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
@@ -296,6 +341,8 @@ public partial class ArticuloFormViewModel : ObservableObject
         EsServicio = false;
         EsDerivado = false;
         UnidadesPorOrigen = null;
+        _tratamientoIvaOriginal = TratamientoIvaEnum.Gravado21;
+        TratamientoIva = TratamientoIvaEnum.Gravado21;
         CargarFuentes([]);
         MensajeError = null;
         IsBusy = false;
@@ -341,6 +388,8 @@ public partial class ArticuloFormViewModel : ObservableObject
         EsServicio = articulo.EsServicio;
         EsDerivado = articulo.EsDerivado;
         UnidadesPorOrigen = articulo.UnidadesPorOrigen;
+        _tratamientoIvaOriginal = articulo.TratamientoIva;
+        TratamientoIva = articulo.TratamientoIva;
         MensajeError = null;
         IsBusy = false;
         OnGuardarAsync = null;
@@ -551,7 +600,8 @@ public partial class ArticuloFormViewModel : ObservableObject
         PorcentajeGanancia = PorcentajeGanancia,
         StockActual = EsServicio ? 0 : StockActual,
         StockMinimo = EsServicio ? 0 : StockMinimo,
-        EsServicio = EsServicio
+        EsServicio = EsServicio,
+        TratamientoIva = TratamientoIva
     };
 
     public ActualizarArticuloDto ObtenerActualizarDto() => new()

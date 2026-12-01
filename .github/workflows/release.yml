@@ -23,6 +23,21 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      - name: Configurar Node.js 22 (para empaquetar el sidecar fiscal)
+        # Version exacta: es la misma que se distribuye como node.exe junto a la App (FE-24) y la que declara el
+        # "target" del script "bundle" del sidecar (node22).
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.1'
+          cache: npm
+          cache-dependency-path: src/Retail.Sidecar/package-lock.json
+
+      - name: Compilar el sidecar fiscal (npm ci + npm run bundle)
+        working-directory: src/Retail.Sidecar
+        run: |
+          npm ci
+          npm run bundle
+
       - name: Instalar SQL Server Express (instancia SQLEXPRESS)
         shell: powershell
         run: |
@@ -79,6 +94,21 @@ jobs:
         # Todos buscan Retail.Cli.exe o sus modulos en su misma carpeta: se copian junto a los ejecutables.
         # registrar-tarea-backup.ps1, crear-login-aplicacion.ps1 y configurar-terminal.ps1 importan RetailPermisos.psm1 desde su misma carpeta.
         run: Copy-Item scripts/restore-retail.ps1, scripts/registrar-tarea-backup.ps1, scripts/crear-login-aplicacion.ps1, scripts/configurar-terminal.ps1, scripts/RetailPermisos.psm1 ./publish/Retail-POS/
+
+      - name: Incluir el sidecar fiscal (node.exe portable y sidecar.bundle.js en la carpeta sidecar)
+        # node.exe es el del propio runner (el que setup-node acaba de fijar en 22.21.1): es un ejecutable portable de
+        # un solo archivo, y evita descargar y verificar aparte un zip de nodejs.org. La App lo busca en
+        # ArcaSettings:RutaNode ("sidecar\node.exe", relativa a su carpeta) y lo lanza solo (FE-24).
+        shell: powershell
+        run: |
+          $destino = './publish/Retail-POS/sidecar'
+          New-Item -ItemType Directory -Force -Path $destino | Out-Null
+          Copy-Item src/Retail.Sidecar/dist/sidecar.bundle.js $destino
+          $nodeExe = (Get-Command node).Source
+          Copy-Item $nodeExe (Join-Path $destino 'node.exe')
+          $licenciaNode = Join-Path (Split-Path $nodeExe) 'LICENSE'
+          if (Test-Path $licenciaNode) { Copy-Item $licenciaNode (Join-Path $destino 'LICENSE-node.txt') }
+          Write-Host "Version de node.exe incluida: $(& (Join-Path $destino 'node.exe') --version)"
 
       - name: Comprimir paquete distribuible en formato ZIP
         run: Compress-Archive -Path ./publish/Retail-POS/* -DestinationPath ./Retail-POS-win-x64.zip

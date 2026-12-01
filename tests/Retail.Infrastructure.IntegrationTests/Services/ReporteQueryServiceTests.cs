@@ -461,7 +461,7 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
         var venta = Venta.Registrar(_idTurno, idUsuario, null);
         foreach (var (articulo, cantidad) in items)
         {
-            venta.AgregarItem(articulo.Id, cantidad, articulo.PrecioVenta, articulo.CostoReposicion);
+            venta.AgregarItem(articulo.Id, cantidad, articulo.PrecioVenta, articulo.CostoReposicion, articulo.TratamientoIva);
         }
 
         if (descuento > 0m)
@@ -682,7 +682,7 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
         var venta = Venta.Registrar(_idTurno, idUsuario, idCliente);
         foreach (var (articulo, cantidad) in items)
         {
-            venta.AgregarItem(articulo.Id, cantidad, articulo.PrecioVenta, articulo.CostoReposicion);
+            venta.AgregarItem(articulo.Id, cantidad, articulo.PrecioVenta, articulo.CostoReposicion, articulo.TratamientoIva);
         }
 
         foreach (var (medio, monto) in pagos)

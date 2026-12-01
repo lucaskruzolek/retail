@@ -8,13 +8,12 @@ namespace Retail.Infrastructure.Listas;
 /// Todos los textos que se imprimen en el PDF de una lista de artículos, ya formateados. Es el modelo intermedio
 /// entre el <see cref="ListaDto"/> y el compositor de QuestPDF (igual que <c>ContenidoPresupuestoPdf</c>): separa "qué
 /// se dice" de "cómo se dibuja" y permite verificar el contenido con tests. A diferencia del presupuesto, el nombre
-/// de la lista sí se imprime como título (L-11), y solo salen los renglones disponibles (L-13).
+/// de la lista sí se imprime como título (L-11), y solo salen los renglones disponibles (L-13). El membrete no lleva CUIT ni condición frente al IVA (FE-34): no es un
+/// documento fiscal y esos datos viven en la base, no en la configuración.
 /// </summary>
 internal sealed record ContenidoListaPdf(
     string NombreComercio,
     string Direccion,
-    string Cuit,
-    string CondicionIva,
     string Titulo,
     string LeyendaPrecios,
     IReadOnlyList<RenglonListaPdf> Renglones,
@@ -30,8 +29,6 @@ internal sealed record ContenidoListaPdf(
     {
         yield return NombreComercio;
         yield return Direccion;
-        yield return Cuit;
-        yield return CondicionIva;
         yield return Titulo;
         yield return LeyendaPrecios;
 
@@ -57,8 +54,6 @@ internal sealed record ContenidoListaPdf(
         return new ContenidoListaPdf(
             NombreComercio: membrete.NombreComercio,
             Direccion: membrete.Direccion,
-            Cuit: $"CUIT: {membrete.Cuit}",
-            CondicionIva: membrete.CondicionIva,
             Titulo: lista.Nombre,
             LeyendaPrecios: $"Precios al {fechaPrecios.ToString("dd/MM/yyyy", Cultura)}, sujetos a modificación",
             Renglones: lista.Renglones

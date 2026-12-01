@@ -290,4 +290,51 @@ public class ClienteValidatorTests
         _actualizarValidator.Validate(dto).Errors
             .Should().ContainSingle(e => e.PropertyName == nameof(ActualizarClienteDto.RazonSocialONombre));
     }
+
+    [Theory]
+    [InlineData(TipoDocumentoEnum.Dni, "12345678")]
+    [InlineData(TipoDocumentoEnum.Cuil, "20-12345678-6")]
+    [InlineData(TipoDocumentoEnum.Pasaporte, "AAA123456")]
+    public void CrearClienteValidator_ResponsableInscriptoSinCuit_DebeFallarEnLaCondicionDeIva(TipoDocumentoEnum tipo, string documento)
+    {
+        // FE-21: la frontera avisa con un error de validación, sin esperar a la excepción del dominio.
+        var result = _crearValidator.Validate(ConsumidorFinalValido with
+        {
+            TipoDocumento = tipo,
+            NumeroDocumento = documento,
+            CondicionIva = CondicionIvaEnum.ResponsableInscripto
+        });
+
+        result.Errors.Should().ContainSingle(e => e.PropertyName == nameof(CrearClienteDto.CondicionIva))
+            .Which.ErrorMessage.Should().Contain("CUIT");
+    }
+
+    [Fact]
+    public void ActualizarClienteValidator_ResponsableInscriptoSinCuit_DebeFallarEnLaCondicionDeIva()
+    {
+        var dto = new ActualizarClienteDto
+        {
+            IdCliente = 1,
+            RazonSocialONombre = "Pérez Juan",
+            TipoDocumento = TipoDocumentoEnum.Dni,
+            NumeroDocumento = "12345678",
+            CondicionIva = CondicionIvaEnum.ResponsableInscripto,
+            TieneCuentaCorriente = false,
+            LimiteCredito = 0m
+        };
+
+        _actualizarValidator.Validate(dto).Errors
+            .Should().ContainSingle(e => e.PropertyName == nameof(ActualizarClienteDto.CondicionIva));
+    }
+
+    [Theory]
+    [InlineData(CondicionIvaEnum.ConsumidorFinal)]
+    [InlineData(CondicionIvaEnum.Monotributo)]
+    [InlineData(CondicionIvaEnum.Exento)]
+    public void CrearClienteValidator_OtraCondicionConDni_DebePasarValidacion(CondicionIvaEnum condicion)
+    {
+        var result = _crearValidator.Validate(ConsumidorFinalValido with { CondicionIva = condicion });
+
+        result.IsValid.Should().BeTrue();
+    }
 }

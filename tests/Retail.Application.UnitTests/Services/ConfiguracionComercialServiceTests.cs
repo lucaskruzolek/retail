@@ -1,15 +1,23 @@
+using System.Linq.Expressions;
 using FluentAssertions;
+using FluentValidation;
 using NSubstitute;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Services;
+using Retail.Application.Validators.Fiscal;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 using Xunit;
 
 namespace Retail.Application.UnitTests.Services;
 
-/// <summary>Política global de redondeo del precio de venta (D-38): lectura para todos, cambio solo del Gerente.</summary>
+/// <summary>
+/// Parámetros comerciales globales: política de redondeo del precio de venta (D-38) y datos fiscales del comercio
+/// (FE-02, FE-03, FE-04, FE-20). Lectura para todos, cambio solo del Gerente.
+/// </summary>
 public class ConfiguracionComercialServiceTests
 {
     private const int IdGerente = 1;
@@ -17,6 +25,7 @@ public class ConfiguracionComercialServiceTests
 
     private readonly IRepository<ConfiguracionComercial> _configuraciones = Substitute.For<IRepository<ConfiguracionComercial>>();
     private readonly IRepository<Usuario> _usuarios = Substitute.For<IRepository<Usuario>>();
+    private readonly IRepository<ComprobanteFiscal> _comprobantes = Substitute.For<IRepository<ComprobanteFiscal>>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly ConfiguracionComercialService _sut;
 
@@ -24,7 +33,12 @@ public class ConfiguracionComercialServiceTests
     {
         RegistrarUsuario(IdGerente, "gerente", RolUsuarioEnum.Gerente);
         RegistrarUsuario(IdEncargado, "encargado", RolUsuarioEnum.Encargado);
-        _sut = new ConfiguracionComercialService(_configuraciones, _usuarios, _unitOfWork);
+        _sut = new ConfiguracionComercialService(
+            _configuraciones,
+            _usuarios,
+            _comprobantes,
+            _unitOfWork,
+            new CambiarDatosFiscalesValidator());
     }
 
     private void RegistrarUsuario(int id, string nombreUsuario, RolUsuarioEnum rol)
@@ -102,5 +116,162 @@ public class ConfiguracionComercialServiceTests
                 && c.RedondeoPrecio == RedondeoPrecioEnum.MultiploDe5Inferior),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // ---------- Datos fiscales (FE-02, FE-03, FE-04, FE-20) ----------
+
+    private const string CuitValido = "20123456786";
+    private const string OtroCuitValido = "30500010912";
+
+    private ConfiguracionComercial RegistrarConfiguracionFiscal(
+        CondicionFiscalEmisorEnum condicion,
+        string? cuit,
+        decimal tope = 5_000_000m)
+    {
+        var configuracion = new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
+        if (cuit is not null)
+        {
+            configuracion.CambiarDatosFiscales(condicion, cuit);
+        }
+
+        configuracion.CambiarTopeConsumidorFinalAnonimo(tope);
+        _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, Arg.Any<CancellationToken>()).Returns(configuracion);
+        return configuracion;
+    }
+
+    private void RegistrarComprobantesSinAutorizar(int cantidad)
+    {
+        var comprobantes = Enumerable.Range(1, cantidad)
+            .Select(i => ComprobanteFiscal.Crear(i, TipoComprobanteFiscalEnum.FacturaB, 1, ReceptorFiscal.ConsumidorFinalAnonimo(), 100m))
+            .ToList();
+        _comprobantes.FindAsync(Arg.Any<Expression<Func<ComprobanteFiscal, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(comprobantes);
+    }
+
+    private static CambiarDatosFiscalesDto DatosFiscales(
+        CondicionFiscalEmisorEnum condicion = CondicionFiscalEmisorEnum.ResponsableInscripto,
+        string cuit = CuitValido,
+        decimal tope = 5_000_000m)
+    {
+        return new CambiarDatosFiscalesDto
+        {
+            CondicionFiscalEmisor = condicion,
+            CuitEmisor = cuit,
+            TopeConsumidorFinalAnonimo = tope
+        };
+    }
+
+    [Fact]
+    public async Task ObtenerDatosFiscalesAsync_SinFilaDeConfiguracion_DevuelveLosValoresPorDefectoSinFacturacion()
+    {
+        var datos = await _sut.ObtenerDatosFiscalesAsync();
+
+        datos.CuitEmisor.Should().BeNull();
+        datos.FacturacionActiva.Should().BeFalse();
+        datos.CondicionFiscalEmisor.Should().Be(CondicionFiscalEmisorEnum.ResponsableInscripto);
+        datos.TopeConsumidorFinalAnonimo.Should().Be(ConfiguracionComercial.TopeConsumidorFinalAnonimoPorDefecto);
+    }
+
+    [Fact]
+    public async Task ObtenerDatosFiscalesAsync_ConCuitCargado_DevuelveLosDatosYFacturacionActiva()
+    {
+        RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.Monotributo, CuitValido, tope: 7_000_000m);
+
+        var datos = await _sut.ObtenerDatosFiscalesAsync();
+
+        datos.CondicionFiscalEmisor.Should().Be(CondicionFiscalEmisorEnum.Monotributo);
+        datos.CuitEmisor.Should().Be(CuitValido);
+        datos.TopeConsumidorFinalAnonimo.Should().Be(7_000_000m);
+        datos.FacturacionActiva.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_PorUnGerenteSinComprobantesPendientes_CambiaLosTresDatosYGuarda()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, null);
+        RegistrarComprobantesSinAutorizar(0);
+
+        await _sut.CambiarDatosFiscalesAsync(
+            IdGerente,
+            DatosFiscales(CondicionFiscalEmisorEnum.Monotributo, "20-12345678-6", tope: 8_000_000m));
+
+        configuracion.CondicionFiscalEmisor.Should().Be(CondicionFiscalEmisorEnum.Monotributo);
+        configuracion.CuitEmisor.Should().Be(CuitValido);
+        configuracion.TopeConsumidorFinalAnonimo.Should().Be(8_000_000m);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_SinFilaDeConfiguracion_LaCreaConElIdUnico()
+    {
+        RegistrarComprobantesSinAutorizar(0);
+
+        await _sut.CambiarDatosFiscalesAsync(IdGerente, DatosFiscales());
+
+        await _configuraciones.Received(1).AddAsync(
+            Arg.Is<ConfiguracionComercial>(c => c.Id == ConfiguracionComercial.IdUnico && c.CuitEmisor == CuitValido),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_CambiaLaCondicionConComprobantesSinAutorizar_LanzaDomainExceptionSinGuardar()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        RegistrarComprobantesSinAutorizar(1);
+
+        var accion = () => _sut.CambiarDatosFiscalesAsync(IdGerente, DatosFiscales(CondicionFiscalEmisorEnum.Monotributo));
+
+        await accion.Should().ThrowAsync<DomainException>().WithMessage("*Consola Fiscal*");
+        configuracion.CondicionFiscalEmisor.Should().Be(CondicionFiscalEmisorEnum.ResponsableInscripto);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_CambiaElCuitConComprobantesSinAutorizar_LanzaDomainExceptionSinGuardar()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        RegistrarComprobantesSinAutorizar(2);
+
+        var accion = () => _sut.CambiarDatosFiscalesAsync(IdGerente, DatosFiscales(cuit: OtroCuitValido));
+
+        await accion.Should().ThrowAsync<DomainException>();
+        configuracion.CuitEmisor.Should().Be(CuitValido);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_SoloCambiaElTopeConComprobantesSinAutorizar_LoPermiteYGuarda()
+    {
+        var configuracion = RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, CuitValido);
+        RegistrarComprobantesSinAutorizar(3);
+
+        await _sut.CambiarDatosFiscalesAsync(IdGerente, DatosFiscales(tope: 9_000_000m));
+
+        configuracion.TopeConsumidorFinalAnonimo.Should().Be(9_000_000m);
+        configuracion.CuitEmisor.Should().Be(CuitValido);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_PorUnEncargado_LanzaOperacionNoAutorizadaSinGuardar()
+    {
+        RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, null);
+
+        var accion = () => _sut.CambiarDatosFiscalesAsync(IdEncargado, DatosFiscales());
+
+        await accion.Should().ThrowAsync<OperacionNoAutorizadaException>();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_CuitInvalido_LanzaValidationExceptionSinGuardar()
+    {
+        RegistrarConfiguracionFiscal(CondicionFiscalEmisorEnum.ResponsableInscripto, null);
+
+        var accion = () => _sut.CambiarDatosFiscalesAsync(IdGerente, DatosFiscales(cuit: "20123456780"));
+
+        await accion.Should().ThrowAsync<ValidationException>();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -23,7 +23,8 @@ public class CrearClienteValidator : AbstractValidator<CrearClienteDto>
             .DocumentoSegunTipo(x => x.TipoDocumento);
 
         RuleFor(x => x.CondicionIva)
-            .IsInEnum().WithMessage("Debe especificar una condición de IVA válida.");
+            .IsInEnum().WithMessage("Debe especificar una condición de IVA válida.")
+            .ResponsableInscriptoConCuit(x => x.TipoDocumento);
 
         RuleFor(x => x.LimiteCredito)
             .GreaterThanOrEqualTo(0m).WithMessage("El límite de crédito no puede ser negativo.");

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -29,9 +30,7 @@ public class FileDebugTicketPrinterServiceTests : IDisposable
             PrintToConsole = false,
             AnchoCaracteres = 42,
             NombreComercio = "LIBRERÍA RETAIL TEST",
-            Direccion = "Calle Falsa 123",
-            Cuit = "30-99887766-5",
-            CondicionIva = "Responsable Inscripto"
+            Direccion = "Calle Falsa 123"
         });
 
         var logger = Substitute.For<ILogger<FileDebugTicketPrinterService>>();
@@ -70,7 +69,6 @@ public class FileDebugTicketPrinterServiceTests : IDisposable
             Subtotal = 3400.00m,
             Descuento = 400.00m,
             Total = 3000.00m,
-            EstadoFiscal = EstadoFiscalEnum.NoAplica,
             Items = new List<DetalleVentaDto>
             {
                 new()
@@ -322,5 +320,226 @@ public class FileDebugTicketPrinterServiceTests : IDisposable
         contenido.Should().NotContain("15 días");
         contenido.Should().Contain("DOCUMENTO NO VÁLIDO COMO FACTURA");
         contenido.Should().NotContain("Lista escolar reservada", "el título es de uso interno (PS-20)");
+    }
+
+    // ---------- Ticket fiscal (FE-03, FE-22, FE-34) ----------
+
+    private static DatosFiscalesTicketDto CrearDatosFiscales(
+        TipoComprobanteFiscalEnum tipo,
+        EstadoComprobanteFiscalEnum estado = EstadoComprobanteFiscalEnum.Autorizado,
+        decimal ivaContenido = 520.66m,
+        CondicionFiscalEmisorEnum condicionEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+        TipoDocumentoEnum? tipoDocumentoReceptor = null,
+        string? numeroDocumentoReceptor = null,
+        CondicionIvaEnum condicionIvaReceptor = CondicionIvaEnum.ConsumidorFinal)
+    {
+        bool autorizado = estado == EstadoComprobanteFiscalEnum.Autorizado;
+        return new DatosFiscalesTicketDto
+        {
+            Comprobante = new ComprobanteFiscalDto
+            {
+                IdComprobante = 5,
+                IdVenta = 42,
+                TipoComprobante = tipo,
+                PuntoVenta = 3,
+                NumeroComprobante = autorizado ? 1234 : null,
+                Estado = estado,
+                Cae = autorizado ? "74123456789012" : null,
+                FechaVtoCae = autorizado ? new DateOnly(2026, 10, 25) : null,
+                FechaComprobante = autorizado ? new DateOnly(2026, 10, 15) : null,
+                ImporteTotal = 3000m,
+                CantidadIntentos = 1
+            },
+            CuitEmisor = "30112233449",
+            CondicionFiscalEmisor = condicionEmisor,
+            ReceptorTipoDocumento = tipoDocumentoReceptor,
+            ReceptorNumeroDocumento = numeroDocumentoReceptor,
+            ReceptorCondicionIva = condicionIvaReceptor,
+            IvaContenido = ivaContenido
+        };
+    }
+
+    private async Task<string> ImprimirVentaConAsync(DatosFiscalesTicketDto? datosFiscales, string cliente = "Consumidor Final")
+    {
+        var venta = new VentaResponseDto
+        {
+            IdVenta = 42,
+            IdTurno = 1,
+            IdUsuario = 3,
+            ClienteNombre = cliente,
+            FechaHora = new DateTime(2026, 10, 15, 15, 30, 0, DateTimeKind.Utc),
+            Subtotal = 3000m,
+            Descuento = 0m,
+            Total = 3000m,
+            Items = [new DetalleVentaDto { IdArticulo = 10, Descripcion = "Cuaderno", Cantidad = 2, PrecioUnitario = 1500m }],
+            Pagos = [new PagoVentaDto { MedioPago = MedioPagoEnum.Efectivo, Monto = 3000m }],
+            DatosFiscales = datosFiscales
+        };
+
+        await _sut.ImprimirTicketVentaAsync(venta);
+
+        return await File.ReadAllTextAsync(_sut.UltimoArchivoGenerado!);
+    }
+
+    [Fact]
+    public async Task ImprimirTicketVentaAsync_FacturaBAutorizada_ImprimeEncabezadoFiscalIvaContenidoCaeYQr()
+    {
+        // Arrange
+        var datos = CrearDatosFiscales(TipoComprobanteFiscalEnum.FacturaB);
+
+        // Act
+        string contenido = await ImprimirVentaConAsync(datos);
+
+        // Assert
+        contenido.Should().Contain("CUIT: 30-11223344-9");
+        contenido.Should().Contain("Responsable Inscripto");
+        contenido.Should().Contain("FACTURA B   Cód. 06");
+        contenido.Should().Contain("N.º 00003-00001234");
+        contenido.Should().Contain("Fecha:       15/10/2026");
+        contenido.Should().Contain("Cond. IVA:   Consumidor Final");
+        contenido.Should().Contain("Régimen de Transparencia Fiscal");
+        contenido.Should().Contain("Ley 27.743");
+        contenido.Should().MatchRegex(@"IVA Contenido:\s+\$\s*520,66");
+        contenido.Should().Contain("Otros Impuestos Nacionales Indirectos:");
+        contenido.Should().Contain("CAE: 74123456789012");
+        contenido.Should().Contain("Vto. CAE: 25/10/2026");
+        contenido.Should().Contain("QR: " + CodigoQrFiscal.Generar(datos));
+        contenido.Should().NotContain("COMPROBANTE NO FISCAL");
+        contenido.Should().NotContain("NO VÁLIDO COMO FACTURA");
+        contenido.Should().NotContain("TICKET DE VENTA");
+    }
+
+    [Fact]
+    public async Task ImprimirTicketVentaAsync_FacturaAAutorizada_DiscriminaNetoEIvaYMuestraElReceptor()
+    {
+        // Arrange
+        var datos = CrearDatosFiscales(
+            TipoComprobanteFiscalEnum.FacturaA,
+            ivaContenido: 520.66m,
+            tipoDocumentoReceptor: TipoDocumentoEnum.Cuit,
+            numeroDocumentoReceptor: "30712345678",
+            condicionIvaReceptor: CondicionIvaEnum.ResponsableInscripto) with
+        { ImporteNetoGravado = 2479.34m };
+
+        // Act
+        string contenido = await ImprimirVentaConAsync(datos, cliente: "Papelera Sur S.A.");
+
+        // Assert
+        contenido.Should().Contain("FACTURA A   Cód. 01");
+        contenido.Should().Contain("Papelera Sur S.A.");
+        contenido.Should().Contain("CUIT:        30-71234567-8");
+        contenido.Should().Contain("Cond. IVA:   IVA Responsable Inscripto");
+        contenido.Should().MatchRegex(@"NETO GRAVADO:\s+\$\s*2\.479,34");
+        contenido.Should().NotContain("EXENTO:", "sin renglones exentos no se imprime la línea");
+        contenido.Should().MatchRegex(@"IVA:\s+\$\s*520,66");
+        contenido.Should().NotContain("Régimen de Transparencia Fiscal", "ese bloque es solo de la Factura B");
+        contenido.Should().Contain("CAE: 74123456789012");
+        contenido.Should().Contain("QR: https://www.afip.gob.ar/fe/qr/?p=");
+    }
+
+    [Fact]
+    public async Task ImprimirTicketVentaAsync_FacturaAConRenglonesExentos_MuestraElExentoAparteDelNeto()
+    {
+        // Arrange: ejemplo 5.3 del plan sin descuento (cuaderno 21 % y libro exento). El exento no es neto gravado.
+        var datos = CrearDatosFiscales(
+            TipoComprobanteFiscalEnum.FacturaA,
+            ivaContenido: 210m,
+            tipoDocumentoReceptor: TipoDocumentoEnum.Cuit,
+            numeroDocumentoReceptor: "30712345678",
+            condicionIvaReceptor: CondicionIvaEnum.ResponsableInscripto) with
+        { ImporteNetoGravado = 1000m, ImporteExento = 1790m };
+
+        // Act
+        string contenido = await ImprimirVentaConAsync(datos, cliente: "Papelera Sur S.A.");
+
+        // Assert
+        contenido.Should().MatchRegex(@"NETO GRAVADO:\s+\$\s*1\.000,00");
+        contenido.Should().MatchRegex(@"IVA:\s+\$\s*210,00");
+        contenido.Should().MatchRegex(@"EXENTO:\s+\$\s*1\.790,00");
+    }
+
+    [Fact]
+    public async Task ImprimirTicketVentaAsync_FacturaCAutorizada_ImprimeMonotributoSinDiscriminarIva()
+    {
+        // Arrange
+        var datos = CrearDatosFiscales(
+            TipoComprobanteFiscalEnum.FacturaC,
+            ivaContenido: 0m,
+            condicionEmisor: CondicionFiscalEmisorEnum.Monotributo);
+
+        // Act
+        string contenido = await ImprimirVentaConAsync(datos);
+
+        // Assert
+        contenido.Should().Contain("Monotributo");
+        contenido.Should().NotContain("Responsable Inscripto");
+        contenido.Should().Contain("FACTURA C   Cód. 11");
+        contenido.Should().NotContain("NETO GRAVADO");
+        contenido.Should().NotContain("Régimen de Transparencia Fiscal");
+        contenido.Should().Contain("CAE: 74123456789012");
+    }
+
+    [Theory]
+    [InlineData(EstadoComprobanteFiscalEnum.PendienteDeEmision)]
+    [InlineData(EstadoComprobanteFiscalEnum.Incierto)]
+    [InlineData(EstadoComprobanteFiscalEnum.Rechazado)]
+    public async Task ImprimirTicketVentaAsync_ComprobanteSinAutorizar_ImprimeLeyendaDeContingenciaSinDatosFiscales(
+        EstadoComprobanteFiscalEnum estado)
+    {
+        // Arrange
+        var datos = CrearDatosFiscales(TipoComprobanteFiscalEnum.FacturaB, estado);
+
+        // Act
+        string contenido = await ImprimirVentaConAsync(datos);
+
+        // Assert
+        contenido.Should().Contain("TICKET DE VENTA");
+        contenido.Should().Contain("COMPROBANTE NO VÁLIDO COMO FACTURA");
+        contenido.Should().Contain("La factura se emitirá cuando se");
+        contenido.Should().Contain("restablezca el servicio fiscal");
+        contenido.Should().NotContain("CAE:");
+        contenido.Should().NotContain("QR:");
+        contenido.Should().NotContain("FACTURA B");
+        contenido.Should().NotContain("CUIT:");
+    }
+
+    [Fact]
+    public async Task ImprimirTicketVentaAsync_SinDatosFiscales_ImprimeDocumentoInternoSinCuit()
+    {
+        // Act
+        string contenido = await ImprimirVentaConAsync(datosFiscales: null);
+
+        // Assert
+        contenido.Should().Contain("COMPROBANTE NO FISCAL");
+        contenido.Should().Contain("DOCUMENTO INTERNO DE VENTA");
+        contenido.Should().NotContain("CUIT:");
+        contenido.Should().NotContain("NO VÁLIDO COMO FACTURA");
+    }
+
+    [Fact]
+    public async Task ImprimirReciboCobranzaAsync_Cualquiera_NoImprimeCuitNiCondicionDelComercio()
+    {
+        // Arrange (FE-34: los documentos internos no llevan datos fiscales)
+        var cobranza = new CobranzaResultadoDto
+        {
+            IdCobranza = 7,
+            IdCliente = 1,
+            ClienteNombre = "Juan Perez",
+            FechaHora = new DateTime(2026, 10, 15, 15, 30, 0, DateTimeKind.Utc),
+            SaldoAnterior = 5000m,
+            MontoAbonado = 2000m,
+            NuevoSaldo = 3000m,
+            MedioPago = MedioPagoEnum.Efectivo
+        };
+
+        // Act
+        await _sut.ImprimirReciboCobranzaAsync(cobranza);
+
+        // Assert
+        string contenido = await File.ReadAllTextAsync(_sut.UltimoArchivoGenerado!);
+        contenido.Should().Contain("LIBRERÍA RETAIL TEST");
+        contenido.Should().Contain("Calle Falsa 123");
+        contenido.Should().NotContain("CUIT");
+        contenido.Should().NotContain("Responsable Inscripto");
     }
 }

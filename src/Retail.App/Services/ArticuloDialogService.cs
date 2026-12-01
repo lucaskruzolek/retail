@@ -6,6 +6,7 @@ using Retail.App.ViewModels.Articulos;
 using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Proveedores;
+using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
 
 namespace Retail.App.Services;
@@ -114,6 +115,7 @@ public class ArticuloDialogService : IArticuloDialogService
             vm.OnGuardarAsync = async () =>
             {
                 await onGuardarAsync(vm.ObtenerActualizarDto());
+                await AplicarCambioDeIvaAsync(vm);
             };
         }
 
@@ -125,6 +127,35 @@ public class ArticuloDialogService : IArticuloDialogService
 
         var result = dialog.ShowDialog();
         return result == true ? vm.ObtenerActualizarDto() : null;
+    }
+
+    /// <summary>
+    /// Segundo paso del guardado en edición (FE-06): <c>ActualizarArticuloDto</c> no lleva el IVA a propósito, así que
+    /// si el usuario lo cambió se llama a <c>CambiarTratamientoIvaAsync</c> después de actualizar. Se hace en este orden
+    /// porque lo habitual es que falle la actualización (validaciones): así no se toca el IVA de un artículo cuyos
+    /// demás datos no se guardaron. Si falla el IVA, los datos ya quedaron guardados: el mensaje lo dice, el diálogo
+    /// sigue abierto con lo escrito y reintentar es seguro (la actualización es idempotente).
+    /// </summary>
+    private async Task AplicarCambioDeIvaAsync(ArticuloFormViewModel vm)
+    {
+        if (vm.TratamientoIvaACambiar is not { } tratamiento || _serviceProvider == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var inventario = _serviceProvider.GetRequiredService<IInventarioService>();
+            await inventario.CambiarTratamientoIvaAsync(vm.IdArticulo, tratamiento);
+            vm.ConfirmarTratamientoIvaAplicado();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo cambiar el IVA del artículo {IdArticulo}", vm.IdArticulo);
+            throw new InvalidOperationException(
+                $"Los datos se guardaron, pero no se pudo cambiar el IVA: {ex.Message}",
+                ex);
+        }
     }
 
     public CrearPresentacionDto? MostrarDialogoCrearPresentacion(

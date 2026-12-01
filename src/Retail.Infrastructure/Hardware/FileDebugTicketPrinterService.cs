@@ -4,11 +4,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Domain.Enums;
+using Retail.Infrastructure.ExternalServices.ArcaSdk;
 
 namespace Retail.Infrastructure.Hardware;
 
@@ -39,13 +41,31 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         var sb = new StringBuilder();
         int ancho = _options.AnchoCaracteres;
 
-        AgregarEncabezadoComercio(sb, ancho);
-        sb.AppendLine(CulturaArgentina, $"{CentrarTexto("TICKET DE VENTA", ancho)}");
-        sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+        // Con la factura autorizada, el encabezado lo arma el bloque fiscal (FE-03, FE-22); en cualquier otro caso es el
+        // encabezado común, con el título "TICKET DE VENTA".
+        var fiscal = venta.DatosFiscales;
+        bool esFactura = fiscal is { Comprobante.Estado: EstadoComprobanteFiscalEnum.Autorizado };
+
+        if (esFactura)
+        {
+            AgregarEncabezadoFiscal(sb, ancho, fiscal!);
+        }
+        else
+        {
+            AgregarEncabezadoComercio(sb, ancho);
+            sb.AppendLine(CulturaArgentina, $"{CentrarTexto("TICKET DE VENTA", ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+        }
+
         sb.AppendLine(CulturaArgentina, $"Comprobante: #{venta.IdVenta:D8}");
         sb.AppendLine(CulturaArgentina, $"Fecha/Hora:  {venta.FechaHora:dd/MM/yyyy HH:mm:ss}");
         sb.AppendLine(CulturaArgentina, $"Turno Caja:  #{venta.IdTurno} | Cajero: #{venta.IdUsuario}");
         sb.AppendLine(CulturaArgentina, $"Cliente:     {venta.ClienteNombre ?? "Consumidor Final"}");
+
+        if (esFactura)
+        {
+            AgregarDatosReceptor(sb, fiscal!);
+        }
 
         if (venta.IdPresupuestoOrigen.HasValue)
         {
@@ -71,6 +91,18 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
             sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("DESCUENTO:", $"-{FormatearMoneda(venta.Descuento)}", ancho)}");
         }
 
+        // Factura A: el IVA se discrimina. La impresora no recalcula el desglose (es una regla del dominio): toma el neto
+        // gravado, el IVA y el exento ya calculados por Aplicación con DesgloseIva.
+        if (esFactura && fiscal!.Comprobante.TipoComprobante == TipoComprobanteFiscalEnum.FacturaA)
+        {
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("NETO GRAVADO:", FormatearMoneda(fiscal.ImporteNetoGravado), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("IVA:", FormatearMoneda(fiscal.IvaContenido), ancho)}");
+            if (fiscal.ImporteExento > 0m)
+            {
+                sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("EXENTO:", FormatearMoneda(fiscal.ImporteExento), ancho)}");
+            }
+        }
+
         sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("TOTAL:", FormatearMoneda(venta.Total), ancho)}");
         sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
 
@@ -92,15 +124,25 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         }
 
         sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
-        sb.AppendLine(CulturaArgentina, $"ESTADO FISCAL: {venta.EstadoFiscal}");
 
-        if (venta.EstadoFiscal == EstadoFiscalEnum.NoAplica || venta.EstadoFiscal == EstadoFiscalEnum.ErrorFiscalReintentable)
+        if (esFactura)
+        {
+            AgregarPieFiscal(sb, ancho, fiscal!);
+        }
+        else if (fiscal is not null)
+        {
+            // Contingencia (FE-22): hay comprobante, pero todavía sin CAE. La venta está confirmada y el ticket es un
+            // documento interno hasta que se emita la factura.
+            sb.AppendLine(CulturaArgentina, $"{CentrarTexto("* COMPROBANTE NO VÁLIDO COMO FACTURA *", ancho)}");
+            AgregarCentrado(sb, "La factura se emitirá cuando se restablezca el servicio fiscal", ancho);
+            sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+        }
+        else
         {
             sb.AppendLine(CulturaArgentina, $"{CentrarTexto("* COMPROBANTE NO FISCAL *", ancho)}");
             sb.AppendLine(CulturaArgentina, $"{CentrarTexto("DOCUMENTO INTERNO DE VENTA", ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
         }
-
-        sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
 
         string nombreArchivo = $"ticket_venta_{venta.IdVenta}_{DateTime.Now:yyyyMMdd_HHmmssfff}.txt";
         await GuardarYEmitirAsync(nombreArchivo, sb.ToString(), cancellationToken);
@@ -265,9 +307,123 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
         sb.AppendLine(CulturaArgentina, $"{CentrarTexto(_options.NombreComercio, ancho)}");
         sb.AppendLine(CulturaArgentina, $"{CentrarTexto(_options.Direccion, ancho)}");
-        sb.AppendLine(CulturaArgentina, $"{CentrarTexto($"CUIT: {_options.Cuit}", ancho)}");
-        sb.AppendLine(CulturaArgentina, $"{CentrarTexto(_options.CondicionIva, ancho)}");
         sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+    }
+
+    /// <summary>
+    /// Encabezado de una factura autorizada (FE-03, FE-22): además del nombre y la dirección, lleva el CUIT y la condición
+    /// del emisor, que salen de <c>ConfiguracionComercial</c> y no de la configuración de la impresora, y el tipo, el
+    /// código y el número del comprobante. Los demás documentos (recibos, arqueos, presupuestos, listas) son internos y
+    /// usan el encabezado común, sin datos fiscales (FE-34).
+    /// </summary>
+    private void AgregarEncabezadoFiscal(StringBuilder sb, int ancho, DatosFiscalesTicketDto fiscal)
+    {
+        var comprobante = fiscal.Comprobante;
+        string condicionEmisor = fiscal.CondicionFiscalEmisor switch
+        {
+            CondicionFiscalEmisorEnum.Monotributo => "Monotributo",
+            _ => "Responsable Inscripto"
+        };
+
+        sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{CentrarTexto(_options.NombreComercio, ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{CentrarTexto(_options.Direccion, ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{CentrarTexto($"CUIT: {FormatearCuit(fiscal.CuitEmisor)}", ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{CentrarTexto(condicionEmisor, ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+
+        string letra = comprobante.TipoComprobante switch
+        {
+            TipoComprobanteFiscalEnum.FacturaA => "A",
+            TipoComprobanteFiscalEnum.FacturaB => "B",
+            _ => "C"
+        };
+        int codigo = CodigosArca.TipoComprobante(comprobante.TipoComprobante);
+
+        sb.AppendLine(CulturaArgentina, $"{CentrarTexto($"FACTURA {letra}   Cód. {codigo:D2}", ancho)}");
+        sb.AppendLine(CulturaArgentina, $"N.º {comprobante.NumeroFormateado}");
+        sb.AppendLine(CulturaArgentina, $"Fecha:       {comprobante.FechaComprobante:dd/MM/yyyy}");
+        sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+    }
+
+    /// <summary>
+    /// Datos del receptor de la factura: el documento si se lo identificó y siempre su condición frente al IVA, que ARCA
+    /// exige informar (RG 5616).
+    /// </summary>
+    private static void AgregarDatosReceptor(StringBuilder sb, DatosFiscalesTicketDto fiscal)
+    {
+        if (fiscal.ReceptorTipoDocumento is TipoDocumentoEnum tipo && !string.IsNullOrWhiteSpace(fiscal.ReceptorNumeroDocumento))
+        {
+            string numero = tipo is TipoDocumentoEnum.Cuit or TipoDocumentoEnum.Cuil
+                ? FormatearCuit(fiscal.ReceptorNumeroDocumento)
+                : fiscal.ReceptorNumeroDocumento;
+            sb.AppendLine(CulturaArgentina, $"{tipo.ToString().ToUpperInvariant() + ":",-13}{numero}");
+        }
+
+        string condicion = fiscal.ReceptorCondicionIva switch
+        {
+            CondicionIvaEnum.ResponsableInscripto => "IVA Responsable Inscripto",
+            CondicionIvaEnum.Monotributo => "Responsable Monotributo",
+            CondicionIvaEnum.Exento => "IVA Exento",
+            _ => "Consumidor Final"
+        };
+        sb.AppendLine(CulturaArgentina, $"Cond. IVA:   {condicion}");
+    }
+
+    /// <summary>
+    /// Pie de una factura autorizada: en la B, el IVA contenido que exige la Ley 27.743 (Régimen de Transparencia Fiscal
+    /// al Consumidor); en todas, el CAE, su vencimiento y la URL del QR (RG 4892), impresa como texto (Ley 6).
+    /// </summary>
+    private static void AgregarPieFiscal(StringBuilder sb, int ancho, DatosFiscalesTicketDto fiscal)
+    {
+        var comprobante = fiscal.Comprobante;
+
+        if (comprobante.TipoComprobante == TipoComprobanteFiscalEnum.FacturaB)
+        {
+            AgregarCentrado(sb, "Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)", ancho);
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("IVA Contenido:", FormatearMoneda(fiscal.IvaContenido), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("Otros Impuestos Nacionales Indirectos:", FormatearMoneda(0m), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+        }
+
+        sb.AppendLine(CulturaArgentina, $"CAE: {comprobante.Cae}");
+        sb.AppendLine(CulturaArgentina, $"Vto. CAE: {comprobante.FechaVtoCae:dd/MM/yyyy}");
+        sb.AppendLine(CulturaArgentina, $"QR: {CodigoQrFiscal.Generar(fiscal)}");
+        sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+    }
+
+    /// <summary>11 dígitos como <c>xx-xxxxxxxx-x</c>; cualquier otro texto se deja como está.</summary>
+    private static string FormatearCuit(string cuit)
+    {
+        return cuit.Length == 11 && cuit.All(char.IsAsciiDigit)
+            ? $"{cuit[..2]}-{cuit[2..10]}-{cuit[10..]}"
+            : cuit;
+    }
+
+    /// <summary>Centra un texto largo repartiéndolo en las líneas que hagan falta para el ancho del ticket.</summary>
+    private static void AgregarCentrado(StringBuilder sb, string texto, int ancho)
+    {
+        var linea = new StringBuilder();
+        foreach (var palabra in texto.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (linea.Length > 0 && linea.Length + 1 + palabra.Length > ancho)
+            {
+                sb.AppendLine(CulturaArgentina, $"{CentrarTexto(linea.ToString(), ancho)}");
+                linea.Clear();
+            }
+
+            if (linea.Length > 0)
+            {
+                linea.Append(' ');
+            }
+
+            linea.Append(palabra);
+        }
+
+        if (linea.Length > 0)
+        {
+            sb.AppendLine(CulturaArgentina, $"{CentrarTexto(linea.ToString(), ancho)}");
+        }
     }
 
     private async Task GuardarYEmitirAsync(string nombreArchivo, string contenido, CancellationToken cancellationToken)

@@ -1,166 +1,230 @@
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using NSubstitute;
+using Microsoft.Extensions.Logging.Abstractions;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Domain.Enums;
+using Retail.Domain.ValueObjects;
 using Retail.Infrastructure.ExternalServices.ArcaSdk;
 using Xunit;
 
 namespace Retail.Infrastructure.IntegrationTests;
 
+/// <summary>
+/// Pruebas del emulador de ARCA (FE-26): talonarios en memoria, la regla del próximo número y los escenarios de falla
+/// que ejercitan la conciliación.
+/// </summary>
 public class MockArcaClientTests
 {
-    private readonly MockArcaClient _sut;
+    private const string Cuit = "20123456786";
+    private const int PuntoVenta = 3;
 
-    public MockArcaClientTests()
+    private readonly MockArcaClient _sut = new(NullLogger<MockArcaClient>.Instance)
     {
-        var options = Options.Create(new ArcaOptions
-        {
-            BaseUrl = "http://localhost:8080",
-            TimeoutSeconds = 10,
-            UseMockArca = true,
-            PuntoVentaDefecto = 1
-        });
-
-        var logger = Substitute.For<ILogger<MockArcaClient>>();
-        _sut = new MockArcaClient(options, logger)
-        {
-            LatenciaSimuladaMs = 0 // Cero latencia para tests ultrarrápidos
-        };
-    }
+        LatenciaSimuladaMs = 0
+    };
 
     [Fact]
-    public async Task SolicitarCaeAsync_SolicitudValida_RetornaCaeYResultadoAprobado()
+    public async Task ObtenerUltimoAutorizadoAsync_TalonarioNuevo_RetornaCero()
     {
-        // Arrange
-        var solicitud = new SolicitudCaeDto
-        {
-            IdVenta = 42,
-            TipoComprobante = TipoComprobanteFiscalEnum.FacturaB,
-            PuntoVenta = 1,
-            CuitCliente = null,
-            SubtotalNeto = 1000.00m,
-            IvaTotal = 210.00m,
-            Total = 1210.00m,
-            FechaComprobante = new DateTime(2026, 9, 8, 14, 0, 0, DateTimeKind.Utc)
-        };
-
         // Act
-        var resultado = await _sut.SolicitarCaeAsync(solicitud);
+        var resultado = await _sut.ObtenerUltimoAutorizadoAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB);
 
         // Assert
-        resultado.Should().NotBeNull();
         resultado.Exitoso.Should().BeTrue();
-        resultado.ResultadoArca.Should().Be("A");
-        resultado.Cae.Should().NotBeNull();
-        resultado.Cae!.Length.Should().Be(14);
-        resultado.Cae.Should().MatchRegex(@"^\d{14}$");
-        resultado.FechaVtoCae.Should().Be(DateOnly.FromDateTime(solicitud.FechaComprobante.AddDays(10)));
-        resultado.NumeroComprobante.Should().Be(42);
-        resultado.MotivoError.Should().BeNull();
+        resultado.Numero.Should().Be(0);
     }
 
     [Fact]
-    public async Task SolicitarCaeAsync_CuitInvalidoOErrorConfigurado_RetornaRechazoConMotivo()
+    public async Task SolicitarCaeAsync_ProximoNumero_AutorizaConCaeDeCatorceDigitosYAvanzaElTalonario()
     {
-        // Arrange
-        var solicitud = new SolicitudCaeDto
-        {
-            IdVenta = 99,
-            TipoComprobante = TipoComprobanteFiscalEnum.FacturaA,
-            PuntoVenta = 1,
-            CuitCliente = "99999999999", // CUIT reservado para emular rechazo fiscal
-            SubtotalNeto = 5000.00m,
-            IvaTotal = 1050.00m,
-            Total = 6050.00m,
-            FechaComprobante = DateTime.UtcNow
-        };
-
         // Act
-        var resultado = await _sut.SolicitarCaeAsync(solicitud);
+        var respuesta = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+        var ultimo = await _sut.ObtenerUltimoAutorizadoAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB);
 
         // Assert
-        resultado.Should().NotBeNull();
-        resultado.Exitoso.Should().BeFalse();
-        resultado.ResultadoArca.Should().Be("R");
-        resultado.Cae.Should().BeNull();
-        resultado.MotivoError.Should().NotBeNullOrWhiteSpace().And.Contain("CUIT");
+        respuesta.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.Autorizado);
+        respuesta.Cae.Should().MatchRegex(@"^\d{14}$");
+        respuesta.NumeroComprobante.Should().Be(1);
+        respuesta.FechaVtoCae.Should().Be(new DateOnly(2026, 12, 8));
+        ultimo.Numero.Should().Be(1);
     }
 
     [Fact]
-    public async Task SolicitarCaeAsync_SimularCaidaServicio_RetornaFalloContingencia()
+    public async Task SolicitarCaeAsync_MismoComprobanteEnOtroMock_GeneraElMismoCae()
+    {
+        // Arrange
+        var otro = new MockArcaClient(NullLogger<MockArcaClient>.Instance) { LatenciaSimuladaMs = 0 };
+
+        // Act
+        var primero = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+        var segundo = await otro.SolicitarCaeAsync(Solicitud(numero: 1));
+
+        // Assert
+        primero.Cae.Should().Be(segundo.Cae);
+    }
+
+    [Fact]
+    public async Task SolicitarCaeAsync_NumeroSaltado_RetornaNumeroOcupadoConCodigo10016()
+    {
+        // Act
+        var respuesta = await _sut.SolicitarCaeAsync(Solicitud(numero: 5));
+
+        // Assert
+        respuesta.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.NumeroOcupado);
+        respuesta.Codigos.Should().Contain("10016");
+    }
+
+    [Fact]
+    public async Task SolicitarCaeAsync_NumeroYaAutorizado_RetornaNumeroOcupado()
+    {
+        // Arrange
+        await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+
+        // Act
+        var respuesta = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+
+        // Assert
+        respuesta.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.NumeroOcupado);
+    }
+
+    [Fact]
+    public async Task SolicitarCaeAsync_TalonariosDistintos_LlevanNumeracionIndependiente()
+    {
+        // Arrange
+        await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+
+        // Act
+        var otroTipo = await _sut.SolicitarCaeAsync(Solicitud(numero: 1, tipo: TipoComprobanteFiscalEnum.FacturaA));
+        var otroPuntoVenta = await _sut.SolicitarCaeAsync(Solicitud(numero: 1, puntoVenta: 4));
+
+        // Assert
+        otroTipo.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.Autorizado);
+        otroPuntoVenta.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.Autorizado);
+    }
+
+    [Fact]
+    public async Task SolicitarCaeAsync_AutorizarSinResponder_AutorizaElNumeroPeroRetornaIncierto()
+    {
+        // Arrange
+        _sut.AutorizarSinResponder = true;
+
+        // Act
+        var respuesta = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+        var ultimo = await _sut.ObtenerUltimoAutorizadoAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB);
+
+        // Assert
+        respuesta.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.Incierto);
+        respuesta.Cae.Should().BeNull();
+        ultimo.Numero.Should().Be(1);
+        _sut.AutorizarSinResponder.Should().BeFalse("el escenario vale solo para la próxima solicitud");
+    }
+
+    [Fact]
+    public async Task ConsultarComprobanteAsync_TrasAutorizarSinResponder_EncuentraElComprobanteConSusDatos()
+    {
+        // Arrange
+        _sut.AutorizarSinResponder = true;
+        var solicitud = Solicitud(numero: 1);
+        await _sut.SolicitarCaeAsync(solicitud);
+
+        // Act
+        var consulta = await _sut.ConsultarComprobanteAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB, 1);
+
+        // Assert
+        consulta.Resultado.Should().Be(ResultadoConsultaComprobanteEnum.Existe);
+        consulta.Cae.Should().MatchRegex(@"^\d{14}$");
+        consulta.FechaVtoCae.Should().Be(new DateOnly(2026, 12, 8));
+        consulta.FechaComprobante.Should().Be(solicitud.FechaComprobante);
+        consulta.ImporteTotal.Should().Be(1210m);
+        consulta.TipoDocumentoReceptor.Should().BeNull();
+        consulta.NumeroDocumentoReceptor.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ConsultarComprobanteAsync_NumeroMayorAlUltimo_RetornaNoExiste()
+    {
+        // Arrange
+        await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+
+        // Act
+        var consulta = await _sut.ConsultarComprobanteAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB, 2);
+
+        // Assert
+        consulta.Resultado.Should().Be(ResultadoConsultaComprobanteEnum.NoExiste);
+    }
+
+    [Fact]
+    public async Task SolicitarCaeAsync_RechazarProximaSolicitud_RechazaSinAutorizarYLaSiguienteFunciona()
+    {
+        // Arrange
+        _sut.RechazarProximaSolicitud = true;
+
+        // Act
+        var rechazada = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+        var ultimo = await _sut.ObtenerUltimoAutorizadoAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB);
+        var siguiente = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+
+        // Assert
+        rechazada.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.Rechazado);
+        rechazada.Motivo.Should().NotBeNullOrWhiteSpace();
+        ultimo.Numero.Should().Be(0);
+        siguiente.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.Autorizado);
+    }
+
+    [Fact]
+    public async Task Operaciones_ConServicioCaido_InformanLaFallaSegunCadaContrato()
     {
         // Arrange
         _sut.SimularCaidaServicio = true;
 
-        var solicitud = new SolicitudCaeDto
+        // Act
+        var salud = await _sut.VerificarSaludAsync();
+        var ultimo = await _sut.ObtenerUltimoAutorizadoAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB);
+        var solicitud = await _sut.SolicitarCaeAsync(Solicitud(numero: 1));
+        var consulta = await _sut.ConsultarComprobanteAsync(Cuit, PuntoVenta, TipoComprobanteFiscalEnum.FacturaB, 1);
+
+        // Assert
+        salud.Should().BeFalse();
+        ultimo.Exitoso.Should().BeFalse();
+        solicitud.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.NoEnviado);
+        consulta.Resultado.Should().Be(ResultadoConsultaComprobanteEnum.Indeterminado);
+    }
+
+    [Fact]
+    public async Task VerificarSaludAsync_ServicioActivo_RetornaVerdadero()
+    {
+        // Act
+        var salud = await _sut.VerificarSaludAsync();
+
+        // Assert
+        salud.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SolicitarCaeAsync_ConcurrentesPorElMismoNumero_AutorizaSoloUna()
+    {
+        // Act
+        var respuestas = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => _sut.SolicitarCaeAsync(Solicitud(numero: 1))));
+
+        // Assert
+        respuestas.Count(r => r.Resultado == ResultadoSolicitudFiscalEnum.Autorizado).Should().Be(1);
+        respuestas.Count(r => r.Resultado == ResultadoSolicitudFiscalEnum.NumeroOcupado).Should().Be(19);
+    }
+
+    private static SolicitudCaeDto Solicitud(
+        int numero,
+        TipoComprobanteFiscalEnum tipo = TipoComprobanteFiscalEnum.FacturaB,
+        int puntoVenta = PuntoVenta)
+    {
+        return new SolicitudCaeDto
         {
-            IdVenta = 50,
-            TipoComprobante = TipoComprobanteFiscalEnum.FacturaB,
-            PuntoVenta = 1,
-            CuitCliente = null,
-            SubtotalNeto = 1000.00m,
-            IvaTotal = 210.00m,
-            Total = 1210.00m,
-            FechaComprobante = DateTime.UtcNow
+            CuitEmisor = Cuit,
+            TipoComprobante = tipo,
+            PuntoVenta = puntoVenta,
+            Numero = numero,
+            FechaComprobante = new DateOnly(2026, 11, 28),
+            IncluyeServicios = false,
+            Receptor = ReceptorFiscal.ConsumidorFinalAnonimo(),
+            Desglose = DesgloseIva.Calcular([new RenglonGravable(TratamientoIvaEnum.Gravado21, 1210m)], 0m, tipo)
         };
-
-        // Act
-        var resultado = await _sut.SolicitarCaeAsync(solicitud);
-
-        // Assert
-        resultado.Should().NotBeNull();
-        resultado.Exitoso.Should().BeFalse();
-        resultado.ResultadoArca.Should().Be("R");
-        resultado.MotivoError.Should().NotBeNullOrWhiteSpace().And.Contain("RF-17");
-    }
-
-    [Fact]
-    public async Task SolicitarCaeAsync_SimularExcepcionRed_LanzaHttpRequestException()
-    {
-        // Arrange
-        _sut.SimularExcepcionRed = true;
-
-        var solicitud = new SolicitudCaeDto
-        {
-            IdVenta = 51,
-            TipoComprobante = TipoComprobanteFiscalEnum.FacturaB,
-            PuntoVenta = 1,
-            CuitCliente = null,
-            SubtotalNeto = 1000.00m,
-            IvaTotal = 210.00m,
-            Total = 1210.00m,
-            FechaComprobante = DateTime.UtcNow
-        };
-
-        // Act
-        var act = async () => await _sut.SolicitarCaeAsync(solicitud);
-
-        // Assert
-        await act.Should().ThrowAsync<HttpRequestException>();
-    }
-
-    [Fact]
-    public async Task VerificarSaludServicioAsync_EstadoNormal_RetornaTrue()
-    {
-        // Act
-        var saludable = await _sut.VerificarSaludServicioAsync();
-
-        // Assert
-        saludable.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task VerificarSaludServicioAsync_ServicioCaido_RetornaFalse()
-    {
-        // Arrange
-        _sut.SimularCaidaServicio = true;
-
-        // Act
-        var saludable = await _sut.VerificarSaludServicioAsync();
-
-        // Assert
-        saludable.Should().BeFalse();
     }
 }

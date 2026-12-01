@@ -1,4 +1,5 @@
 using Retail.Domain.Common;
+using Retail.Domain.Enums;
 
 namespace Retail.Domain.Entities;
 
@@ -25,12 +26,24 @@ public class DetalleVenta : BaseEntity
     /// </summary>
     public decimal CostoUnitario { get; private set; }
 
+    /// <summary>
+    /// Foto del tratamiento de IVA del artículo al momento de vender (FE-07). Es una foto, como el costo, por
+    /// inmutabilidad histórica: si el IVA del artículo cambia después, un reintento fiscal días más tarde debe
+    /// reproducir exactamente lo que se cobró.
+    /// </summary>
+    public TratamientoIvaEnum TratamientoIva { get; private set; }
+
     public decimal SubtotalItem { get; private set; }
 
     protected DetalleVenta() { }
 
-    internal DetalleVenta(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario)
+    internal DetalleVenta(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario, TratamientoIvaEnum tratamientoIva)
     {
+        if (!Enum.IsDefined(tratamientoIva))
+        {
+            throw new ArgumentOutOfRangeException(nameof(tratamientoIva), "El tratamiento de IVA no es válido.");
+        }
+
         if (idArticulo <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(idArticulo), "El identificador del artículo no es válido.");
@@ -51,6 +64,7 @@ public class DetalleVenta : BaseEntity
         IdArticulo = idArticulo;
         PrecioUnitario = precioUnitario;
         CostoUnitario = costoUnitario;
+        TratamientoIva = tratamientoIva;
         Cantidad = cantidad;
         SubtotalItem = Cantidad * PrecioUnitario;
     }

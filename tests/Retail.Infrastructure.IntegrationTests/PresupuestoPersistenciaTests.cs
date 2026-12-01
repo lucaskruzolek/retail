@@ -6,6 +6,7 @@ using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
+using Retail.Application.Interfaces.Services;
 using Retail.Application.Services;
 using Retail.Application.Validators.Presupuestos;
 using Retail.Application.Validators.Ventas;
@@ -445,6 +446,11 @@ public class PresupuestoPersistenciaTests : PedidosPruebaBase
             Substitute.For<ITicketPrinterService>(),
             new Repository<Presupuesto>(contexto),
             new PresupuestoQueryService(contexto),
+            new Repository<ConfiguracionComercial>(contexto),
+            new Repository<Terminal>(contexto),
+            new Repository<ComprobanteFiscal>(contexto),
+            Substitute.For<IFiscalService>(),
+            new PresupuestoEmisionFiscal(TimeSpan.FromSeconds(12)),
             TimeProvider.System);
     }
 }

@@ -16,9 +16,11 @@ using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Compras;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Reportes;
+using Retail.Application.DTOs.Terminales;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
 using Xunit;
@@ -422,6 +424,57 @@ public class PaginasSnapshotTests
         });
 
         VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void AjustesView_GerenteConFacturacion_GeneraCaptura(TemaPrueba tema)
+    {
+        string[]? rutas = null;
+        var (_, error) = Capturar(tema, carpeta =>
+        {
+            // Un Gerente ve las secciones de facturación electrónica (FE-02, FE-36): el comercio es Responsable
+            // Inscripto con CUIT cargado y una de las dos terminales todavía no tiene punto de venta asignado.
+            var preferencias = Substitute.For<IPreferenciasUsuario>();
+            preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+
+            var configuracion = Substitute.For<IConfiguracionComercialService>();
+            configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
+            configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+            {
+                CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+                CuitEmisor = "30712345679",
+                TopeConsumidorFinalAnonimo = 10_000_000m
+            });
+
+            var terminales = Substitute.For<ITerminalService>();
+            terminales.ListarAsync(Arg.Any<CancellationToken>()).Returns(new List<TerminalDto>
+            {
+                new() { Id = 1, Nombre = "Caja 1", NombreEquipo = "MOSTRADOR-01", PuntoVenta = 3 },
+                new() { Id = 2, Nombre = "Caja 2", NombreEquipo = "MOSTRADOR-02", PuntoVenta = null }
+            });
+
+            var viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(
+                Substitute.For<IServicioTema>(),
+                preferencias,
+                configuracionComercial: configuracion,
+                session: DatosDeMuestraPaginas.Sesion(1, true),
+                terminales: terminales);
+            var vista = new AjustesView(viewModel);
+
+            // La página con las secciones del Gerente es más alta que un pantallazo: se captura por partes.
+            var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Facturacion");
+            rutas = [.. generadas];
+            return generadas[0];
+        });
+
+        error.Should().BeNull("la vista debe poder renderizarse a PNG sin excepciones");
+        rutas.Should().NotBeNull().And.HaveCountGreaterThan(1, "con facturación la página es más larga que un pantallazo");
+        foreach (var parte in rutas!)
+        {
+            VerificarCaptura(parte, null);
+        }
     }
 
     [Theory]

@@ -122,7 +122,8 @@ public class ArticuloQueryService : IArticuloQueryService
                 PrecioVenta = a.PrecioVenta,
                 StockActual = a.StockActual,
                 StockMinimo = a.StockMinimo,
-                EsServicio = a.EsServicio
+                EsServicio = a.EsServicio,
+                TratamientoIva = a.TratamientoIva
             })
             .ToListAsync(cancellationToken);
 

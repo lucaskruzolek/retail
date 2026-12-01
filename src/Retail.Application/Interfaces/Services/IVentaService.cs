@@ -33,5 +33,12 @@ public interface IVentaService
 
     Task<VentaResponseDto?> ObtenerVentaPorIdAsync(int idVenta, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Vuelve a imprimir el ticket de una venta con su estado fiscal actual (FE-23): una vez autorizado su comprobante,
+    /// sale la factura con CAE y QR. Lo usa la Consola Fiscal después de un reintento.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.DomainException">La venta no existe.</exception>
+    Task ReimprimirTicketAsync(int idVenta, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<VentaResponseDto>> ListarVentasTurnoAsync(int idTurno, CancellationToken cancellationToken = default);
 }

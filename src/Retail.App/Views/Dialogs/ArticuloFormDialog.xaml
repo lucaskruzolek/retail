@@ -493,7 +493,25 @@
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Aviso de costo derivado (RF-21, regla 4): editable, pero el origen lo reemplaza -->
+                            <!-- IVA (FE-06). En una presentación derivada muestra el del origen y no se edita (FE-08) -->
+                            <TextBlock Text="IVA"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="0,12,0,4" />
+                            <ComboBox ItemsSource="{Binding OpcionesTratamientoIva}"
+                                      SelectedValue="{Binding TratamientoIva, Mode=TwoWay}"
+                                      SelectedValuePath="Valor"
+                                      DisplayMemberPath="Texto"
+                                      IsEnabled="{Binding TratamientoIvaEditable}"
+                                      AutomationProperties.Name="IVA del artículo"
+                                      Height="35"
+                                      HorizontalAlignment="Stretch" />
+                            <TextBlock Text="{Binding NotaIvaDerivado}"
+                                       Style="{StaticResource TextBlockCaptionSecondary}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"
+                                       Visibility="{Binding EsDerivado, Converter={StaticResource BoolToVisConverter}}" />
+
+                                        <!-- Aviso de costo derivado (RF-21, regla 4): editable, pero el origen lo reemplaza -->
                             <Border Style="{StaticResource BadgeWarningStyle}"
                                     HorizontalAlignment="Stretch"
                                     Margin="0,12,0,0"

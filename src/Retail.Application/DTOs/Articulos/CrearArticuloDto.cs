@@ -1,3 +1,5 @@
+using Retail.Domain.Enums;
+
 namespace Retail.Application.DTOs.Articulos;
 
 /// <summary>
@@ -25,4 +27,7 @@ public record class CrearArticuloDto
     public required int StockActual { get; init; }
     public required int StockMinimo { get; init; }
     public required bool EsServicio { get; init; }
+
+    /// <summary>Tratamiento frente al IVA (FE-06): Gravado 21 % salvo que se indique otro.</summary>
+    public TratamientoIvaEnum TratamientoIva { get; init; } = TratamientoIvaEnum.Gravado21;
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Retail.Domain.Entities;
+using Retail.Domain.Enums;
 
 namespace Retail.Infrastructure.Persistence.Configurations;
 
@@ -63,6 +64,16 @@ public class ArticuloConfiguration : IEntityTypeConfiguration<Articulo>
         // (sin Sort ni memory grant) al paginar el catálogo (Ley 8, RNF-02).
         builder.HasIndex(a => a.Descripcion)
             .HasFilter("[deleted_at] IS NULL");
+
+        // Tratamiento de IVA del artículo (FE-06): decide el desglose de los comprobantes. Los artículos anteriores a la
+        // migración FacturacionElectronica quedan en Gravado21 (FE-29).
+        builder.Property(a => a.TratamientoIva)
+            .HasColumnName("tratamiento_iva")
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasSentinel((TratamientoIvaEnum)0)
+            .HasDefaultValue(TratamientoIvaEnum.Gravado21)
+            .IsRequired();
 
         builder.Property(a => a.IdCategoria)
             .HasColumnName("id_categoria")

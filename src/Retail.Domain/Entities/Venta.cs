@@ -52,13 +52,9 @@ public class Venta : BaseEntity, IAggregateRoot
 
     public decimal Total { get; private set; }
 
-    public EstadoFiscalEnum EstadoFiscal { get; private set; } = EstadoFiscalEnum.NoAplica;
-
     public IReadOnlyCollection<DetalleVenta> Detalles => _detalles.AsReadOnly();
 
     public IReadOnlyCollection<PagoVenta> Pagos => _pagos.AsReadOnly();
-
-    public ComprobanteFiscal? ComprobanteFiscal { get; private set; }
 
     public decimal TotalPagado => _pagos.Sum(p => p.Monto);
 
@@ -126,9 +122,10 @@ public class Venta : BaseEntity, IAggregateRoot
     /// <summary>
     /// Agrega un artículo al ticket. Si el artículo ya figura, suma la cantidad a la misma línea.
     /// El costo unitario es una foto del costo de reposición al momento de vender (RF-25): una línea
-    /// no mezcla precios ni costos distintos.
+    /// no mezcla precios ni costos distintos. El tratamiento de IVA también es una foto (FE-07) y es obligatorio, para
+    /// que ningún llamador lo olvide.
     /// </summary>
-    public void AgregarItem(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario)
+    public void AgregarItem(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario, TratamientoIvaEnum tratamientoIva)
     {
         var existente = _detalles.FirstOrDefault(d => d.IdArticulo == idArticulo);
         if (existente != null)
@@ -143,11 +140,16 @@ public class Venta : BaseEntity, IAggregateRoot
                 throw new DomainException($"El artículo ID {idArticulo} ya figura en la venta con otro costo unitario.");
             }
 
+            if (existente.TratamientoIva != tratamientoIva)
+            {
+                throw new DomainException($"El artículo ID {idArticulo} ya figura en la venta con otro tratamiento de IVA.");
+            }
+
             existente.SumarCantidad(cantidad);
         }
         else
         {
-            _detalles.Add(new DetalleVenta(idArticulo, cantidad, precioUnitario, costoUnitario));
+            _detalles.Add(new DetalleVenta(idArticulo, cantidad, precioUnitario, costoUnitario, tratamientoIva));
         }
 
         RecalcularTotales();

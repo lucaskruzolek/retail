@@ -6,6 +6,7 @@ using Retail.Application.DTOs.Ventas;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Application.Interfaces.Services;
 using Retail.Application.Services;
 using Retail.Application.Validators.Ventas;
 using Retail.Domain.Entities;
@@ -237,6 +238,11 @@ public class RegistrarVentaIntegrationTests : IAsyncLifetime, IDisposable
             Substitute.For<ITicketPrinterService>(),
             new Repository<Presupuesto>(context),
             new PresupuestoQueryService(context),
+            new Repository<ConfiguracionComercial>(context),
+            new Repository<Terminal>(context),
+            new Repository<ComprobanteFiscal>(context),
+            Substitute.For<IFiscalService>(),
+            new PresupuestoEmisionFiscal(TimeSpan.FromSeconds(12)),
             TimeProvider.System);
     }
 

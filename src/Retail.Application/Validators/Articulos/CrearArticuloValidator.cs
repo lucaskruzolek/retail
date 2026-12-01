@@ -37,6 +37,9 @@ public class CrearArticuloValidator : AbstractValidator<CrearArticuloDto>
                 .CodigoDeArticulo();
         });
 
+        RuleFor(x => x.TratamientoIva)
+            .IsInEnum().WithMessage("Elija un tratamiento de IVA válido.");
+
         When(x => !x.EsServicio, () =>
         {
             RuleFor(x => x.StockActual)

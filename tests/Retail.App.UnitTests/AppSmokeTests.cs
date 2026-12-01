@@ -2748,6 +2748,57 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void ConsolaFiscalView_InstanciacionEnHiloSTAConComprobantesDeTodosLosEstados_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        ConsolaFiscalView? view = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var sesion = Substitute.For<Retail.App.Services.ICurrentUserSession>();
+            sesion.EsGerente.Returns(true);
+            var viewModel = new Retail.App.ViewModels.Fiscal.ConsolaFiscalViewModel(
+                Substitute.For<IFiscalService>(),
+                Substitute.For<IVentaService>(),
+                Substitute.For<IConfiguracionComercialService>(),
+                sesion,
+                Substitute.For<ILogger<Retail.App.ViewModels.Fiscal.ConsolaFiscalViewModel>>());
+
+            try
+            {
+                view = new ConsolaFiscalView(viewModel);
+
+                // Una fila por estado (incierto, pendiente, rechazado y autorizado), más el aviso de resultado y el progreso del
+                // lote, para que los chips, la acción de fila y las franjas resuelvan todos sus recursos.
+                foreach (var comprobante in Snapshots.DatosDeMuestra.ComprobantesNoAutorizados())
+                {
+                    viewModel.Comprobantes.Add(new Retail.App.ViewModels.Fiscal.ComprobanteFiscalFila(comprobante));
+                }
+
+                viewModel.FacturacionInactiva = true;
+                viewModel.ProgresoTotal = 3;
+                viewModel.ProgresoActual = 1;
+                viewModel.EstaReintentando = true;
+                viewModel.NivelAviso = Retail.App.ViewModels.Fiscal.NivelAvisoConsola.Advertencia;
+                viewModel.TextoAviso = "3 comprobantes procesados: 2 autorizados, 1 rechazado.";
+
+                view.Measure(new System.Windows.Size(1280, 800));
+                view.Arrange(new System.Windows.Rect(0, 0, 1280, 800));
+                view.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de ConsolaFiscalView debe resolver todos sus recursos (chips de estado, franjas de aviso, acciones de fila y paginación)");
+        view.Should().NotBeNull();
+    }
+
+    [Fact]
     public void ListasView_InstanciacionEnHiloSTAConListas_DebeCargarXAMLSinExcepciones()
     {
         // Arrange

@@ -13,6 +13,7 @@ using Retail.Application.DTOs.Sistema;
 using Retail.Application.Interfaces.Services;
 using Retail.Infrastructure;
 using Retail.Infrastructure.Configuracion;
+using Retail.Infrastructure.ExternalServices.ArcaSdk;
 using Retail.Infrastructure.Logging;
 using Serilog;
 
@@ -86,6 +87,9 @@ public partial class App : System.Windows.Application
         // Inyección de capas del Clean Monolith
         services.AddApplicationServices();
         services.AddInfrastructureServices(configuration);
+
+        // Sidecar fiscal (FE-24): solo la App lo lanza al iniciar y lo detiene al salir; Retail.Cli no lo registra.
+        services.AddSidecarFiscal(configuration);
 
         // Sesión de Usuario y Navegación Desacoplada (Módulo 1.1)
         services.AddSingleton<Retail.App.Services.ICurrentUserSession, Retail.App.Services.CurrentUserSession>();
@@ -215,6 +219,10 @@ public partial class App : System.Windows.Application
         services.AddScoped<Retail.App.Services.IListaDialogService, Retail.App.Services.ListaDialogService>();
         services.AddTransient<Retail.App.ViewModels.Listas.ListasViewModel>();
         services.AddTransient<Retail.App.Views.Pages.ListasView>();
+
+        // Consola Fiscal (Módulo 5.2, F5): solo el Gerente; sus servicios son Scoped, así que vive en el scope de la pantalla
+        services.AddTransient<Retail.App.ViewModels.Fiscal.ConsolaFiscalViewModel>();
+        services.AddTransient<Retail.App.Views.Pages.ConsolaFiscalView>();
 
         // Módulos en Construcción (Cortesía informativa de Roadmap)
 

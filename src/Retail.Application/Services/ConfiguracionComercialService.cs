@@ -1,5 +1,8 @@
+using FluentValidation;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
@@ -11,16 +14,22 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
 {
     private readonly IRepository<ConfiguracionComercial> _configuraciones;
     private readonly IRepository<Usuario> _usuarios;
+    private readonly IRepository<ComprobanteFiscal> _comprobantes;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IValidator<CambiarDatosFiscalesDto> _datosFiscalesValidator;
 
     public ConfiguracionComercialService(
         IRepository<ConfiguracionComercial> configuraciones,
         IRepository<Usuario> usuarios,
-        IUnitOfWork unitOfWork)
+        IRepository<ComprobanteFiscal> comprobantes,
+        IUnitOfWork unitOfWork,
+        IValidator<CambiarDatosFiscalesDto> datosFiscalesValidator)
     {
         _configuraciones = configuraciones ?? throw new ArgumentNullException(nameof(configuraciones));
         _usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
+        _comprobantes = comprobantes ?? throw new ArgumentNullException(nameof(comprobantes));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _datosFiscalesValidator = datosFiscalesValidator ?? throw new ArgumentNullException(nameof(datosFiscalesValidator));
     }
 
     public async Task<RedondeoPrecioEnum> ObtenerRedondeoPrecioAsync(CancellationToken cancellationToken = default)
@@ -59,6 +68,69 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         else
         {
             configuracion.CambiarRedondeoPrecio(redondeo);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<DatosFiscalesComercioDto> ObtenerDatosFiscalesAsync(CancellationToken cancellationToken = default)
+    {
+        // Sin fila, rigen los valores por defecto del dominio: sin CUIT, la facturación está inactiva (FE-31).
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken)
+            ?? new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
+
+        return new DatosFiscalesComercioDto
+        {
+            CondicionFiscalEmisor = configuracion.CondicionFiscalEmisor,
+            CuitEmisor = configuracion.CuitEmisor,
+            TopeConsumidorFinalAnonimo = configuracion.TopeConsumidorFinalAnonimo
+        };
+    }
+
+    public async Task CambiarDatosFiscalesAsync(
+        int idActor,
+        CambiarDatosFiscalesDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        await AutorizacionGerente.ExigirAsync(
+            _usuarios,
+            idActor,
+            "Solo un Gerente puede cambiar los datos fiscales del comercio.",
+            cancellationToken);
+        await _datosFiscalesValidator.ValidateAndThrowAsync(dto, cancellationToken);
+
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        var esNueva = configuracion is null;
+        configuracion ??= new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
+
+        // FE-04: el tipo de un comprobante se fija al confirmar la venta. Con comprobantes sin autorizar, cambiar la
+        // condición o el CUIT impediría reintentarlos. El tope, en cambio, solo afecta a ventas futuras.
+        var cuit = ReglasDocumento.Normalizar(TipoDocumentoEnum.Cuit, dto.CuitEmisor);
+        var cambiaLaIdentidadFiscal = configuracion.CondicionFiscalEmisor != dto.CondicionFiscalEmisor
+            || configuracion.CuitEmisor != cuit;
+
+        if (cambiaLaIdentidadFiscal)
+        {
+            var sinAutorizar = await _comprobantes.FindAsync(
+                c => c.Estado != EstadoComprobanteFiscalEnum.Autorizado,
+                cancellationToken);
+            if (sinAutorizar.Count > 0)
+            {
+                throw new DomainException(
+                    "No se puede cambiar la condición fiscal ni el CUIT mientras haya comprobantes sin autorizar. " +
+                    "Regularícelos primero desde la Consola Fiscal.");
+            }
+
+            configuracion.CambiarDatosFiscales(dto.CondicionFiscalEmisor, dto.CuitEmisor);
+        }
+
+        configuracion.CambiarTopeConsumidorFinalAnonimo(dto.TopeConsumidorFinalAnonimo);
+
+        if (esNueva)
+        {
+            await _configuraciones.AddAsync(configuracion, cancellationToken);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);

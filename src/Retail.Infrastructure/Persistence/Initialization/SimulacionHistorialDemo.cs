@@ -345,7 +345,7 @@ internal sealed class SimulacionHistorialDemo
 
         foreach (var (articulo, cantidad) in lineas)
         {
-            venta.AgregarItem(articulo.Id, cantidad, articulo.PrecioVenta, articulo.CostoReposicion);
+            venta.AgregarItem(articulo.Id, cantidad, articulo.PrecioVenta, articulo.CostoReposicion, articulo.TratamientoIva);
         }
 
         ImputarPagos(venta, cliente);

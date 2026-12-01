@@ -113,13 +113,61 @@ public class TerminalService : ITerminalService
         return Mapear(terminal);
     }
 
+    public async Task<TerminalDto> AsignarPuntoVentaAsync(
+        int idActor,
+        int idTerminal,
+        int puntoVenta,
+        CancellationToken cancellationToken = default)
+    {
+        await AutorizacionGerente.ExigirAsync(
+            _usuarios,
+            idActor,
+            "Solo un Gerente puede asignar el punto de venta de una terminal.",
+            cancellationToken);
+
+        // GetByIdAsync respeta el borrado lógico: una terminal dada de baja equivale a una inexistente.
+        var terminal = await _terminales.GetByIdAsync(idTerminal, cancellationToken)
+            ?? throw new DomainException($"No se encontró la terminal {idTerminal}.");
+
+        // FE-10: un punto de venta, una terminal. El chequeo previo da el mensaje claro; el índice único filtrado de la
+        // base sigue siendo la garantía final frente a dos Gerentes asignándolo a la vez.
+        var enUso = await _terminales.FindAsync(t => t.PuntoVenta == puntoVenta && t.Id != idTerminal, cancellationToken);
+        if (enUso.Count > 0)
+        {
+            throw new DomainException(MensajePuntoVentaEnUso(puntoVenta, enUso[0].Nombre));
+        }
+
+        terminal.AsignarPuntoVenta(puntoVenta);
+
+        try
+        {
+            await _terminales.UpdateAsync(terminal, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (RestriccionDeUnicidadException ex)
+        {
+            _unitOfWork.DescartarCambios();
+            throw new DomainException(
+                $"El punto de venta {puntoVenta} ya está asignado a otra terminal. Elija otro.",
+                ex);
+        }
+
+        return Mapear(terminal);
+    }
+
+    private static string MensajePuntoVentaEnUso(int puntoVenta, string nombreTerminal)
+    {
+        return $"El punto de venta {puntoVenta} ya está asignado a la terminal «{nombreTerminal}». Elija otro.";
+    }
+
     private static TerminalDto Mapear(Terminal terminal)
     {
         return new TerminalDto
         {
             Id = terminal.Id,
             Nombre = terminal.Nombre,
-            NombreEquipo = terminal.NombreEquipo
+            NombreEquipo = terminal.NombreEquipo,
+            PuntoVenta = terminal.PuntoVenta
         };
     }
 }

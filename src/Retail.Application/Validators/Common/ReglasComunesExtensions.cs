@@ -93,6 +93,21 @@ public static class ReglasComunesExtensions
                   "números y la puntuación . , & ' - ( ) / º ª °.");
     }
 
+    /// <summary>
+    /// FE-21: ARCA exige el CUIT del receptor para facturarle a un Responsable Inscripto. La regla vive en el agregado
+    /// (<see cref="Cliente"/>); acá se repite en la frontera para que la pantalla muestre un error de validación y no
+    /// una excepción de dominio.
+    /// </summary>
+    public static IRuleBuilderOptions<T, CondicionIvaEnum> ResponsableInscriptoConCuit<T>(
+        this IRuleBuilder<T, CondicionIvaEnum> ruleBuilder,
+        Func<T, TipoDocumentoEnum> tipoDocumento)
+    {
+        return ruleBuilder
+            .Must((dto, condicion) => condicion != CondicionIvaEnum.ResponsableInscripto
+                || tipoDocumento(dto) == TipoDocumentoEnum.Cuit)
+            .WithMessage("Un cliente Responsable Inscripto debe identificarse con su CUIT: elija CUIT como tipo de documento.");
+    }
+
     public static IRuleBuilderOptions<T, string> DocumentoSegunTipo<T>(
         this IRuleBuilder<T, string> ruleBuilder,
         Func<T, TipoDocumentoEnum> tipoDocumento)

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Retail.App.Converters;
 using Retail.App.Navegacion;
 using Retail.App.Services;
+using Retail.App.ViewModels.Fiscal;
 using Retail.App.Views.Dev;
 using Retail.Application.Interfaces.Services;
 
@@ -38,6 +39,18 @@ public partial class MainViewModel : ObservableObject
     /// Días durante los cuales una restauración se avisa al iniciar sesión (R-20).
     /// </summary>
     private const int DiasAvisoRestauracion = 7;
+
+    /// <summary>Cada cuánto se consulta la salud del servicio fiscal mientras hay una sesión abierta.</summary>
+    private static readonly TimeSpan IntervaloSondeoFiscal = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Tope de una consulta de salud: el cliente de ARCA no tiene un timeout propio de transporte (H-2), y una llamada
+    /// colgada no debe dejar el indicador congelado en su último valor.
+    /// </summary>
+    private static readonly TimeSpan EsperaMaximaSondeoFiscal = TimeSpan.FromSeconds(10);
+
+    private CancellationTokenSource? _cancelacionSondeoFiscal;
+    private DateTime? _ultimaVerificacionFiscal;
 
     [ObservableProperty]
     private string _operadorNombre = string.Empty;
@@ -97,6 +110,48 @@ public partial class MainViewModel : ObservableObject
     public bool MostrarAvisoRestauracion => !string.IsNullOrWhiteSpace(AvisoRestauracion);
 
     /// <summary>
+    /// Salud del servicio fiscal (FE-31, IU-07): lo actualiza un sondeo periódico mientras hay una sesión abierta. El menú
+    /// lateral lo muestra como un indicador de color con su detalle en el tooltip.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MostrarSaludFiscal))]
+    [NotifyPropertyChangedFor(nameof(TextoSaludFiscal))]
+    [NotifyPropertyChangedFor(nameof(DetalleSaludFiscal))]
+    private EstadoServicioFiscal _estadoServicioFiscal = EstadoServicioFiscal.Desconocido;
+
+    /// <summary>El indicador se muestra a quien opera el negocio, una vez que hubo al menos un sondeo.</summary>
+    public bool MostrarSaludFiscal => EstadoServicioFiscal != EstadoServicioFiscal.Desconocido && PuedeOperarNegocio;
+
+    public string TextoSaludFiscal => EstadoServicioFiscal switch
+    {
+        EstadoServicioFiscal.Inactivo => "Facturación inactiva",
+        EstadoServicioFiscal.Disponible => "Servicio fiscal disponible",
+        EstadoServicioFiscal.NoDisponible => "Servicio fiscal no disponible",
+        _ => string.Empty
+    };
+
+    public string DetalleSaludFiscal
+    {
+        get
+        {
+            var detalle = EstadoServicioFiscal switch
+            {
+                EstadoServicioFiscal.Inactivo =>
+                    "Facturación inactiva: el comercio no tiene CUIT cargado, así que las ventas se registran sin comprobante. El Gerente lo carga en Ajustes.",
+                EstadoServicioFiscal.Disponible =>
+                    "Servicio fiscal disponible: ARCA responde y las ventas se autorizan al cobrar.",
+                EstadoServicioFiscal.NoDisponible =>
+                    "Servicio fiscal no disponible: las ventas quedan en contingencia. Se registran igual, con el ticket \"No válido como factura\", y el Gerente las reintenta desde la Consola fiscal.",
+                _ => string.Empty
+            };
+
+            return _ultimaVerificacionFiscal is DateTime verificacion
+                ? $"{detalle} Última verificación: {verificacion:HH:mm}."
+                : detalle;
+        }
+    }
+
+    /// <summary>
     /// Evento invocado cuando el usuario solicita cambiar de operador desde la barra o sidebar.
     /// Permite a MainWindow desplegar la ventana de login sin reiniciar el ejecutable (RF-02).
     /// </summary>
@@ -142,6 +197,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(PuedeGestionarUsuarios));
         OnPropertyChanged(nameof(PuedeOperarNegocio));
         OnPropertyChanged(nameof(PuedeAbastecer));
+        OnPropertyChanged(nameof(MostrarSaludFiscal));
         ReconstruirMenu();
     }
 
@@ -194,9 +250,129 @@ public partial class MainViewModel : ObservableObject
         {
             _navegacion.Reiniciar();
             NavegarModuloInicial();
+            IniciarSondeoSaludFiscal();
+        }
+        else
+        {
+            DetenerSondeoSaludFiscal();
         }
 
         _ = CargarAvisoRestauracionAsync();
+    }
+
+    /// <summary>
+    /// Arranca (o reinicia, para el operador que inicia sesión) el sondeo de la salud del servicio fiscal: una consulta
+    /// al iniciar y otra cada <see cref="IntervaloSondeoFiscal"/>. El Administrador no opera el negocio y no la recibe.
+    /// </summary>
+    private void IniciarSondeoSaludFiscal()
+    {
+        DetenerSondeoSaludFiscal();
+
+        if (!PuedeOperarNegocio)
+        {
+            return;
+        }
+
+        var cancelacion = new CancellationTokenSource();
+        _cancelacionSondeoFiscal = cancelacion;
+        _ = SondearSaludFiscalAsync(cancelacion.Token);
+    }
+
+    private void DetenerSondeoSaludFiscal()
+    {
+        _cancelacionSondeoFiscal?.Cancel();
+        _cancelacionSondeoFiscal?.Dispose();
+        _cancelacionSondeoFiscal = null;
+        _ultimaVerificacionFiscal = null;
+        EstadoServicioFiscal = EstadoServicioFiscal.Desconocido;
+    }
+
+    /// <summary>
+    /// Bucle del sondeo. Se inicia en el hilo de UI y espera con <see cref="PeriodicTimer"/>, que no bloquea ningún
+    /// hilo: la consulta en sí corre en otro (Ley 4) y el resultado vuelve al de UI.
+    /// </summary>
+    private async Task SondearSaludFiscalAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var temporizador = new PeriodicTimer(IntervaloSondeoFiscal);
+            do
+            {
+                await ActualizarSaludFiscalAsync(cancellationToken);
+            }
+            while (await temporizador.WaitForNextTickAsync(cancellationToken));
+        }
+        catch (OperationCanceledException)
+        {
+            // Se cerró la sesión o se cambió de operador: el sondeo termina sin más.
+        }
+    }
+
+    /// <summary>
+    /// Consulta la salud del servicio fiscal en un scope nuevo (el Shell es Singleton y los servicios son Scoped): sin CUIT
+    /// cargado la facturación está inactiva (FE-31) y no se consulta a ARCA; con CUIT, se pregunta al servicio. Solo lanza
+    /// si se cancela: si no se puede leer la configuración, el indicador conserva su valor anterior; si la consulta a ARCA
+    /// falla o excede el tope, el servicio se da por no disponible.
+    /// </summary>
+    public async Task ActualizarSaludFiscalAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var estado = await Task.Run(
+                async () =>
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    var configuracion = scope.ServiceProvider.GetRequiredService<IConfiguracionComercialService>();
+                    var datos = await configuracion.ObtenerDatosFiscalesAsync(cancellationToken);
+                    if (!datos.FacturacionActiva)
+                    {
+                        return EstadoServicioFiscal.Inactivo;
+                    }
+
+                    var fiscal = scope.ServiceProvider.GetRequiredService<IFiscalService>();
+                    return await VerificarServicioFiscalAsync(fiscal, cancellationToken);
+                },
+                cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            _ultimaVerificacionFiscal = DateTime.Now;
+            EstadoServicioFiscal = estado;
+            OnPropertyChanged(nameof(DetalleSaludFiscal));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo consultar la salud del servicio fiscal: {Mensaje}", ex.Message);
+        }
+    }
+
+    private static async Task<EstadoServicioFiscal> VerificarServicioFiscalAsync(IFiscalService fiscal, CancellationToken cancellationToken)
+    {
+        using var tope = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        tope.CancelAfter(EsperaMaximaSondeoFiscal);
+
+        try
+        {
+            return await fiscal.VerificarServicioAsync(tope.Token)
+                ? EstadoServicioFiscal.Disponible
+                : EstadoServicioFiscal.NoDisponible;
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Falla o tope excedido: el servicio no está disponible (la cancelación de la sesión sí se propaga)
+            return EstadoServicioFiscal.NoDisponible;
+        }
+    }
+
+    /// <summary>Un clic en el indicador abre la Consola fiscal; la navegación la rechaza si el rol no es Gerente.</summary>
+    [RelayCommand]
+    public void AbrirConsolaFiscal()
+    {
+        _navegacion.IrA("fiscal");
     }
 
     /// <summary>

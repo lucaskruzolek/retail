@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Retail.Application.Services;
+using Retail.Application.Validators.Fiscal;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Infrastructure.Persistence.Context;
@@ -68,7 +69,9 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
         var servicio = new ConfiguracionComercialService(
             new Repository<ConfiguracionComercial>(_context),
             new Repository<Usuario>(_context),
-            new UnitOfWork(_context));
+            new Repository<ComprobanteFiscal>(_context),
+            new UnitOfWork(_context),
+            new CambiarDatosFiscalesValidator());
 
         // Act
         await servicio.CambiarRedondeoPrecioAsync(gerente.Id, RedondeoPrecioEnum.MultiploDe10Superior);
@@ -78,7 +81,9 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
         var servicioDeOtraTerminal = new ConfiguracionComercialService(
             new Repository<ConfiguracionComercial>(otraTerminal),
             new Repository<Usuario>(otraTerminal),
-            new UnitOfWork(otraTerminal));
+            new Repository<ComprobanteFiscal>(otraTerminal),
+            new UnitOfWork(otraTerminal),
+            new CambiarDatosFiscalesValidator());
         var leida = await servicioDeOtraTerminal.ObtenerRedondeoPrecioAsync();
         leida.Should().Be(RedondeoPrecioEnum.MultiploDe10Superior);
     }

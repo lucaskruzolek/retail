@@ -98,4 +98,40 @@ public class TerminalTests
         // Assert
         terminal.IsDeleted.Should().BeTrue();
     }
+
+    [Fact]
+    public void Crear_DatosValidos_NoTienePuntoDeVenta()
+    {
+        var terminal = Terminal.Crear("Mostrador 1", "CAJA-01");
+
+        terminal.PuntoVenta.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(99999)]
+    public void AsignarPuntoVenta_DentroDelRango_LoAsigna(int puntoVenta)
+    {
+        var terminal = Terminal.Crear("Mostrador 1", "CAJA-01");
+
+        terminal.AsignarPuntoVenta(puntoVenta);
+
+        terminal.PuntoVenta.Should().Be(puntoVenta);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    [InlineData(100000)]
+    public void AsignarPuntoVenta_FueraDeRango_LanzaDomainExceptionSinCambiar(int puntoVenta)
+    {
+        var terminal = Terminal.Crear("Mostrador 1", "CAJA-01");
+        terminal.AsignarPuntoVenta(3);
+
+        var accion = () => terminal.AsignarPuntoVenta(puntoVenta);
+
+        accion.Should().Throw<DomainException>();
+        terminal.PuntoVenta.Should().Be(3);
+    }
 }

@@ -26,6 +26,13 @@ public class Terminal : BaseEntity, IAggregateRoot
 
     public string NombreEquipo { get; private set; } = string.Empty;
 
+    /// <summary>
+    /// Punto de venta de ARCA de esta terminal (FE-10). Es <c>null</c> hasta que el Gerente lo asigna, y una terminal
+    /// sin punto de venta no puede cobrar. Cada punto de venta se da de alta en ARCA como "RECE – Web Services"; su
+    /// unicidad entre terminales activas la garantiza un índice único filtrado en la base (igual que el nombre).
+    /// </summary>
+    public int? PuntoVenta { get; private set; }
+
     public static Terminal Crear(string nombre, string nombreEquipo)
     {
         var terminal = new Terminal();
@@ -60,5 +67,12 @@ public class Terminal : BaseEntity, IAggregateRoot
         }
 
         NombreEquipo = recortado;
+    }
+
+    /// <summary>Asigna el punto de venta de ARCA de esta terminal (FE-10).</summary>
+    /// <exception cref="DomainException">El punto de venta está fuera del rango que admite ARCA.</exception>
+    public void AsignarPuntoVenta(int puntoVenta)
+    {
+        PuntoVenta = ReglasComprobanteFiscal.ExigirPuntoVenta(puntoVenta);
     }
 }

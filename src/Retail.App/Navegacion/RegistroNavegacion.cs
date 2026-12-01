@@ -50,7 +50,7 @@ public static class RegistroNavegacion
             new("usuarios", "Usuarios", typeof(UsuariosView), AccesoPagina.GestionUsuarios, "F10"),
             new("copias", "Copias", typeof(BackupView), AccesoPagina.GestionUsuarios, "F11", vista => ((BackupView)vista).ViewModel.MostrandoCopias = true),
             new("restauraciones", "Restauraciones", typeof(BackupView), AccesoPagina.GestionUsuarios, null, vista => ((BackupView)vista).ViewModel.MostrandoCopias = false),
-            new("fiscal", "Consola fiscal", typeof(ModuloEnConstruccionView), AccesoPagina.Gerente, "F9", ConfigurarConsolaFiscal)
+            new("fiscal", "Consola fiscal", typeof(ConsolaFiscalView), AccesoPagina.Gerente, "F9")
         ])
     ];
 
@@ -131,15 +131,4 @@ public static class RegistroNavegacion
     }
 
     private static IEnumerable<SeccionNavegacion> TodasLasSecciones => Secciones.Append(Ajustes);
-
-    private static void ConfigurarConsolaFiscal(object vista)
-    {
-        ((ModuloEnConstruccionView)vista).SeccionId = "administracion";
-        ((ModuloEnConstruccionView)vista).Configurar(
-            titulo: "Consola Fiscal ARCA y Contingencia Resiliente",
-            etapa: "Etapa 5: Épica 5 - Módulo 5.2",
-            responsable: "Lucas Kruzolek",
-            requisitos: "RF-16, RF-17, RF-18",
-            descripcion: "Panel exclusivo gerencial para monitoreo de comprobantes en contingencia y reintento secuencial en lote ante ARCA.");
-    }
 }

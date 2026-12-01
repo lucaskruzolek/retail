@@ -31,6 +31,16 @@ public class TerminalConfiguration : IEntityTypeConfiguration<Terminal>
             .HasFilter("[deleted_at] IS NULL")
             .HasDatabaseName("UX_TERMINALES_nombre");
 
+        // Punto de venta de ARCA de la terminal (FE-10): nulo hasta que el Gerente lo asigna. Dos terminales activas no
+        // pueden compartirlo, porque cada punto de venta tiene su propio talonario; una dada de baja lo libera.
+        builder.Property(t => t.PuntoVenta)
+            .HasColumnName("punto_venta");
+
+        builder.HasIndex(t => t.PuntoVenta)
+            .IsUnique()
+            .HasFilter("[punto_venta] IS NOT NULL AND [deleted_at] IS NULL")
+            .HasDatabaseName("UX_TERMINALES_punto_venta");
+
         // Nombre de Windows de la PC: solo sirve de control (no es único: un equipo reemplazado puede reutilizarse).
         builder.Property(t => t.NombreEquipo)
             .HasColumnName("nombre_equipo")

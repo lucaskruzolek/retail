@@ -278,7 +278,7 @@ public class SemilleroHistorialDemoTests : IAsyncLifetime, IDisposable
         await _context.SaveChangesAsync();
 
         var venta = Venta.Registrar(turno.Id, turno.IdUsuario, null);
-        venta.AgregarItem(articulo.Id, 2, articulo.PrecioVenta, articulo.CostoReposicion);
+        venta.AgregarItem(articulo.Id, 2, articulo.PrecioVenta, articulo.CostoReposicion, articulo.TratamientoIva);
         venta.ImputarPago(MedioPagoEnum.Efectivo, venta.Total);
         venta.ValidarCierre();
         return venta;

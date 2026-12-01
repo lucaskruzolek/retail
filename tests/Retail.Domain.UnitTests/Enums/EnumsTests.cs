@@ -75,11 +75,30 @@ public class EnumsTests
     }
 
     [Fact]
-    public void EstadoFiscalEnum_DebeContenerEstadosDeContingenciaYEmision()
+    public void EstadoComprobanteFiscalEnum_DebeContenerLosCuatroEstadosDelCicloDeVida()
     {
-        ((int)EstadoFiscalEnum.NoAplica).Should().Be(0);
-        ((int)EstadoFiscalEnum.Emitido).Should().Be(1);
-        ((int)EstadoFiscalEnum.ErrorFiscalReintentable).Should().Be(2);
+        ((int)EstadoComprobanteFiscalEnum.PendienteDeEmision).Should().Be(1);
+        ((int)EstadoComprobanteFiscalEnum.Incierto).Should().Be(2);
+        ((int)EstadoComprobanteFiscalEnum.Autorizado).Should().Be(3);
+        ((int)EstadoComprobanteFiscalEnum.Rechazado).Should().Be(4);
+        Enum.GetValues<EstadoComprobanteFiscalEnum>().Should().HaveCount(4);
+    }
+
+    [Fact]
+    public void TipoComprobanteFiscalEnum_DebeContenerFacturasAByC()
+    {
+        ((int)TipoComprobanteFiscalEnum.FacturaA).Should().Be(1);
+        ((int)TipoComprobanteFiscalEnum.FacturaB).Should().Be(2);
+        ((int)TipoComprobanteFiscalEnum.FacturaC).Should().Be(3);
+        Enum.GetValues<TipoComprobanteFiscalEnum>().Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void TratamientoIvaEnum_DebeContenerGravado21Gravado10_5YExento()
+    {
+        ((int)TratamientoIvaEnum.Gravado21).Should().Be(1);
+        ((int)TratamientoIvaEnum.Gravado10_5).Should().Be(2);
+        ((int)TratamientoIvaEnum.Exento).Should().Be(3);
     }
 
     [Fact]

@@ -61,6 +61,7 @@ public class DependencyInjectionTests
         var arcaClient = provider.GetService<IArcaClient>();
         arcaClient.Should().NotBeNull();
         arcaClient.Should().BeOfType<MockArcaClient>();
+        provider.GetService<IArcaClient>().Should().BeSameAs(arcaClient, "el mock es el ARCA de la sesión: un Singleton (FE-26)");
     }
 
     [Fact]
@@ -70,7 +71,7 @@ public class DependencyInjectionTests
         var inMemorySettings = new Dictionary<string, string?>
         {
             ["ArcaSettings:UseMockArca"] = "false",
-            ["ArcaSettings:BaseUrl"] = "http://localhost:8080",
+            ["ArcaSettings:BaseUrl"] = "http://127.0.0.1:8085",
             ["ArcaSettings:TimeoutSeconds"] = "10"
         };
 
@@ -118,6 +119,7 @@ public class DependencyInjectionTests
         provider.GetService<Retail.Application.Interfaces.Persistence.IRetailDbContext>().Should().NotBeNull();
         provider.GetService<Retail.Application.Interfaces.Persistence.IUnitOfWork>().Should().NotBeNull();
         provider.GetService<Retail.Application.Interfaces.Persistence.IRepository<Retail.Domain.Entities.Articulo>>().Should().NotBeNull();
+        provider.GetService<Retail.Application.Interfaces.Persistence.IRepository<Retail.Domain.Entities.ComprobanteFiscal>>().Should().NotBeNull();
     }
 
     [Fact]
@@ -152,5 +154,6 @@ public class DependencyInjectionTests
         proveedor.GetService<IExportadorPresupuestoPdf>().Should().BeOfType<ExportadorPresupuestoPdf>();
         alcance.ServiceProvider.GetService<IListaQueryService>().Should().BeOfType<ListaQueryService>();
         proveedor.GetService<IExportadorListaPdf>().Should().BeOfType<ExportadorListaPdf>();
+        alcance.ServiceProvider.GetService<IComprobanteFiscalQueryService>().Should().BeOfType<ComprobanteFiscalQueryService>();
     }
 }

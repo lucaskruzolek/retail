@@ -5,6 +5,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:components="clr-namespace:Retail.App.Views.Components"
+             xmlns:helpers="clr-namespace:Retail.App.Helpers"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              mc:Ignorable="d"
              d:DesignHeight="700" d:DesignWidth="1100"
              Background="{DynamicResource SurfaceBackgroundBrush}">
@@ -16,7 +18,7 @@
     <Grid Margin="{StaticResource PageMargin}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <components:PageHeader Grid.Row="0"
@@ -25,7 +27,8 @@
                                Descripcion="Preferencias de la aplicación: apariencia y otras configuraciones." />
 
         <!-- Secciones de Ajustes -->
-        <StackPanel Grid.Row="1" HorizontalAlignment="Left" MinWidth="400" MaxWidth="560">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel HorizontalAlignment="Left" MinWidth="400" MaxWidth="560">
             <!-- Apariencia: tema claro u oscuro, se aplica al instante y queda guardado para el próximo inicio -->
             <Border Style="{StaticResource DialogSectionStyle}"
                     Margin="{StaticResource StackLg}">
@@ -111,6 +114,196 @@
                 </StackPanel>
             </Border>
 
+            <!-- Facturación electrónica (solo Gerente, FE-02/FE-04/FE-20/FE-31): condición fiscal, CUIT y tope de Consumidor Final -->
+            <Border Style="{StaticResource DialogSectionStyle}"
+                    Margin="{StaticResource StackLg}"
+                    DataContext="{Binding DatosFiscales}"
+                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                <StackPanel>
+                    <TextBlock Text="Facturación electrónica" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
+
+                    <StackPanel Orientation="Horizontal" Margin="{StaticResource StackMd}">
+                        <iconPacks:PackIconBoxIcons Width="14" Height="14" Margin="0,2,6,0" VerticalAlignment="Top">
+                            <iconPacks:PackIconBoxIcons.Style>
+                                <Style TargetType="iconPacks:PackIconBoxIcons">
+                                    <Setter Property="Kind" Value="RegularAlertTriangle" />
+                                    <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding FacturacionActiva}" Value="True">
+                                            <Setter Property="Kind" Value="RegularCheckCircle" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </iconPacks:PackIconBoxIcons.Style>
+                        </iconPacks:PackIconBoxIcons>
+                        <TextBlock Text="{Binding EstadoFacturacion}"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   TextWrapping="Wrap"
+                                   MaxWidth="480" />
+                    </StackPanel>
+
+                    <TextBlock Text="Condición fiscal del comercio"
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               Margin="{StaticResource StackSm}" />
+                    <ComboBox ItemsSource="{Binding OpcionesCondicion}"
+                              SelectedItem="{Binding CondicionSeleccionada}"
+                              DisplayMemberPath="Texto"
+                              Height="{StaticResource ControlHeight}"
+                              Margin="{StaticResource StackMd}"
+                              AutomationProperties.Name="Condición fiscal del comercio" />
+
+                    <Grid Margin="{StaticResource StackMd}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="CUIT del comercio"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding Cuit, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="Documento"
+                                        PlaceholderText="ej. 30-71234567-8"
+                                        FontFamily="{StaticResource FontFamilyMonospace}"
+                                        AutomationProperties.Name="CUIT del comercio" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Tope consumidor final anónimo ($)"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding Tope, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                        FontFamily="{StaticResource FontFamilyNumeric}"
+                                        Typography.NumeralAlignment="Tabular"
+                                        PlaceholderText="0,00"
+                                        AutomationProperties.Name="Tope de consumidor final anónimo" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Button Command="{Binding GuardarCommand}"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            HorizontalAlignment="Left"
+                            Content="Guardar" />
+
+                    <TextBlock Text="{Binding Mensaje}"
+                               TextWrapping="Wrap"
+                               FontSize="{StaticResource FontSizeSm}"
+                               Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MensajeEsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Mensaje}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- Puntos de venta por terminal (solo Gerente, FE-10/FE-36): cada terminal factura con su punto de venta de ARCA -->
+            <Border Style="{StaticResource DialogSectionStyle}"
+                    Margin="{StaticResource StackLg}"
+                    DataContext="{Binding PuntosVenta}"
+                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                <StackPanel>
+                    <TextBlock Text="Puntos de venta por terminal" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
+
+                    <TextBlock Text="Cada terminal emite sus comprobantes con un punto de venta de ARCA propio, entre 1 y 99999. No puede repetirse entre terminales."
+                               Style="{StaticResource TextBlockCaption}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource StackMd}" />
+
+                    <TextBlock Text="{Binding MensajeCarga}"
+                               Foreground="{DynamicResource DangerForegroundBrush}"
+                               FontSize="{StaticResource FontSizeSm}"
+                               Margin="{StaticResource StackSm}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MensajeCarga}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <ItemsControl ItemsSource="{Binding Terminales}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,0,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Nombre}" Style="{StaticResource TextBlockBody}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding NombreEquipo}"
+                                                       Style="{StaticResource TextBlockCaption}"
+                                                       FontFamily="{StaticResource FontFamilyMonospace}" />
+                                        </StackPanel>
+                                        <ui:TextBox Grid.Column="1"
+                                                    Width="110"
+                                                    Margin="12,0,0,0"
+                                                    Text="{Binding PuntoVentaTexto, UpdateSourceTrigger=PropertyChanged}"
+                                                    helpers:EntradaTextoHelper.Tipo="Entero"
+                                                    MaxLength="5"
+                                                    FontFamily="{StaticResource FontFamilyNumeric}"
+                                                    Typography.NumeralAlignment="Tabular"
+                                                    PlaceholderText="Sin asignar"
+                                                    AutomationProperties.Name="Punto de venta de la terminal" />
+                                        <Button Grid.Column="2"
+                                                Command="{Binding AsignarCommand}"
+                                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                                Margin="8,0,0,0"
+                                                Content="Asignar" />
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                                Visibility="{Binding MostrarAviso, Converter={StaticResource BoolToVisConverter}}">
+                                        <iconPacks:PackIconBoxIcons Kind="RegularAlertTriangle" Width="12" Height="12" Margin="0,0,6,0"
+                                                                    VerticalAlignment="Center"
+                                                                    Foreground="{DynamicResource WarningForegroundBrush}" />
+                                        <TextBlock Text="Esa terminal no podrá cobrar hasta tener un punto de venta."
+                                                   FontSize="{StaticResource FontSizeSm}"
+                                                   Foreground="{DynamicResource WarningForegroundBrush}" />
+                                    </StackPanel>
+
+                                    <TextBlock Text="{Binding Mensaje}"
+                                               TextWrapping="Wrap"
+                                               FontSize="{StaticResource FontSizeSm}"
+                                               Margin="0,4,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MensajeEsError}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Mensaje}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
             <!-- Documentación y ayuda: manual de usuario en PDF y resumen de atajos de teclado -->
             <Border Style="{StaticResource DialogSectionStyle}">
                 <StackPanel>
@@ -143,5 +336,6 @@
                 </StackPanel>
             </Border>
         </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

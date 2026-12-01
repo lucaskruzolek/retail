@@ -8,13 +8,12 @@ namespace Retail.Infrastructure.Presupuestos;
 /// Todos los textos que se imprimen en el PDF de un presupuesto, ya formateados. Es el modelo intermedio entre el
 /// <see cref="PresupuestoDto"/> y el compositor de QuestPDF: separa "qué se dice" de "cómo se dibuja", y permite
 /// verificar con tests el contenido del documento (QuestPDF comprime las páginas, así que buscar texto en los bytes
-/// del PDF no prueba nada). El título (PS-20) no tiene lugar acá: es de uso interno y nunca se entrega al cliente.
+/// del PDF no prueba nada). El título (PS-20) no tiene lugar acá: es de uso interno y nunca se entrega al cliente. El membrete no lleva CUIT ni
+/// condición frente al IVA (FE-34): no es un documento fiscal y esos datos viven en la base, no en la configuración.
 /// </summary>
 internal sealed record ContenidoPresupuestoPdf(
     string NombreComercio,
     string Direccion,
-    string Cuit,
-    string CondicionIva,
     string Encabezado,
     string FechaEmision,
     string ValidoHasta,
@@ -36,8 +35,6 @@ internal sealed record ContenidoPresupuestoPdf(
     {
         yield return NombreComercio;
         yield return Direccion;
-        yield return Cuit;
-        yield return CondicionIva;
         yield return Encabezado;
         yield return FechaEmision;
         yield return ValidoHasta;
@@ -75,8 +72,6 @@ internal sealed record ContenidoPresupuestoPdf(
         return new ContenidoPresupuestoPdf(
             NombreComercio: membrete.NombreComercio,
             Direccion: membrete.Direccion,
-            Cuit: $"CUIT: {membrete.Cuit}",
-            CondicionIva: membrete.CondicionIva,
             Encabezado: $"PRESUPUESTO N.º {presupuesto.IdPresupuesto:D8}",
             FechaEmision: $"Fecha de emisión: {emisionLocal.ToString("dd/MM/yyyy", Cultura)}",
             ValidoHasta: $"Válido hasta: {presupuesto.FechaVencimiento.ToString("dd/MM/yyyy", Cultura)}",

@@ -1,0 +1,402 @@
+<UserControl x:Class="Retail.App.Views.Pages.ConsolaFiscalView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:components="clr-namespace:Retail.App.Views.Components"
+             xmlns:helpers="clr-namespace:Retail.App.Helpers"
+             mc:Ignorable="d"
+             d:DesignHeight="700" d:DesignWidth="1100"
+             Focusable="True"
+             Background="{DynamicResource SurfaceBackgroundBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+
+        <!-- Chip del estado del comprobante (FE-15): pendiente de emisión neutro (sin número, es seguro que no se emitió),
+             incierto advertencia (hay que consultar a ARCA), rechazado peligro y autorizado éxito (queda a la vista tras
+             un reintento, para reimprimir). La vista toma la variante de EstadoVisual. -->
+        <DataTemplate x:Key="PlantillaEstadoFiscal">
+            <Grid VerticalAlignment="Center" HorizontalAlignment="Left" ToolTip="{Binding EstadoDetalle}">
+                <Border x:Name="ChipPendiente" Style="{StaticResource BadgeNeutralStyle}">
+                    <TextBlock Text="{Binding EstadoTexto}" Style="{StaticResource BadgeNeutralTextStyle}" FontWeight="SemiBold" />
+                </Border>
+                <Border x:Name="ChipIncierto" Style="{StaticResource BadgeWarningStyle}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding EstadoTexto}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
+                </Border>
+                <Border x:Name="ChipRechazado" Style="{StaticResource BadgeDangerStyle}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding EstadoTexto}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource DangerForegroundBrush}" />
+                </Border>
+                <Border x:Name="ChipAutorizado" Style="{StaticResource BadgeSuccessStyle}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding EstadoTexto}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessForegroundBrush}" />
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Incierto">
+                    <Setter TargetName="ChipPendiente" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipIncierto" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Rechazado">
+                    <Setter TargetName="ChipPendiente" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipRechazado" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Autorizado">
+                    <Setter TargetName="ChipPendiente" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipAutorizado" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- Franja de aviso del resultado de una acción: éxito por defecto; advertencia y error cambian los tokens. El texto y el
+             ícono heredan el color de la franja. -->
+        <Style x:Key="FranjaAvisoConsolaStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusLg}" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="Margin" Value="{StaticResource StackMd}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AvisoEsAdvertencia}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AvisoEsError}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource DangerBackgroundBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PageMargin}">
+        <Grid.RowDefinitions>
+            <!-- Encabezado -->
+            <RowDefinition Height="Auto" />
+            <!-- Avisos: facturación inactiva, progreso del lote y resultado -->
+            <RowDefinition Height="Auto" />
+            <!-- Tabla + paginación: la única superficie de la página -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================= -->
+        <!-- 1. ENCABEZADO. "Reintentar lote" es el único acento carmín.   -->
+        <!--    El badge de selección va a su izquierda; el filtro por     -->
+        <!--    estado está en la cabecera de la columna Estado (R8).      -->
+        <!-- ============================================================= -->
+        <components:PageHeader Grid.Row="0"
+                               Margin="{StaticResource SectionSpacing}"
+                               Titulo="Administración"
+                               Descripcion="Consola fiscal · Comprobantes que ARCA todavía no autorizó (pendientes de emisión, inciertos y rechazados). Se reintentan en lote, de a uno y en orden de numeración, y la factura de uno autorizado puede reimprimirse. Solo el Gerente (IU-07)."
+                               EstaCargando="{Binding IsBusy}">
+            <components:PageHeader.Navegacion>
+                <components:NavegadorSeccion SeccionId="administracion" />
+            </components:PageHeader.Navegacion>
+            <StackPanel Orientation="Horizontal">
+                <components:BulkActionBar CantidadSeleccionados="{Binding CantidadSeleccionados}"
+                                          ComandoCancelar="{Binding LimpiarSeleccionCommand}"
+                                          Margin="{StaticResource InlineSm}" />
+                <Button Command="{Binding LimpiarFiltrosCommand}"
+                        Style="{StaticResource GhostNeutralButtonStyle}"
+                        Margin="{StaticResource InlineSm}">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularFilter" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Limpiar filtros" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding RecargarCommand}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        Margin="{StaticResource InlineSm}"
+                        ToolTip="Volver a consultar la lista: los comprobantes ya autorizados dejan de mostrarse">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Actualizar" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding ReintentarLoteCommand}"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        ToolTip="Reintentar los comprobantes marcados, de a uno y en orden de numeración">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularRedo" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Reintentar lote" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </components:PageHeader>
+
+        <!-- ============================================================= -->
+        <!-- 2. AVISOS (sin tarjeta propia: franjas de una línea)           -->
+        <!-- ============================================================= -->
+        <StackPanel Grid.Row="1">
+            <!-- Facturación inactiva (FE-31): sin CUIT cargado las ventas nuevas no generan comprobante -->
+            <Border Background="{DynamicResource WarningBackgroundBrush}"
+                    BorderBrush="{DynamicResource WarningBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLg}"
+                    Padding="16,8"
+                    Margin="{StaticResource StackMd}"
+                    Visibility="{Binding FacturacionInactiva, Converter={StaticResource BoolToVisConverter}}">
+                <StackPanel Orientation="Horizontal">
+                    <iconPacks:PackIconBoxIcons Kind="RegularInfoCircle"
+                                                Width="16"
+                                                Height="16"
+                                                Margin="{StaticResource InlineMd}"
+                                                VerticalAlignment="Center"
+                                                Foreground="{DynamicResource WarningForegroundBrush}" />
+                    <TextBlock Text="La facturación está inactiva: cargue el CUIT del comercio en Ajustes para que las ventas nuevas generen comprobante. Lo que figura abajo quedó de antes."
+                               Style="{StaticResource TextBlockBody}"
+                               VerticalAlignment="Center"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource WarningForegroundBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Progreso del reintento en lote: un comprobante por vez; Cancelar corta entre uno y el siguiente -->
+            <Border Background="{DynamicResource SurfaceCardBrush}"
+                    BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusLg}"
+                    Padding="16,10"
+                    Margin="{StaticResource StackMd}"
+                    Visibility="{Binding EstaReintentando, Converter={StaticResource BoolToVisConverter}}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right"
+                            Command="{Binding CancelarLoteCommand}"
+                            Content="Cancelar"
+                            Style="{StaticResource KeycapButtonStyle}"
+                            Margin="16,0,0,0"
+                            ToolTip="Detener el reintento después del comprobante en curso" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding TextoProgreso}"
+                                   Style="{StaticResource TextBlockBody}"
+                                   Margin="0,0,0,6" />
+                        <ProgressBar Minimum="0"
+                                     Maximum="{Binding ProgresoTotal, Mode=OneWay}"
+                                     Value="{Binding ProgresoActual, Mode=OneWay}"
+                                     IsIndeterminate="{Binding ProgresoIndeterminado, Mode=OneWay}"
+                                     Height="8" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Resultado del lote o de una reimpresión -->
+            <Border Style="{StaticResource FranjaAvisoConsolaStyle}"
+                    Visibility="{Binding TieneAviso, Converter={StaticResource BoolToVisConverter}}">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right"
+                            Command="{Binding CerrarAvisoCommand}"
+                            Content="Entendido"
+                            Style="{StaticResource KeycapButtonStyle}"
+                            Margin="16,0,0,0" />
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularInfoCircle"
+                                                    Width="16"
+                                                    Height="16"
+                                                    Margin="{StaticResource InlineMd}"
+                                                    VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding TextoAviso}"
+                                   FontSize="{StaticResource FontSizeBase}"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- ============================================================= -->
+        <!-- 3. TABLA: GRILLA Y, COMO CONTINUACIÓN, LA PAGINACIÓN          -->
+        <!-- ============================================================= -->
+        <Border Grid.Row="2" Style="{StaticResource TablaListadoStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <DataGrid x:Name="Grilla"
+                              ItemsSource="{Binding Comprobantes}"
+                              Style="{StaticResource DataGridListadoStyle}"
+                              AutoGenerateColumns="False"
+                              SelectionMode="Single"
+                              BorderThickness="0"
+                              helpers:EsquinasHelper.Esquinas="7,7,0,0">
+                        <DataGrid.Columns>
+                            <!-- Casilla de selección del lote; un autorizado ya no se reintenta -->
+                            <DataGridTemplateColumn Width="44"
+                                                    CanUserResize="False"
+                                                    CanUserSort="False">
+                                <DataGridTemplateColumn.HeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource DataGridColumnHeaderRetailStyle}">
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="Padding" Value="0" />
+                                    </Style>
+                                </DataGridTemplateColumn.HeaderStyle>
+                                <DataGridTemplateColumn.CellStyle>
+                                    <Style TargetType="DataGridCell" BasedOn="{StaticResource DataGridCellRetailStyle}">
+                                        <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                        <Setter Property="Padding" Value="0" />
+                                    </Style>
+                                </DataGridTemplateColumn.CellStyle>
+                                <DataGridTemplateColumn.Header>
+                                    <CheckBox IsChecked="{Binding DataContext.SeleccionarTodos, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                              Style="{StaticResource CheckBoxCompactStyle}"
+                                              ToolTip="Seleccionar / deseleccionar todos los de esta página" />
+                                </DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding EstaSeleccionado, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding PuedeSeleccionarse}"
+                                                  Style="{StaticResource CheckBoxCompactStyle}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Venta: número, es un código y va en monoespaciada -->
+                            <DataGridTextColumn Header="Venta"
+                                                Binding="{Binding VentaTexto}"
+                                                ElementStyle="{StaticResource TextBlockMonospaceCell}"
+                                                Width="80" />
+
+                            <DataGridTextColumn Header="Fecha"
+                                                Binding="{Binding FechaTexto}"
+                                                ElementStyle="{StaticResource TextBlockNumericCell}"
+                                                Width="152" />
+
+                            <DataGridTemplateColumn Header="Cliente" Width="*" MinWidth="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ClienteTexto}"
+                                                   Style="{StaticResource TextBlockTextCell}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding ClienteTexto}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Comprobante: PPPPP-NNNNNNNN, o "Sin número" si todavía no se reservó -->
+                            <DataGridTextColumn Header="Comprobante"
+                                                Binding="{Binding NumeroTexto}"
+                                                ElementStyle="{StaticResource TextBlockMonospaceCell}"
+                                                Width="136" />
+
+                            <DataGridTextColumn Header="Tipo"
+                                                Binding="{Binding TipoTexto}"
+                                                ElementStyle="{StaticResource TextBlockTextCell}"
+                                                Width="96" />
+
+                            <DataGridTextColumn Header="Importe"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                Binding="{Binding Importe, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                Width="120" />
+
+                            <!-- Estado: su cabecera lleva el filtro de selección múltiple (FiltroColumna) -->
+                            <DataGridTemplateColumn Width="168" CanUserSort="False">
+                                <DataGridTemplateColumn.Header>
+                                    <components:FiltroColumna Filtro="{Binding DataContext.FiltroEstado, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ContentControl Content="{Binding}"
+                                                        ContentTemplate="{StaticResource PlantillaEstadoFiscal}"
+                                                        Margin="8,0"
+                                                        Focusable="False" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTemplateColumn Header="Último motivo" Width="*" MinWidth="160">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding MotivoTexto}"
+                                                   Style="{StaticResource TextBlockTextCell}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding MotivoCompleto}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="Intentos"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                Binding="{Binding Intentos}"
+                                                ElementStyle="{StaticResource TextBlockNumericCell}"
+                                                Width="88" />
+
+                            <!-- Acción de fila (R4): solo ícono, sin título. Reimprimir aparece cuando el comprobante quedó autorizado. -->
+                            <DataGridTemplateColumn Header=""
+                                                    Width="44"
+                                                    CanUserResize="False"
+                                                    CanUserSort="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.ReimprimirCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource RowActionButtonStyle}"
+                                                HorizontalAlignment="Left"
+                                                ToolTip="Reimprimir la factura (ticket con CAE y QR)"
+                                                AutomationProperties.Name="Reimprimir factura"
+                                                Visibility="{Binding PuedeReimprimir, Converter={StaticResource BoolToVisConverter}}">
+                                            <iconPacks:PackIconBoxIcons Kind="RegularPrinter" Width="14" Height="14" />
+                                        </Button>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Estado vacío amable: ninguna factura espera a ARCA -->
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Margin="0,36,0,0"
+                                Visibility="{Binding EstaVacio, Converter={StaticResource BoolToVisConverter}}">
+                        <iconPacks:PackIconBoxIcons Kind="RegularCheckCircle" Width="40" Height="40" HorizontalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TextoVacio}"
+                                   Style="{StaticResource TextBlockBody}"
+                                   FontWeight="SemiBold"
+                                   TextAlignment="Center"
+                                   Margin="0,12,0,0" />
+                        <TextBlock Text="{Binding DetalleVacio}"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   TextAlignment="Center"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <!-- Error de carga, con la salida de volver a intentar -->
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Margin="0,36,0,0"
+                                Visibility="{Binding TieneMensajeError, Converter={StaticResource BoolToVisConverter}}">
+                        <Border Style="{StaticResource BadgeDangerStyle}">
+                            <TextBlock Text="{Binding MensajeError}"
+                                       FontSize="{StaticResource FontSizeSm}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerForegroundBrush}"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                        <Button Command="{Binding RecargarCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                HorizontalAlignment="Center"
+                                Margin="0,12,0,0"
+                                ToolTip="Volver a consultar los comprobantes">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
+                                <TextBlock Text="Reintentar" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Paginación pegada a la grilla, separada por una línea -->
+                <Border Grid.Row="1" BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="0,1,0,0">
+                    <components:PaginationBar />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

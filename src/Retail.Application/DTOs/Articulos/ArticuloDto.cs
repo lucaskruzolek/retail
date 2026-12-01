@@ -1,4 +1,5 @@
 using Retail.Application.DTOs.Common;
+using Retail.Domain.Enums;
 
 namespace Retail.Application.DTOs.Articulos;
 
@@ -42,5 +43,9 @@ public record class ArticuloDto : BaseDto
     public required int StockActual { get; init; }
     public required int StockMinimo { get; init; }
     public required bool EsServicio { get; init; }
+
+    /// <summary>Tratamiento frente al IVA (FE-06). Las presentaciones derivadas lo heredan del origen (FE-08).</summary>
+    public TratamientoIvaEnum TratamientoIva { get; init; } = TratamientoIvaEnum.Gravado21;
+
     public bool StockBajo => !EsServicio && StockActual <= StockMinimo;
 }

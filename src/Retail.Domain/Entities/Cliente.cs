@@ -105,6 +105,12 @@ public class Cliente : BaseEntity, IAggregateRoot
             throw new DomainException($"La condición de IVA '{condicionIva}' no es válida.");
         }
 
+        // FE-21: ARCA exige el CUIT del receptor para facturarle a un Responsable Inscripto.
+        if (condicionIva == CondicionIvaEnum.ResponsableInscripto && tipoDocumento != TipoDocumentoEnum.Cuit)
+        {
+            throw new DomainException("Un cliente Responsable Inscripto debe identificarse con su CUIT.");
+        }
+
         // Se validan todos los valores antes de asignar alguno: el agregado nunca queda a medio actualizar.
         var nombreNormalizado = ReglasDocumento.IdentificaPersonaFisica(tipoDocumento)
             ? ReglasTexto.ExigirNombreDePersona(
