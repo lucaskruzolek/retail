@@ -256,7 +256,14 @@ public class DialogosSnapshotTests
             servicio.ListarValoresDeClasificacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(DatosDeMuestra.ValoresDeClasificacionDelProveedor());
 
-            var viewModel = new NuevoItemCatalogoViewModel(servicio, NullLogger<NuevoItemCatalogoViewModel>.Instance);
+            var rubros = Substitute.For<IRubroService>();
+            rubros.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(DatosDeMuestra.Rubros());
+            var categorias = Substitute.For<ICategoriaService>();
+            categorias.ListarAsync(Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<CancellationToken>()).Returns(DatosDeMuestra.Categorias());
+            var marcas = Substitute.For<IMarcaService>();
+            marcas.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(DatosDeMuestra.Marcas());
+
+            var viewModel = new NuevoItemCatalogoViewModel(servicio, rubros, categorias, marcas, NullLogger<NuevoItemCatalogoViewModel>.Instance);
             viewModel.InicializarAsync(DatosDeMuestra.ProveedorDeEjemplo()).GetAwaiter().GetResult();
             viewModel.Codigo = "DS-CU-120";
             viewModel.Descripcion = "Cuaderno Rivadavia ABC 48 hojas rayado";

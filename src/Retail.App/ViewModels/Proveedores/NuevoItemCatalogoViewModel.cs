@@ -11,13 +11,17 @@ using Retail.Domain.Exceptions;
 namespace Retail.App.ViewModels.Proveedores;
 
 /// <summary>
-/// ViewModel del diálogo modal para dar de alta a mano un ítem en el catálogo de un proveedor. Ofrece como sugerencia
-/// los rubros, categorías y marcas que ya traen sus planillas, para que el usuario escriba los mismos textos y se
-/// apliquen las equivalencias del proveedor (el usuario igual puede tipear un valor nuevo).
+/// ViewModel del diálogo modal para dar de alta a mano un ítem en el catálogo de un proveedor. Sugiere los rubros,
+/// categorías y marcas del comercio junto con los que ya traen las planillas del proveedor (estas suelen no traerlos).
+/// Una marca del comercio la reconoce el motor de clasificación por su nombre; rubro y categoría se traducen con las
+/// equivalencias del proveedor (RF-27, M-31). El usuario igual puede tipear un valor nuevo.
 /// </summary>
 public partial class NuevoItemCatalogoViewModel : ObservableObject
 {
     private readonly IProveedorService _proveedorService;
+    private readonly IRubroService _rubroService;
+    private readonly ICategoriaService _categoriaService;
+    private readonly IMarcaService _marcaService;
     private readonly ILogger<NuevoItemCatalogoViewModel> _logger;
 
     private ProveedorDto? _proveedor;
@@ -70,9 +74,17 @@ public partial class NuevoItemCatalogoViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TieneError))]
     private string? _mensajeError;
 
-    public NuevoItemCatalogoViewModel(IProveedorService proveedorService, ILogger<NuevoItemCatalogoViewModel> logger)
+    public NuevoItemCatalogoViewModel(
+        IProveedorService proveedorService,
+        IRubroService rubroService,
+        ICategoriaService categoriaService,
+        IMarcaService marcaService,
+        ILogger<NuevoItemCatalogoViewModel> logger)
     {
         _proveedorService = proveedorService ?? throw new ArgumentNullException(nameof(proveedorService));
+        _rubroService = rubroService ?? throw new ArgumentNullException(nameof(rubroService));
+        _categoriaService = categoriaService ?? throw new ArgumentNullException(nameof(categoriaService));
+        _marcaService = marcaService ?? throw new ArgumentNullException(nameof(marcaService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -97,29 +109,45 @@ public partial class NuevoItemCatalogoViewModel : ObservableObject
         _proveedor = proveedor;
         RazonSocialProveedor = proveedor.RazonSocial;
 
+        // Las fuentes se consultan una por vez: comparten el DbContext, que no admite consultas en paralelo. Cada una
+        // es una ayuda independiente: si falla, el diálogo sigue con las demás.
+        var valores = await CargarFuenteAsync(
+            () => _proveedorService.ListarValoresDeClasificacionAsync(proveedor.IdProveedor),
+            "valores de clasificación del proveedor");
+        var rubros = await CargarFuenteAsync(() => _rubroService.ListarAsync(null), "rubros del comercio");
+        var categorias = await CargarFuenteAsync(() => _categoriaService.ListarAsync(null, null), "categorías del comercio");
+        var marcas = await CargarFuenteAsync(() => _marcaService.ListarAsync(null), "marcas del comercio");
+
+        var categoriasDelProveedor = valores.Where(v => v.Tipo == TipoEquivalenciaEnum.Categoria).ToList();
+
+        RubrosSugeridos = Distintos(rubros.Select(r => r.NombreRubro).Concat(categoriasDelProveedor.Select(v => v.Rubro)));
+        MarcasSugeridas = Distintos(marcas.Select(m => m.NombreMarca)
+            .Concat(valores.Where(v => v.Tipo == TipoEquivalenciaEnum.Marca).Select(v => v.Texto)));
+
+        // Pares (rubro, categoría) de las dos fuentes: con un rubro conocido, el combo ofrece solo sus categorías.
+        _categoriasConocidas = categorias
+            .Select(c => (c.NombreRubro, c.NombreCategoria.Trim()))
+            .Concat(categoriasDelProveedor
+                .Where(v => !string.IsNullOrWhiteSpace(v.Texto))
+                .Select(v => (v.Rubro, v.Texto!.Trim())))
+            .ToList();
+        ActualizarCategoriasSugeridas();
+    }
+
+    /// <summary>
+    /// Consulta una fuente de sugerencias. Si falla, devuelve una lista vacía y deja el error en el log: sin sugerencias
+    /// el ítem se carga igual, escribiendo los textos a mano.
+    /// </summary>
+    private async Task<IReadOnlyList<T>> CargarFuenteAsync<T>(Func<Task<IReadOnlyList<T>>> consultar, string fuente)
+    {
         try
         {
-            var valores = await _proveedorService.ListarValoresDeClasificacionAsync(proveedor.IdProveedor);
-
-            var categorias = valores.Where(v => v.Tipo == TipoEquivalenciaEnum.Categoria).ToList();
-
-            RubrosSugeridos = Distintos(categorias.Select(v => v.Rubro));
-            MarcasSugeridas = Distintos(valores.Where(v => v.Tipo == TipoEquivalenciaEnum.Marca).Select(v => v.Texto));
-            _categoriasConocidas = categorias
-                .Where(v => !string.IsNullOrWhiteSpace(v.Texto))
-                .Select(v => (v.Rubro, v.Texto!.Trim()))
-                .ToList();
-            ActualizarCategoriasSugeridas();
+            return await consultar();
         }
         catch (Exception ex)
         {
-            // Las sugerencias son una ayuda: sin ellas se puede cargar el ítem escribiendo los textos a mano. El error
-            // no se muestra, pero queda registrado.
-            _logger.LogWarning(ex, "No se pudieron cargar las sugerencias de clasificación del proveedor {IdProveedor}.", proveedor.IdProveedor);
-            RubrosSugeridos = [];
-            MarcasSugeridas = [];
-            _categoriasConocidas = [];
-            ActualizarCategoriasSugeridas();
+            _logger.LogWarning(ex, "No se pudieron cargar los {Fuente} para el alta manual del proveedor {IdProveedor}.", fuente, _proveedor?.IdProveedor);
+            return [];
         }
     }
 
