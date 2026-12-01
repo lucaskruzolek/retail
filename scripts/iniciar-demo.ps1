@@ -21,13 +21,22 @@
 .PARAMETER SoloPreparar
     Crea y puebla la base sin abrir la aplicacion.
 
+.PARAMETER Migrar
+    Aplica a RetailDemo las migraciones pendientes antes de abrir la aplicacion, sin tocar sus datos. Sirve despues de
+    traer cambios que agregan migraciones: ejecutar "Retail.Cli migrar" a mano migraria la base de trabajo, porque la
+    cadena de conexion de la demostracion solo existe dentro de este script. Con -Preparar no hace falta: ya migra.
+
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\iniciar-demo.ps1 -Preparar
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File scripts\iniciar-demo.ps1 -Migrar
 #>
 [CmdletBinding()]
 param(
     [switch]$Preparar,
     [switch]$SoloPreparar,
+    [switch]$Migrar,
     [ValidatePattern('^[A-Za-z0-9_.\\-]+$')]
     [string]$Instancia = '.\SQLEXPRESS',
     [ValidatePattern('^[A-Za-z0-9_]+$')]
@@ -69,6 +78,11 @@ if ($Preparar -or $SoloPreparar)
     {
         Invoke-RetailCli -Comando $comando
     }
+}
+elseif ($Migrar)
+{
+    # Solo el esquema: los datos de la demostracion se conservan. Corre con la cadena de RetailDemo definida arriba.
+    Invoke-RetailCli -Comando 'migrar'
 }
 
 if (-not $SoloPreparar)

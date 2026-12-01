@@ -75,7 +75,7 @@ Se ejecutan desde la raíz del repositorio con `powershell -ExecutionPolicy Bypa
 
 | Script | Para qué sirve |
 | :--- | :--- |
-| `iniciar-demo.ps1` | Abre la aplicación contra la base `RetailDemo`, sin tocar `RetailDb`. Con `-Preparar` la crea con 6 meses de operación simulada. |
+| `iniciar-demo.ps1` | Abre la aplicación contra la base `RetailDemo`, sin tocar `RetailDb`. Con `-Preparar` la crea con 6 meses de operación simulada; con `-Migrar` le aplica las migraciones pendientes sin tocar sus datos. |
 | `registrar-tarea-backup.ps1` | Registra la tarea programada diaria de copia de seguridad (`Retail.Cli backup`). Requiere administrador y la instalación publicada. |
 | `restore-retail.ps1` | Restaura la base desde una copia `.bak` (envoltorio de `Retail.Cli restaurar`). |
 | `audit-xaml.ps1` | Verifica que los recursos `{StaticResource}` y `{DynamicResource}` de las vistas existan. Hay que correrlo al tocar XAML. |
