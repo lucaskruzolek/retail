@@ -4,6 +4,7 @@ using FluentValidation.Results;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Retail.App.ViewModels.Proveedores;
+using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
@@ -23,12 +24,47 @@ public class NuevoItemCatalogoViewModelTests
     };
 
     private readonly IProveedorService _servicio = Substitute.For<IProveedorService>();
+    private readonly IRubroService _rubros = Substitute.For<IRubroService>();
+    private readonly ICategoriaService _categorias = Substitute.For<ICategoriaService>();
+    private readonly IMarcaService _marcas = Substitute.For<IMarcaService>();
+
+    public NuevoItemCatalogoViewModelTests()
+    {
+        // Por defecto el comercio no tiene taxonomía: cada test agrega la que necesita.
+        _rubros.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new List<RubroDto>());
+        _categorias.ListarAsync(Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<CancellationToken>()).Returns(new List<CategoriaDto>());
+        _marcas.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new List<MarcaDto>());
+    }
 
     private NuevoItemCatalogoViewModel CrearViewModel(params ValorDelProveedorDto[] valores)
     {
         _servicio.ListarValoresDeClasificacionAsync(5, Arg.Any<CancellationToken>())
             .Returns(valores.ToList());
-        return new NuevoItemCatalogoViewModel(_servicio, NullLogger<NuevoItemCatalogoViewModel>.Instance);
+        return Construir();
+    }
+
+    private NuevoItemCatalogoViewModel Construir()
+    {
+        return new NuevoItemCatalogoViewModel(_servicio, _rubros, _categorias, _marcas, NullLogger<NuevoItemCatalogoViewModel>.Instance);
+    }
+
+    private void ConTaxonomiaDelComercio()
+    {
+        _rubros.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new List<RubroDto>
+        {
+            new() { IdRubro = 1, NombreRubro = "Escolar" },
+            new() { IdRubro = 2, NombreRubro = "Papelería" }
+        });
+        _categorias.ListarAsync(Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<CancellationToken>()).Returns(new List<CategoriaDto>
+        {
+            new() { IdCategoria = 10, NombreCategoria = "Mochilas", IdRubro = 1, NombreRubro = "Escolar" },
+            new() { IdCategoria = 11, NombreCategoria = "Cuadernos", IdRubro = 2, NombreRubro = "Papelería" }
+        });
+        _marcas.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(new List<MarcaDto>
+        {
+            new() { IdMarca = 20, NombreMarca = "Faber-Castell" },
+            new() { IdMarca = 21, NombreMarca = "Rivadavia" }
+        });
     }
 
     private static NuevoItemCatalogoViewModel Completar(NuevoItemCatalogoViewModel vm)
@@ -136,19 +172,73 @@ public class NuevoItemCatalogoViewModelTests
     }
 
     [Fact]
-    public async Task InicializarAsync_CuandoElServicioFalla_DejaElDialogoUsableSinSugerencias()
+    public async Task InicializarAsync_ProveedorSinTextosDeClasificacion_SugiereLaTaxonomiaDelComercio()
     {
-        // Arrange
-        _servicio.ListarValoresDeClasificacionAsync(5, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<IReadOnlyList<ValorDelProveedorDto>>(new InvalidOperationException("sin base")));
-        var vm = new NuevoItemCatalogoViewModel(_servicio, NullLogger<NuevoItemCatalogoViewModel>.Instance);
+        // Arrange: como las planillas reales, que no mapean rubro, categoría ni marca.
+        ConTaxonomiaDelComercio();
+        var vm = CrearViewModel();
 
         // Act
         await vm.InicializarAsync(Proveedor);
 
         // Assert
-        vm.RubrosSugeridos.Should().BeEmpty();
-        vm.CategoriasSugeridas.Should().BeEmpty();
+        vm.RubrosSugeridos.Should().Equal("Escolar", "Papelería");
+        vm.CategoriasSugeridas.Should().Equal("Cuadernos", "Mochilas");
+        vm.MarcasSugeridas.Should().Equal("Faber-Castell", "Rivadavia");
+    }
+
+    [Fact]
+    public async Task InicializarAsync_ConAmbasFuentes_CombinaSinRepetirIgnorandoMayusculas()
+    {
+        // Arrange
+        ConTaxonomiaDelComercio();
+        var vm = CrearViewModel(
+            Categoria("PAPELERÍA", "Cuadernos"),
+            Categoria("Librería", "Agendas"),
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Marca, Texto = "rivadavia", CantidadDeItems = 4 },
+            new ValorDelProveedorDto { Tipo = TipoEquivalenciaEnum.Marca, Texto = "Ledesma", CantidadDeItems = 2 });
+
+        // Act
+        await vm.InicializarAsync(Proveedor);
+
+        // Assert: el nombre del comercio va primero y gana sobre la variante del proveedor.
+        vm.RubrosSugeridos.Should().Equal("Escolar", "Librería", "Papelería");
+        vm.CategoriasSugeridas.Should().Equal("Agendas", "Cuadernos", "Mochilas");
+        vm.MarcasSugeridas.Should().Equal("Faber-Castell", "Ledesma", "Rivadavia");
+    }
+
+    [Fact]
+    public async Task Rubro_DelComercio_FiltraLasCategoriasDeEseRubro()
+    {
+        // Arrange
+        ConTaxonomiaDelComercio();
+        var vm = CrearViewModel();
+        await vm.InicializarAsync(Proveedor);
+
+        // Act
+        vm.Rubro = "escolar";
+
+        // Assert
+        vm.CategoriasSugeridas.Should().Equal("Mochilas");
+    }
+
+    [Fact]
+    public async Task InicializarAsync_CuandoFallaUnaFuente_SugiereLasDemas()
+    {
+        // Arrange
+        ConTaxonomiaDelComercio();
+        _servicio.ListarValoresDeClasificacionAsync(5, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<IReadOnlyList<ValorDelProveedorDto>>(new InvalidOperationException("sin base")));
+        _marcas.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<IReadOnlyList<MarcaDto>>(new InvalidOperationException("sin base")));
+        var vm = Construir();
+
+        // Act
+        await vm.InicializarAsync(Proveedor);
+
+        // Assert: el diálogo sigue usable con lo que sí se pudo cargar.
+        vm.RubrosSugeridos.Should().Equal("Escolar", "Papelería");
+        vm.CategoriasSugeridas.Should().Equal("Cuadernos", "Mochilas");
         vm.MarcasSugeridas.Should().BeEmpty();
     }
 

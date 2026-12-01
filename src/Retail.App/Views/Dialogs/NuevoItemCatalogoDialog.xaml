@@ -93,11 +93,7 @@
                 <!-- Clasificación del proveedor -->
                 <Border Style="{StaticResource DialogSectionStyle}">
                     <StackPanel>
-                        <TextBlock Text="Clasificación del proveedor" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-                        <TextBlock Text="Use los mismos textos que trae la planilla del proveedor para que se apliquen sus equivalencias."
-                                   Style="{StaticResource TextBlockBodySecondary}"
-                                   TextWrapping="Wrap"
-                                   Margin="{StaticResource StackMd}" />
+                        <TextBlock Text="Clasificación" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
 
                         <!-- Rubro y categoría lado a lado: la categoría sugerida depende del rubro escrito -->
                         <Grid Margin="{StaticResource StackMd}">
