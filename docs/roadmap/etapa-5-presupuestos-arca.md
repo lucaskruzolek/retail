@@ -75,6 +75,17 @@
 * **Dominio:** `PoliticaFacturacionEnum` y datos del emisor en `ConfiguracionComercial`; `ReglasComprobanteFiscal.SugerirFacturacion`. "No facturada" es una venta sin `ComprobanteFiscal`, no un estado nuevo.
 * **Persistencia:** migración `FacturacionOpcionalYDatosEmisor`; consulta paginada de ventas en SQL.
 
+### Módulo 5.7: Monitor de Categoría del Monotributo
+**Responsable:** Lucas Kruzolek
+**Plan de diseño detallado:** [`etapa-5-modulo-5.7-monitor-monotributo.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.7-monitor-monotributo.md) (decisiones MM-01 a MM-24, fases M0 a M6) | **Requisitos:** RF-35, IU-16, IU-11 (franja de aviso) y Ajustes (perfil del monotributo y escala de categorías)
+
+* **Objetivo:** que el gerente de un comercio monotributista se entere **antes** de salirse de su categoría o del régimen. Cruza los comprobantes autorizados, los cobros electrónicos, las compras y el catálogo contra la escala vigente del monotributo y la muestra con niveles de alerta, sin bloquear ninguna operación.
+* **Interfaz Visual:** página **Monotributo** (IU-16, solo Gerente) con tarjeta principal, gráfico mensual con la línea del tope, tabla de parámetros y tarjetas de coherencia, precio máximo y compras; franja de aviso en el tablero (IU-11); tarjetas **Monotributo** y **Escala de categorías** en Ajustes; exportación del resumen a PDF.
+* **Lógica y Casos de Uso:** `IMonitorMonotributoService.ObtenerSituacionAsync`, `IEscalaMonotributoService` (escala vigente, copia para editar, historial) y `IConfiguracionComercialService.CambiarPerfilMonotributoAsync`; consultas en SQL (`IMonotributoQueryService`) con las agregaciones por mes.
+* **Dominio:** raíz `EscalaMonotributo` con 11 `CategoriaMonotributo` internas, perfil del monotributo en `ConfiguracionComercial` y `ReglasMonotributo` (categoría que corresponde, parámetro limitante, fechas de recategorización y niveles de alerta). Ningún valor del régimen está en el código.
+* **Persistencia:** migración `MonitorMonotributo` (`ESCALAS_MONOTRIBUTO`, `CATEGORIAS_MONOTRIBUTO` y columnas nuevas en `CONFIGURACION_COMERCIAL`) y semillero de la escala vigente desde el 2026-08-01.
+* **Estado:** M0 (documentación y verificación normativa) hecha el 2026-12-01; M1 a M6 pendientes. Rama `feat/monitor-monotributo`.
+
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación
