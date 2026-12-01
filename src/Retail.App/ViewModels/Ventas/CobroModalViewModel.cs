@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Retail.App.Services;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Ventas;
+using Retail.Domain.Common;
 using Retail.Domain.Enums;
 
 namespace Retail.App.ViewModels.Ventas;
@@ -37,6 +39,13 @@ public partial class CobroModalViewModel : ObservableObject
     [ObservableProperty]
     private bool _imprimirTicket = true;
 
+    /// <summary>
+    /// Check <i>Facturar</i> (VF-03). Arranca con la sugerencia de la política del comercio y se recalcula con los pagos
+    /// mientras el cajero no lo toque (VF-05). Con la facturación inactiva queda en <c>false</c>.
+    /// </summary>
+    [ObservableProperty]
+    private bool _facturar;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TieneError))]
     private string? _mensajeError;
@@ -48,6 +57,9 @@ public partial class CobroModalViewModel : ObservableObject
     public ObservableCollection<PagoVentaDto> PagosImputados { get; } = new();
 
     public bool OperacionConfirmada { get; private set; }
+
+    /// <summary>La facturación está activa: solo entonces el modal muestra el check <i>Facturar</i> (VF-04).</summary>
+    public bool MostrarFacturar => _opcionesFacturacion.FacturacionActiva;
 
     public bool EsEfectivo => MedioPagoSeleccionado == MedioPagoEnum.Efectivo;
 
@@ -101,11 +113,57 @@ public partial class CobroModalViewModel : ObservableObject
         MedioPagoEnum.CuentaCorriente
     ];
 
-    public CobroModalViewModel(decimal totalVenta, ClienteDto? cliente)
+    private readonly OpcionesFacturacionCobro _opcionesFacturacion;
+
+    // VF-05: la sugerencia solo se recalcula mientras el cajero no cambió el check a mano. El recálculo interno no
+    // cuenta como "tocado": se distingue con _sugiriendoFacturar.
+    private bool _facturarTocado;
+    private bool _sugiriendoFacturar;
+
+    public CobroModalViewModel(decimal totalVenta, ClienteDto? cliente, OpcionesFacturacionCobro? opcionesFacturacion = null)
     {
         _totalVenta = totalVenta;
         _cliente = cliente;
         _monto = totalVenta;
+        _opcionesFacturacion = opcionesFacturacion ?? OpcionesFacturacionCobro.Inactiva;
+        RecalcularSugerenciaDeFacturar();
+    }
+
+    partial void OnFacturarChanged(bool value)
+    {
+        if (!_sugiriendoFacturar)
+        {
+            _facturarTocado = true;
+        }
+    }
+
+    /// <summary>
+    /// Sugerencia del check (VF-03): con los medios de los pagos imputados o, si todavía no hay ninguno, con el medio
+    /// elegido para el pago en curso, y la condición frente al IVA del cliente.
+    /// </summary>
+    private void RecalcularSugerenciaDeFacturar()
+    {
+        if (!MostrarFacturar || _facturarTocado)
+        {
+            return;
+        }
+
+        IEnumerable<MedioPagoEnum> medios = PagosImputados.Count > 0
+            ? PagosImputados.Select(p => p.MedioPago)
+            : [MedioPagoSeleccionado];
+
+        _sugiriendoFacturar = true;
+        try
+        {
+            Facturar = ReglasComprobanteFiscal.SugerirFacturacion(
+                _opcionesFacturacion.Politica,
+                medios,
+                Cliente?.CondicionIva);
+        }
+        finally
+        {
+            _sugiriendoFacturar = false;
+        }
     }
 
     // D-16: el monto precargado (lo que falta) es solo una sugerencia. El primer billete lo reemplaza (el cliente entrega
@@ -129,6 +187,7 @@ public partial class CobroModalViewModel : ObservableObject
         OnPropertyChanged(nameof(EsEfectivo));
         OnPropertyChanged(nameof(EsCuentaCorriente));
         OnPropertyChanged(nameof(EtiquetaMonto));
+        RecalcularSugerenciaDeFacturar();
         NotificarPagoEnCurso();
     }
 
@@ -321,6 +380,7 @@ public partial class CobroModalViewModel : ObservableObject
 
     private void NotificarPagos()
     {
+        RecalcularSugerenciaDeFacturar();
         OnPropertyChanged(nameof(TotalImputado));
         OnPropertyChanged(nameof(TotalImputadoFormateado));
         OnPropertyChanged(nameof(SaldoPendiente));

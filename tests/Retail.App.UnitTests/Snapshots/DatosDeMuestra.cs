@@ -10,6 +10,7 @@ using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Terminales;
+using Retail.Application.DTOs.Ventas;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
@@ -195,6 +196,48 @@ internal static class DatosDeMuestra
             Presupuesto(118, "Útiles para el taller de arte y manualidades del turno tarde, segundo cuatrimestre", new DateTime(2026, 10, 20, 11, 0, 0, DateTimeKind.Utc), new DateOnly(2026, 11, 4), "Instituto Superior de Formación Docente N.º 9", 412300m, EstadoPresupuestoEnum.Pendiente, false, 18),
             Presupuesto(117, null, new DateTime(2026, 10, 15, 15, 20, 0, DateTimeKind.Utc), new DateOnly(2026, 10, 30), "Distribuidora Sur S.R.L.", 27800m, EstadoPresupuestoEnum.Convertido, false, 2)
         ];
+    }
+
+    /// <summary>
+    /// Ventas de la pantalla Ventas (IU-15), una por estado fiscal: sin facturar, pendiente, incierta, rechazada y autorizada
+    /// (con su número de comprobante), para que la captura muestre los cinco badges, los medios de pago y las acciones de fila.
+    /// </summary>
+    public static IReadOnlyList<VentaFilaDto> VentasDeMuestra()
+    {
+        return
+        [
+            Venta(5240, new DateTime(2026, 11, 30, 18, 42, 0, DateTimeKind.Utc), "Consumidor Final", 8700m, [MedioPagoEnum.Efectivo], EstadoFiscalVentaEnum.NoFacturada),
+            Venta(5236, new DateTime(2026, 11, 30, 15, 40, 0, DateTimeKind.Utc), "Marcela Benítez", 4900m, [MedioPagoEnum.TarjetaDebito], EstadoFiscalVentaEnum.Pendiente),
+            Venta(5231, new DateTime(2026, 11, 30, 14, 12, 0, DateTimeKind.Utc), "Marcela Benítez", 18450m, [MedioPagoEnum.Efectivo, MedioPagoEnum.TransferenciaQr], EstadoFiscalVentaEnum.Incierta),
+            Venta(5219, new DateTime(2026, 11, 29, 12, 5, 0, DateTimeKind.Utc), "Papelera San Martín S.R.L.", 96750m, [MedioPagoEnum.CuentaCorriente], EstadoFiscalVentaEnum.Rechazada),
+            Venta(5210, new DateTime(2026, 11, 29, 9, 30, 0, DateTimeKind.Utc), "Escuela N.º 12 Domingo F. Sarmiento", 184110m, [MedioPagoEnum.TarjetaCredito], EstadoFiscalVentaEnum.Autorizada, TipoComprobanteFiscalEnum.FacturaB, "00003-00000127", "74123456789012")
+        ];
+    }
+
+    private static VentaFilaDto Venta(
+        int id,
+        DateTime fecha,
+        string cliente,
+        decimal total,
+        IReadOnlyList<MedioPagoEnum> medios,
+        EstadoFiscalVentaEnum estado,
+        TipoComprobanteFiscalEnum? tipo = null,
+        string? numero = null,
+        string? cae = null)
+    {
+        return new VentaFilaDto
+        {
+            IdVenta = id,
+            Fecha = fecha,
+            Cliente = cliente,
+            Total = total,
+            Medios = medios,
+            EstadoFiscal = estado,
+            TipoComprobante = tipo,
+            NumeroComprobanteFormateado = numero,
+            Cae = cae,
+            IdTurno = 118
+        };
     }
 
     /// <summary>

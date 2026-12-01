@@ -109,4 +109,146 @@ public class ConfiguracionComercialTests
         accion.Should().Throw<DomainException>();
         configuracion.TopeConsumidorFinalAnonimo.Should().Be(ConfiguracionComercial.TopeConsumidorFinalAnonimoPorDefecto);
     }
+
+    // ---------- Facturación opcional y datos del emisor (Módulo 5.5, VF-02, VF-14, VF-15) ----------
+
+    private static readonly DateOnly Hoy = new(2026, 12, 1);
+
+    [Fact]
+    public void Constructor_SinCambios_SugiereSiempreFacturarYSinDatosDelEmisor()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SiempreFacturar);
+        configuracion.RazonSocialEmisor.Should().BeNull();
+        configuracion.DomicilioComercialEmisor.Should().BeNull();
+        configuracion.IngresosBrutosEmisor.Should().BeNull();
+        configuracion.InicioActividadesEmisor.Should().BeNull();
+        configuracion.TieneDatosEmisorCompletos.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CambiarPoliticaFacturacion_PoliticaValida_LaAsigna()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarPoliticaFacturacion(PoliticaFacturacionEnum.SegunMedioDePago);
+
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+    }
+
+    [Fact]
+    public void CambiarPoliticaFacturacion_PoliticaInvalida_LanzaDomainExceptionSinCambiar()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarPoliticaFacturacion((PoliticaFacturacionEnum)99);
+
+        accion.Should().Throw<DomainException>();
+        configuracion.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SiempreFacturar);
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_DatosValidos_LosAsignaYQuedanCompletos()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarDatosEmisor("Librería Central S.R.L.", "Av. Corrientes 1234, CABA", "901-123456-7", new DateOnly(2018, 3, 1), Hoy);
+
+        configuracion.RazonSocialEmisor.Should().Be("Librería Central S.R.L.");
+        configuracion.DomicilioComercialEmisor.Should().Be("Av. Corrientes 1234, CABA");
+        configuracion.IngresosBrutosEmisor.Should().Be("901-123456-7");
+        configuracion.InicioActividadesEmisor.Should().Be(new DateOnly(2018, 3, 1));
+        configuracion.TieneDatosEmisorCompletos.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_ConEspaciosAlrededor_LosRecorta()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarDatosEmisor("  Librería Central  ", " Calle 1 ", " 123 ", Hoy, Hoy);
+
+        configuracion.RazonSocialEmisor.Should().Be("Librería Central");
+        configuracion.DomicilioComercialEmisor.Should().Be("Calle 1");
+        configuracion.IngresosBrutosEmisor.Should().Be("123");
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_InicioDeActividadesIgualAHoy_LoAcepta()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarDatosEmisor("Razón", "Domicilio", "123", Hoy, Hoy);
+
+        accion.Should().NotThrow();
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_InicioDeActividadesFuturo_LanzaDomainExceptionSinCambiar()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarDatosEmisor("Razón", "Domicilio", "123", Hoy.AddDays(1), Hoy);
+
+        accion.Should().Throw<DomainException>().WithMessage("*futura*");
+        configuracion.TieneDatosEmisorCompletos.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("", "Domicilio", "123")]
+    [InlineData("   ", "Domicilio", "123")]
+    [InlineData("Razón", "", "123")]
+    [InlineData("Razón", "   ", "123")]
+    [InlineData("Razón", "Domicilio", "")]
+    [InlineData("Razón", "Domicilio", "   ")]
+    public void CambiarDatosEmisor_DatoVacio_LanzaDomainExceptionSinCambiar(string razonSocial, string domicilio, string ingresosBrutos)
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarDatosEmisor(razonSocial, domicilio, ingresosBrutos, Hoy, Hoy);
+
+        accion.Should().Throw<DomainException>().WithMessage("*obligatorio*");
+        configuracion.RazonSocialEmisor.Should().BeNull();
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_RazonSocialDe151Caracteres_LanzaDomainException()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarDatosEmisor(new string('a', 151), "Domicilio", "123", Hoy, Hoy);
+
+        accion.Should().Throw<DomainException>().WithMessage("*150*");
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_DomicilioDe201Caracteres_LanzaDomainException()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarDatosEmisor("Razón", new string('a', 201), "123", Hoy, Hoy);
+
+        accion.Should().Throw<DomainException>().WithMessage("*200*");
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_IngresosBrutosDe21Caracteres_LanzaDomainException()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarDatosEmisor("Razón", "Domicilio", new string('1', 21), Hoy, Hoy);
+
+        accion.Should().Throw<DomainException>().WithMessage("*20*");
+    }
+
+    [Fact]
+    public void CambiarDatosEmisor_ConLosLargosMaximos_LosAcepta()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarDatosEmisor(new string('a', 150), new string('b', 200), new string('1', 20), Hoy, Hoy);
+
+        configuracion.TieneDatosEmisorCompletos.Should().BeTrue();
+    }
 }

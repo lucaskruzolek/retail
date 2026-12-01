@@ -29,6 +29,7 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <PackageReference Include="LiveChartsCore.SkiaSharpView" Version="2.0.5" />
     <PackageReference Include="QuestPDF" Version="2026.9.1" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <!--
       D-13: referencias EXPLÍCITAS a SkiaSharp 3.119.0. LiveChartsCore.SkiaSharpView 2.0.5 pide por sí solo 2.88.9, pero
       LiveChartsCore.SkiaSharpView.WPF (Retail.App, Fase 5) pide 3.119.0. Sin estas líneas, NuGet resolvería 2.88.9 en

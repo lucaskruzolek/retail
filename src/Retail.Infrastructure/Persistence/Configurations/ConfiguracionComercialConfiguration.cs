@@ -24,6 +24,11 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
                 "CK_CONFIGURACION_COMERCIAL_RedondeoPrecio",
                 "[redondeo_precio] IN ('EnteroMasCercano', 'MultiploDe5Superior', 'MultiploDe5Inferior', " +
                 "'MultiploDe10Superior', 'MultiploDe10Inferior', 'MultiploDe100Superior', 'MultiploDe100Inferior')");
+
+            // Misma defensa para la política de facturación (PoliticaFacturacionEnum, VF-02).
+            tabla.HasCheckConstraint(
+                "CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion",
+                "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago')");
         });
 
         builder.HasKey(c => c.Id);
@@ -57,6 +62,32 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             .HasPrecision(18, 2)
             .HasDefaultValue(ConfiguracionComercial.TopeConsumidorFinalAnonimoPorDefecto)
             .IsRequired();
+
+        // Facturación opcional (Módulo 5.5, VF-02): texto, como las otras políticas de esta tabla, y las filas existentes
+        // quedan en SiempreFacturar, el valor de fábrica.
+        builder.Property(c => c.PoliticaFacturacion)
+            .HasColumnName("politica_facturacion")
+            .HasConversion<string>()
+            .HasMaxLength(30)
+            .HasDefaultValue(PoliticaFacturacionEnum.SiempreFacturar)
+            .IsRequired();
+
+        // Datos del emisor que lleva la factura en PDF (VF-14). Nulos hasta que el Gerente los carga: no bloquean la
+        // emisión (VF-15).
+        builder.Property(c => c.RazonSocialEmisor)
+            .HasColumnName("razon_social_emisor")
+            .HasMaxLength(ConfiguracionComercial.LongitudMaximaRazonSocialEmisor);
+
+        builder.Property(c => c.DomicilioComercialEmisor)
+            .HasColumnName("domicilio_comercial_emisor")
+            .HasMaxLength(ConfiguracionComercial.LongitudMaximaDomicilioComercialEmisor);
+
+        builder.Property(c => c.IngresosBrutosEmisor)
+            .HasColumnName("ingresos_brutos_emisor")
+            .HasMaxLength(ConfiguracionComercial.LongitudMaximaIngresosBrutosEmisor);
+
+        builder.Property(c => c.InicioActividadesEmisor)
+            .HasColumnName("inicio_actividades_emisor");
 
         builder.Property(c => c.CreatedAt)
             .HasColumnName("created_at")

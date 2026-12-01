@@ -2,7 +2,9 @@ using FluentAssertions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Retail.App.Services;
+using Retail.App.UnitTests.Helpers;
 using Retail.App.ViewModels.Caja;
+using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
@@ -76,6 +78,44 @@ public class CajaViewModelTests
         // El constructor lanza la lectura inicial: esta carga la reemplaza y espera a que el estado esté al día.
         await viewModel.CargarTurnoActivoAsync().WaitAsync(TimeSpan.FromSeconds(5));
         return viewModel;
+    }
+
+    [Fact]
+    public async Task VerVentasDelTurno_ConTurnoAbierto_NavegaALaPantallaVentasFiltradaPorEseTurno()
+    {
+        // Arrange
+        _cajaService.ObtenerTurnoActivoAsync(Arg.Any<CancellationToken>()).Returns(Turno(118, IdCajero, "Juan Cajero"));
+        var navegacion = Substitute.For<INavigationService>();
+        Action<VentasView>? configurar = null;
+        navegacion
+            .When(n => n.NavigateTo(Arg.Any<Action<VentasView>>()))
+            .Do(llamada => configurar = llamada.Arg<Action<VentasView>>());
+        var viewModel = new CajaViewModel(_cajaService, _dialogService, _sesion, navegacion);
+        await viewModel.CargarTurnoActivoAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        viewModel.VerVentasDelTurnoCommand.Execute(null);
+
+        // Assert
+        configurar.Should().NotBeNull("la pantalla Ventas se abre preconfigurada");
+        var ventas = EnlacesAVentas.Aplicar(configurar!);
+        ventas.IdTurno.Should().Be(118);
+        ventas.ArmarConsulta().IdTurno.Should().Be(118);
+    }
+
+    [Fact]
+    public async Task VerVentasDelTurno_SinTurnoAbierto_NoNavega()
+    {
+        // Arrange
+        var navegacion = Substitute.For<INavigationService>();
+        var viewModel = new CajaViewModel(_cajaService, _dialogService, _sesion, navegacion);
+        await viewModel.CargarTurnoActivoAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Act
+        viewModel.VerVentasDelTurnoCommand.Execute(null);
+
+        // Assert
+        navegacion.DidNotReceive().NavigateTo(Arg.Any<Action<VentasView>>());
     }
 
     [Fact]

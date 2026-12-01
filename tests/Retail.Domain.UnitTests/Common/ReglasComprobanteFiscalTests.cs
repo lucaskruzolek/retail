@@ -161,4 +161,81 @@ public class ReglasComprobanteFiscalTests
 
         act.Should().Throw<DomainException>();
     }
+
+    // ---------- SugerirFacturacion (Módulo 5.5, VF-03) ----------
+
+    [Theory]
+    [InlineData(MedioPagoEnum.Efectivo)]
+    [InlineData(MedioPagoEnum.TransferenciaQr)]
+    [InlineData(MedioPagoEnum.TarjetaDebito)]
+    [InlineData(MedioPagoEnum.TarjetaCredito)]
+    [InlineData(MedioPagoEnum.CuentaCorriente)]
+    public void SugerirFacturacion_SiempreFacturar_SugiereFacturarConCualquierMedio(MedioPagoEnum medio)
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(
+                PoliticaFacturacionEnum.SiempreFacturar,
+                [medio],
+                CondicionIvaEnum.ConsumidorFinal)
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public void SugerirFacturacion_SiempreFacturarSinMedios_SugiereFacturar()
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(PoliticaFacturacionEnum.SiempreFacturar, [], null)
+            .Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(new[] { MedioPagoEnum.Efectivo }, false)]
+    [InlineData(new[] { MedioPagoEnum.TransferenciaQr }, false)]
+    [InlineData(new[] { MedioPagoEnum.Efectivo, MedioPagoEnum.TransferenciaQr }, false)]
+    [InlineData(new[] { MedioPagoEnum.TarjetaDebito }, true)]
+    [InlineData(new[] { MedioPagoEnum.TarjetaCredito }, true)]
+    [InlineData(new[] { MedioPagoEnum.Efectivo, MedioPagoEnum.TarjetaDebito }, true)]
+    [InlineData(new[] { MedioPagoEnum.TransferenciaQr, MedioPagoEnum.TarjetaCredito }, true)]
+    [InlineData(new[] { MedioPagoEnum.CuentaCorriente }, true)]
+    [InlineData(new[] { MedioPagoEnum.Efectivo, MedioPagoEnum.CuentaCorriente }, true)]
+    public void SugerirFacturacion_SegunMedioDePago_SugiereSoloSiAlgunPagoNoEsEfectivoNiTransferencia(
+        MedioPagoEnum[] medios,
+        bool esperado)
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(
+                PoliticaFacturacionEnum.SegunMedioDePago,
+                medios,
+                CondicionIvaEnum.ConsumidorFinal)
+            .Should().Be(esperado);
+    }
+
+    [Theory]
+    [InlineData(MedioPagoEnum.Efectivo)]
+    [InlineData(MedioPagoEnum.TransferenciaQr)]
+    public void SugerirFacturacion_ReceptorResponsableInscripto_SiempreSugiereFacturar(MedioPagoEnum medio)
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(
+                PoliticaFacturacionEnum.SegunMedioDePago,
+                [medio],
+                CondicionIvaEnum.ResponsableInscripto)
+            .Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(CondicionIvaEnum.ConsumidorFinal)]
+    [InlineData(CondicionIvaEnum.Monotributo)]
+    public void SugerirFacturacion_ReceptorQueNoEsResponsableInscripto_DependeDelMedio(CondicionIvaEnum? condicion)
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(
+                PoliticaFacturacionEnum.SegunMedioDePago,
+                [MedioPagoEnum.Efectivo],
+                condicion)
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void SugerirFacturacion_SegunMedioDePagoSinMedios_SugiereFacturarPorPrudencia()
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(PoliticaFacturacionEnum.SegunMedioDePago, [], null)
+            .Should().BeTrue();
+    }
 }

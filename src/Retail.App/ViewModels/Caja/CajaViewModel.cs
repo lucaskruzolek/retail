@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using FluentValidation;
 using Retail.App.Helpers;
 using Retail.App.Services;
+using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
@@ -25,6 +26,7 @@ public partial class CajaViewModel : ObservableObject, IDisposable
     private readonly ICajaService _cajaService;
     private readonly ICajaDialogService _dialogService;
     private readonly ICurrentUserSession _session;
+    private readonly INavigationService? _navigationService;
 
     [ObservableProperty]
     private TurnoCajaDto? _turnoActivo;
@@ -65,11 +67,16 @@ public partial class CajaViewModel : ObservableObject, IDisposable
 
     public bool NoHayTurnosEnOtrasTerminales => TurnosEnOtrasTerminalesCargados && TurnosEnOtrasTerminales.Count == 0;
 
-    public CajaViewModel(ICajaService cajaService, ICajaDialogService dialogService, ICurrentUserSession session)
+    public CajaViewModel(
+        ICajaService cajaService,
+        ICajaDialogService dialogService,
+        ICurrentUserSession session,
+        INavigationService? navigationService = null)
     {
         _cajaService = cajaService;
         _dialogService = dialogService;
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _navigationService = navigationService;
 
         // Cargar estado inicial del turno al arrancar la vista
         _ = CargarTurnoActivoAsync();
@@ -125,6 +132,21 @@ public partial class CajaViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(NoHayTurnosEnOtrasTerminales));
             },
             ex => _dialogService.MostrarError("Error", $"Error al cargar el turno activo: {ex.Message}"));
+    }
+
+    /// <summary>
+    /// Abre la pantalla Ventas acotada al turno abierto de esta terminal (RF-31, IU-15). Disponible mientras haya un turno
+    /// abierto; el Cajero igual queda limitado a su turno por el servicio de consulta (VF-13).
+    /// </summary>
+    [RelayCommand]
+    public void VerVentasDelTurno()
+    {
+        if (TurnoActivo is not { Estado: Domain.Enums.EstadoTurnoEnum.Abierto } turno)
+        {
+            return;
+        }
+
+        _navigationService?.NavigateTo<VentasView>(vista => vista.ViewModel.FiltrarPorTurno(turno.IdTurno));
     }
 
     [RelayCommand]

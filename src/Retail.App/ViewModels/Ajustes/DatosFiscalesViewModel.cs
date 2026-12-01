@@ -19,6 +19,8 @@ public partial class DatosFiscalesViewModel : ObservableObject
 {
     private static readonly CultureInfo CulturaArgentina = new("es-AR");
 
+    private static readonly string[] FormatosFecha = ["dd/MM/yyyy", "d/M/yyyy"];
+
     private readonly IConfiguracionComercialService _configuracionComercial;
     private readonly ICurrentUserSession _session;
     private readonly ILogger _logger;
@@ -51,6 +53,27 @@ public partial class DatosFiscalesViewModel : ObservableObject
     /// <summary>Tope en texto con el formato es-AR del usuario ("50.000,00"); se interpreta al guardar.</summary>
     [ObservableProperty]
     private string _tope = string.Empty;
+
+    public IReadOnlyList<OpcionPoliticaFacturacion> OpcionesPolitica { get; } = OpcionPoliticaFacturacion.Todas;
+
+    /// <summary>Política con la que el cobro sugiere el check Facturar (VF-02, VF-03).</summary>
+    [ObservableProperty]
+    private OpcionPoliticaFacturacion? _politicaSeleccionada;
+
+    // Datos del emisor que se imprimen en la factura en PDF (VF-14). No hacen falta para facturar (VF-15): los cuatro van
+    // juntos y, si se dejan los cuatro vacíos, no se tocan.
+    [ObservableProperty]
+    private string _razonSocialEmisor = string.Empty;
+
+    [ObservableProperty]
+    private string _domicilioComercialEmisor = string.Empty;
+
+    [ObservableProperty]
+    private string _ingresosBrutosEmisor = string.Empty;
+
+    /// <summary>Inicio de actividades en texto dd/MM/aaaa; vacío si no se cargó.</summary>
+    [ObservableProperty]
+    private string _inicioActividadesEmisor = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EstadoFacturacion))]
@@ -111,6 +134,18 @@ public partial class DatosFiscalesViewModel : ObservableObject
             return;
         }
 
+        DateOnly? inicioActividades = null;
+        if (!string.IsNullOrWhiteSpace(InicioActividadesEmisor))
+        {
+            if (!DateOnly.TryParseExact(InicioActividadesEmisor.Trim(), FormatosFecha, CulturaArgentina, DateTimeStyles.None, out var fecha))
+            {
+                MostrarMensaje("Ingrese el inicio de actividades como una fecha, por ejemplo 01/03/2015.", esError: true);
+                return;
+            }
+
+            inicioActividades = fecha;
+        }
+
         EstaGuardando = true;
         try
         {
@@ -121,6 +156,11 @@ public partial class DatosFiscalesViewModel : ObservableObject
                     CondicionFiscalEmisor = condicion.Valor,
                     CuitEmisor = Cuit.Trim(),
                     TopeConsumidorFinalAnonimo = tope,
+                    PoliticaFacturacion = PoliticaSeleccionada?.Valor,
+                    RazonSocialEmisor = TextoONulo(RazonSocialEmisor),
+                    DomicilioComercialEmisor = TextoONulo(DomicilioComercialEmisor),
+                    IngresosBrutosEmisor = TextoONulo(IngresosBrutosEmisor),
+                    InicioActividadesEmisor = inicioActividades,
                 });
 
             // Auditoría: cambia si el comercio factura y bajo qué condición.
@@ -167,6 +207,16 @@ public partial class DatosFiscalesViewModel : ObservableObject
         Cuit = FormatearCuit(datos.CuitEmisor);
         Tope = datos.TopeConsumidorFinalAnonimo.ToString("N2", CulturaArgentina);
         FacturacionActiva = datos.FacturacionActiva;
+        PoliticaSeleccionada = OpcionesPolitica.First(o => o.Valor == datos.PoliticaFacturacion);
+        RazonSocialEmisor = datos.RazonSocialEmisor ?? string.Empty;
+        DomicilioComercialEmisor = datos.DomicilioComercialEmisor ?? string.Empty;
+        IngresosBrutosEmisor = datos.IngresosBrutosEmisor ?? string.Empty;
+        InicioActividadesEmisor = datos.InicioActividadesEmisor?.ToString("dd/MM/yyyy", CulturaArgentina) ?? string.Empty;
+    }
+
+    private static string? TextoONulo(string texto)
+    {
+        return string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
     }
 
     private static string FormatearCuit(string? cuit)

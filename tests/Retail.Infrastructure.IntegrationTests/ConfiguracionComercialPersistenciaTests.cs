@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Services;
 using Retail.Application.Validators.Fiscal;
 using Retail.Domain.Entities;
@@ -71,7 +72,8 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
             new Repository<Usuario>(_context),
             new Repository<ComprobanteFiscal>(_context),
             new UnitOfWork(_context),
-            new CambiarDatosFiscalesValidator());
+            new CambiarDatosFiscalesValidator(TimeProvider.System),
+            TimeProvider.System);
 
         // Act
         await servicio.CambiarRedondeoPrecioAsync(gerente.Id, RedondeoPrecioEnum.MultiploDe10Superior);
@@ -83,7 +85,8 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
             new Repository<Usuario>(otraTerminal),
             new Repository<ComprobanteFiscal>(otraTerminal),
             new UnitOfWork(otraTerminal),
-            new CambiarDatosFiscalesValidator());
+            new CambiarDatosFiscalesValidator(TimeProvider.System),
+            TimeProvider.System);
         var leida = await servicioDeOtraTerminal.ObtenerRedondeoPrecioAsync();
         leida.Should().Be(RedondeoPrecioEnum.MultiploDe10Superior);
     }
@@ -98,5 +101,62 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
         // Assert
         (await accion.Should().ThrowAsync<Microsoft.Data.SqlClient.SqlException>())
             .Which.Message.Should().Contain("CK_CONFIGURACION_COMERCIAL_RedondeoPrecio");
+    }
+
+    [Fact]
+    public async Task Migracion_LaFilaSembradaQuedaConSiempreFacturarYSinDatosDelEmisor()
+    {
+        // Act
+        var fila = await _context.ConfiguracionesComerciales.AsNoTracking().SingleAsync();
+
+        // Assert: comercios que ya existían (Módulo 5.5, VF-02, VF-15)
+        fila.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SiempreFacturar);
+        fila.RazonSocialEmisor.Should().BeNull();
+        fila.DomicilioComercialEmisor.Should().BeNull();
+        fila.IngresosBrutosEmisor.Should().BeNull();
+        fila.InicioActividadesEmisor.Should().BeNull();
+        fila.TieneDatosEmisorCompletos.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CambiarDatosFiscalesAsync_PoliticaYDatosDelEmisor_SePersistenYOtroContextoLosLee()
+    {
+        // Arrange
+        var gerente = Usuario.Crear("gerente.emisor", "Ana", "López", "hash", RolUsuarioEnum.Gerente, "ana.emisor@libreria.com");
+        _context.Usuarios.Add(gerente);
+        await _context.SaveChangesAsync();
+
+        var servicio = new ConfiguracionComercialService(
+            new Repository<ConfiguracionComercial>(_context),
+            new Repository<Usuario>(_context),
+            new Repository<ComprobanteFiscal>(_context),
+            new UnitOfWork(_context),
+            new CambiarDatosFiscalesValidator(TimeProvider.System),
+            TimeProvider.System);
+
+        // Act
+        await servicio.CambiarDatosFiscalesAsync(
+            gerente.Id,
+            new CambiarDatosFiscalesDto
+            {
+                CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+                CuitEmisor = "20123456786",
+                TopeConsumidorFinalAnonimo = 5_000_000m,
+                PoliticaFacturacion = PoliticaFacturacionEnum.SegunMedioDePago,
+                RazonSocialEmisor = new string('R', ConfiguracionComercial.LongitudMaximaRazonSocialEmisor),
+                DomicilioComercialEmisor = new string('D', ConfiguracionComercial.LongitudMaximaDomicilioComercialEmisor),
+                IngresosBrutosEmisor = new string('1', ConfiguracionComercial.LongitudMaximaIngresosBrutosEmisor),
+                InicioActividadesEmisor = new DateOnly(2018, 3, 1)
+            });
+
+        // Assert: otra terminal (otro contexto) ve todo, con los largos máximos de las columnas
+        await using var otraTerminal = CrearContexto();
+        var fila = await otraTerminal.ConfiguracionesComerciales.AsNoTracking().SingleAsync();
+        fila.PoliticaFacturacion.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+        fila.RazonSocialEmisor.Should().HaveLength(150);
+        fila.DomicilioComercialEmisor.Should().HaveLength(200);
+        fila.IngresosBrutosEmisor.Should().HaveLength(20);
+        fila.InicioActividadesEmisor.Should().Be(new DateOnly(2018, 3, 1));
+        fila.TieneDatosEmisorCompletos.Should().BeTrue();
     }
 }

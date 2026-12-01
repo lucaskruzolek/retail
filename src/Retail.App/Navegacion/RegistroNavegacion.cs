@@ -27,6 +27,8 @@ public static class RegistroNavegacion
         [
             new("clientes", "Clientes", typeof(ClientesView), AccesoPagina.Operadores, "F4"),
             new("caja", "Caja y turnos", typeof(CajaView), AccesoPagina.Operadores, "F5"),
+            // Historial de ventas (Módulo 5.5, IU-15). Sin atajo global (VF-20): F3, F7 y F8 los usa el POS
+            new("ventas-historial", "Ventas", typeof(VentasView), AccesoPagina.Operadores),
             new("presupuestos", "Presupuestos", typeof(PresupuestosView), AccesoPagina.Operadores, "F6"),
             // Sin atajo global (L-04): las teclas globales tienen prioridad sobre las del POS (F3, F7 y F8)
             new("listas", "Listas", typeof(ListasView), AccesoPagina.Operadores)

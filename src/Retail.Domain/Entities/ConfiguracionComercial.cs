@@ -89,4 +89,97 @@ public class ConfiguracionComercial : BaseEntity, IAggregateRoot
 
         TopeConsumidorFinalAnonimo = tope;
     }
+
+    /// <summary>Largo máximo de la razón social del emisor impresa en la factura.</summary>
+    public const int LongitudMaximaRazonSocialEmisor = 150;
+
+    /// <summary>Largo máximo del domicilio comercial del emisor.</summary>
+    public const int LongitudMaximaDomicilioComercialEmisor = 200;
+
+    /// <summary>Largo máximo del número de Ingresos Brutos: su formato cambia según la provincia.</summary>
+    public const int LongitudMaximaIngresosBrutosEmisor = 20;
+
+    /// <summary>
+    /// Política con la que el cobro sugiere si la venta se factura (VF-02). El valor de fábrica es
+    /// <see cref="PoliticaFacturacionEnum.SiempreFacturar"/>.
+    /// </summary>
+    public PoliticaFacturacionEnum PoliticaFacturacion { get; private set; } = PoliticaFacturacionEnum.SiempreFacturar;
+
+    /// <summary>Razón social del emisor, tal como se imprime en la factura (VF-14). Nula hasta que se carga.</summary>
+    public string? RazonSocialEmisor { get; private set; }
+
+    /// <summary>Domicilio comercial del emisor (VF-14). Nulo hasta que se carga.</summary>
+    public string? DomicilioComercialEmisor { get; private set; }
+
+    /// <summary>Número de Ingresos Brutos del emisor (VF-14). Nulo hasta que se carga.</summary>
+    public string? IngresosBrutosEmisor { get; private set; }
+
+    /// <summary>Fecha de inicio de actividades del emisor (VF-14). Nula hasta que se carga.</summary>
+    public DateOnly? InicioActividadesEmisor { get; private set; }
+
+    /// <summary>
+    /// Indica si están cargados los cuatro datos del emisor que exige el PDF de la factura (VF-15). No bloquea la
+    /// emisión: ARCA no los pide.
+    /// </summary>
+    public bool TieneDatosEmisorCompletos =>
+        RazonSocialEmisor is not null
+        && DomicilioComercialEmisor is not null
+        && IngresosBrutosEmisor is not null
+        && InicioActividadesEmisor is not null;
+
+    /// <summary>Cambia la política con la que el cobro sugiere facturar (VF-02).</summary>
+    /// <exception cref="DomainException">El valor no es una de las políticas definidas.</exception>
+    public void CambiarPoliticaFacturacion(PoliticaFacturacionEnum politica)
+    {
+        if (!Enum.IsDefined(politica))
+        {
+            throw new DomainException("La política de facturación no es válida.");
+        }
+
+        PoliticaFacturacion = politica;
+    }
+
+    /// <summary>
+    /// Fija los datos del emisor que lleva la factura en PDF (VF-14). Recorta los espacios y valida todo antes de
+    /// asignar. El Dominio no lee el reloj: quien llama informa <paramref name="hoy"/> para validar que el inicio de
+    /// actividades no sea futuro.
+    /// </summary>
+    /// <exception cref="DomainException">Algún dato está vacío, supera su largo máximo o el inicio es una fecha futura.</exception>
+    public void CambiarDatosEmisor(
+        string razonSocial,
+        string domicilioComercial,
+        string ingresosBrutos,
+        DateOnly inicioActividades,
+        DateOnly hoy)
+    {
+        var razonSocialNormalizada = ExigirTexto(razonSocial, "La razón social", LongitudMaximaRazonSocialEmisor);
+        var domicilioNormalizado = ExigirTexto(domicilioComercial, "El domicilio comercial", LongitudMaximaDomicilioComercialEmisor);
+        var ingresosBrutosNormalizado = ExigirTexto(ingresosBrutos, "El número de Ingresos Brutos", LongitudMaximaIngresosBrutosEmisor);
+
+        if (inicioActividades > hoy)
+        {
+            throw new DomainException("La fecha de inicio de actividades no puede ser futura.");
+        }
+
+        RazonSocialEmisor = razonSocialNormalizada;
+        DomicilioComercialEmisor = domicilioNormalizado;
+        IngresosBrutosEmisor = ingresosBrutosNormalizado;
+        InicioActividadesEmisor = inicioActividades;
+    }
+
+    private static string ExigirTexto(string? valor, string nombre, int largoMaximo)
+    {
+        var recortado = valor?.Trim() ?? string.Empty;
+        if (recortado.Length == 0)
+        {
+            throw new DomainException($"{nombre} del emisor es obligatorio.");
+        }
+
+        if (recortado.Length > largoMaximo)
+        {
+            throw new DomainException($"{nombre} del emisor no puede superar los {largoMaximo} caracteres.");
+        }
+
+        return recortado;
+    }
 }

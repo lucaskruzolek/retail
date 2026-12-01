@@ -110,7 +110,7 @@ public class PosViewModelTests
         _dialogServiceMock.Received(1).MostrarAlerta(
             "Mantenimiento en curso",
             "Hay un mantenimiento en curso. No se pueden iniciar cobros; cierre la aplicación.");
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public class PosViewModelTests
 
         await viewModel.ProcesarEnterAsync();
 
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
         _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarAlerta(default!, default!);
     }
 
@@ -442,7 +442,7 @@ public class PosViewModelTests
         await viewModel.CobrarVentaAsync();
 
         // Assert
-        await _dialogServiceMock.DidNotReceive().MostrarCobroModalAsync(Arg.Any<decimal>(), Arg.Any<ClienteDto?>());
+        await _dialogServiceMock.DidNotReceive().MostrarCobroModalAsync(Arg.Any<decimal>(), Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>());
     }
 
     private static TurnoCajaDto TurnoAbierto(int idTurno, int idUsuario, decimal saldoInicial)
@@ -656,7 +656,7 @@ public class PosViewModelTests
 
         // Assert
         _dialogServiceMock.Received(1).MostrarAlerta(Arg.Is<string>(s => s.Contains("Caja")), Arg.Any<string>());
-        await _dialogServiceMock.DidNotReceive().MostrarCobroModalAsync(Arg.Any<decimal>(), Arg.Any<ClienteDto?>());
+        await _dialogServiceMock.DidNotReceive().MostrarCobroModalAsync(Arg.Any<decimal>(), Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>());
     }
 
     [Fact]
@@ -685,8 +685,8 @@ public class PosViewModelTests
             }
         };
 
-        _dialogServiceMock.MostrarCobroModalAsync(5000m, Arg.Any<ClienteDto?>())
-            .Returns(pagos);
+        _dialogServiceMock.MostrarCobroModalAsync(5000m, Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>())
+            .Returns(new ResultadoCobro(pagos, true, true));
 
         _ventaServiceMock.RegistrarVentaAsync(Arg.Any<CrearVentaDto>(), Arg.Any<CancellationToken>())
             .Returns(new VentaResponseDto
@@ -724,7 +724,7 @@ public class PosViewModelTests
 
         // Assert
         _dialogServiceMock.Received(1).MostrarAlerta("Sesión incompleta", Arg.Any<string>());
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
         await _ventaServiceMock.DidNotReceiveWithAnyArgs().RegistrarVentaAsync(default!, default);
     }
 
@@ -744,7 +744,7 @@ public class PosViewModelTests
         // Assert
         _dialogServiceMock.Received(1).MostrarAlerta("Stock insuficiente", Arg.Is<string>(m => m.Contains("Libro")));
         _dialogServiceMock.DidNotReceiveWithAnyArgs().Confirmar(default!, default!);
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
         viewModel.Items.Should().ContainSingle();
     }
 
@@ -766,7 +766,7 @@ public class PosViewModelTests
             Arg.Is<FraccionarDto>(f => f.IdArticuloDerivado == 20 && f.CantidadOrigen == 1),
             Arg.Any<CancellationToken>());
         viewModel.Items[0].StockActual.Should().Be(102);
-        await _dialogServiceMock.Received(1).MostrarCobroModalAsync(250m, Arg.Any<ClienteDto?>());
+        await _dialogServiceMock.Received(1).MostrarCobroModalAsync(250m, Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>());
     }
 
     [Fact]
@@ -783,7 +783,7 @@ public class PosViewModelTests
 
         // Assert
         await _inventarioServiceMock.DidNotReceiveWithAnyArgs().FraccionarAsync(default!, default);
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
     }
 
     [Fact]
@@ -830,7 +830,7 @@ public class PosViewModelTests
         // Assert
         viewModel.Items[0].PrecioUnitario.Should().Be(5500m);
         _dialogServiceMock.Received(1).MostrarAlerta("Precios actualizados", Arg.Is<string>(m => m.Contains("Libro")));
-        await _dialogServiceMock.Received(1).MostrarCobroModalAsync(5500m, Arg.Any<ClienteDto?>());
+        await _dialogServiceMock.Received(1).MostrarCobroModalAsync(5500m, Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>());
     }
 
     [Fact]
@@ -845,7 +845,7 @@ public class PosViewModelTests
 
         // Assert
         _dialogServiceMock.Received(1).MostrarAlerta("Artículos dados de baja", Arg.Is<string>(m => m.Contains("Libro")));
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
     }
 
     [Fact]
@@ -1412,8 +1412,8 @@ public class PosViewModelTests
         // Arrange
         var viewModel = await CrearViewModelConPresupuestoRecuperadoAsync(vigente: true);
         decimal total = viewModel.Total;
-        _dialogServiceMock.MostrarCobroModalAsync(total, Arg.Any<ClienteDto?>())
-            .Returns(new List<PagoVentaDto> { new() { MedioPago = MedioPagoEnum.Efectivo, Monto = total } });
+        _dialogServiceMock.MostrarCobroModalAsync(total, Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>())
+            .Returns(new ResultadoCobro(new List<PagoVentaDto> { new() { MedioPago = MedioPagoEnum.Efectivo, Monto = total } }, true, true));
         _ventaServiceMock.RegistrarVentaAsync(Arg.Any<CrearVentaDto>(), Arg.Any<CancellationToken>())
             .Returns(new VentaResponseDto
             {
@@ -1484,7 +1484,7 @@ public class PosViewModelTests
         _dialogServiceMock.Received(1).Confirmar(
             "Presupuesto de otro cliente",
             Arg.Is<string>(m => m.Contains("Escuela N.º 12") && m.Contains("Marcela Benítez") && m.Contains("precios pactados")));
-        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.DidNotReceiveWithAnyArgs().MostrarCobroModalAsync(default, default, default!);
         viewModel.Items.Should().HaveCount(2, "cancelar la confirmación no toca el ticket");
         viewModel.PresupuestoCargado.Should().NotBeNull();
     }
@@ -1502,7 +1502,7 @@ public class PosViewModelTests
 
         // Assert: también pregunta al pasar a Consumidor Final (sigue siendo cobrarle a otro el precio pactado)
         _dialogServiceMock.Received(1).Confirmar("Presupuesto de otro cliente", Arg.Is<string>(m => m.Contains("Consumidor Final")));
-        await _dialogServiceMock.ReceivedWithAnyArgs(1).MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.ReceivedWithAnyArgs(1).MostrarCobroModalAsync(default, default, default!);
     }
 
     [Theory]
@@ -1523,7 +1523,7 @@ public class PosViewModelTests
 
         // Assert
         _dialogServiceMock.DidNotReceive().Confirmar("Presupuesto de otro cliente", Arg.Any<string>());
-        await _dialogServiceMock.ReceivedWithAnyArgs(1).MostrarCobroModalAsync(default, default);
+        await _dialogServiceMock.ReceivedWithAnyArgs(1).MostrarCobroModalAsync(default, default, default!);
     }
 
     [Fact]
@@ -1884,8 +1884,8 @@ public class PosViewModelTests
         ConfigurarListaElegida(DatosDeMuestra.ListaParaVenta(), confirmaAviso: true);
         await viewModel.CargarListaCommand.ExecuteAsync(null);
         decimal total = viewModel.Total;
-        _dialogServiceMock.MostrarCobroModalAsync(total, Arg.Any<ClienteDto?>())
-            .Returns(new List<PagoVentaDto> { new() { MedioPago = MedioPagoEnum.Efectivo, Monto = total } });
+        _dialogServiceMock.MostrarCobroModalAsync(total, Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>())
+            .Returns(new ResultadoCobro(new List<PagoVentaDto> { new() { MedioPago = MedioPagoEnum.Efectivo, Monto = total } }, true, true));
         _ventaServiceMock.RegistrarVentaAsync(Arg.Any<CrearVentaDto>(), Arg.Any<CancellationToken>())
             .Returns(new VentaResponseDto
             {
@@ -2134,8 +2134,8 @@ public class PosViewModelTests
     private async Task<PosViewModel> CrearViewModelConTicketYPagoAsync()
     {
         var viewModel = await CrearViewModelConTicketAsync(Articulo(1, "Libro", 5000m));
-        _dialogServiceMock.MostrarCobroModalAsync(5000m, Arg.Any<ClienteDto?>())
-            .Returns(new List<PagoVentaDto> { new() { MedioPago = MedioPagoEnum.Efectivo, Monto = 5000m } });
+        _dialogServiceMock.MostrarCobroModalAsync(5000m, Arg.Any<ClienteDto?>(), Arg.Any<OpcionesFacturacionCobro>())
+            .Returns(new ResultadoCobro(new List<PagoVentaDto> { new() { MedioPago = MedioPagoEnum.Efectivo, Monto = 5000m } }, true, true));
         return viewModel;
     }
 

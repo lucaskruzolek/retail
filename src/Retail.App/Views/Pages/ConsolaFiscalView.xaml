@@ -330,20 +330,29 @@
 
                             <!-- Acción de fila (R4): solo ícono, sin título. Reimprimir aparece cuando el comprobante quedó autorizado. -->
                             <DataGridTemplateColumn Header=""
-                                                    Width="44"
+                                                    Width="84"
                                                     CanUserResize="False"
                                                     CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Button Command="{Binding DataContext.ReimprimirCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}"
-                                                Style="{StaticResource RowActionButtonStyle}"
-                                                HorizontalAlignment="Left"
-                                                ToolTip="Reimprimir la factura (ticket con CAE y QR)"
-                                                AutomationProperties.Name="Reimprimir factura"
-                                                Visibility="{Binding PuedeReimprimir, Converter={StaticResource BoolToVisConverter}}">
-                                            <iconPacks:PackIconBoxIcons Kind="RegularPrinter" Width="14" Height="14" />
-                                        </Button>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                            <Button Command="{Binding DataContext.VerVentaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource RowActionButtonStyle}"
+                                                    ToolTip="Ver la venta en la pantalla Ventas"
+                                                    AutomationProperties.Name="Ver venta">
+                                                <iconPacks:PackIconBoxIcons Kind="RegularReceipt" Width="14" Height="14" />
+                                            </Button>
+
+                                            <Button Command="{Binding DataContext.ReimprimirCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource RowActionButtonStyle}"
+                                                    ToolTip="Reimprimir la factura (ticket con CAE y QR)"
+                                                    AutomationProperties.Name="Reimprimir factura"
+                                                    Visibility="{Binding PuedeReimprimir, Converter={StaticResource BoolToVisConverter}}">
+                                                <iconPacks:PackIconBoxIcons Kind="RegularPrinter" Width="14" Height="14" />
+                                            </Button>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

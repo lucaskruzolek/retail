@@ -6,6 +6,7 @@ using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
 using Retail.Infrastructure.ExternalServices.ArcaSdk;
+using Retail.Infrastructure.Facturas;
 using Retail.Infrastructure.Hardware;
 using Retail.Infrastructure.Listas;
 using Retail.Infrastructure.Persistence.Services;
@@ -155,5 +156,8 @@ public class DependencyInjectionTests
         alcance.ServiceProvider.GetService<IListaQueryService>().Should().BeOfType<ListaQueryService>();
         proveedor.GetService<IExportadorListaPdf>().Should().BeOfType<ExportadorListaPdf>();
         alcance.ServiceProvider.GetService<IComprobanteFiscalQueryService>().Should().BeOfType<ComprobanteFiscalQueryService>();
+        alcance.ServiceProvider.GetService<IVentaQueryService>().Should().BeOfType<VentaQueryService>();
+        alcance.ServiceProvider.GetService<IVentaConsultaService>().Should().NotBeNull();
+        proveedor.GetService<IExportadorFacturaPdf>().Should().BeOfType<ExportadorFacturaPdf>();
     }
 }

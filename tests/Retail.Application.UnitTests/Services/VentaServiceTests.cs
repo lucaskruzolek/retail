@@ -1588,4 +1588,82 @@ public class VentaServiceTests
         await _ventaRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
+
+    // ---------- Facturación opcional e impresión opcional (Módulo 5.5, VF-04, VF-06) ----------
+
+    [Fact]
+    public async Task RegistrarVentaAsync_SinFacturar_NoCreaComprobanteNiValidaPuntoDeVenta()
+    {
+        // Arrange: facturación activa y terminal SIN punto de venta; con Facturar = false no debe importar (VF-06)
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(puntoVenta: null);
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]) with { Facturar = false });
+
+        // Assert
+        resultado.Total.Should().Be(3000m);
+        resultado.DatosFiscales.Should().BeNull();
+        cuaderno.StockActual.Should().Be(6);
+        await _comprobanteRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _terminalRepository.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default(CancellationToken));
+        await _unitOfWork.DidNotReceiveWithAnyArgs().BeginTransactionAsync(default);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _fiscalService.DidNotReceiveWithAnyArgs().EmitirAsync(default, default);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_SinFacturarConTotalSobreElTope_NoExigeCliente()
+    {
+        // Arrange: sin cliente y con el total en el tope de FE-20, facturar sería rechazado; sin facturar, no
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion(tope: 3000m);
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]) with { Facturar = false });
+
+        // Assert
+        resultado.Total.Should().Be(3000m);
+        await _comprobanteRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_SinImprimirTicket_NoImprime()
+    {
+        // Arrange
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(
+            CrearDto([Item(cuaderno, 1)], [Pago(MedioPagoEnum.Efectivo, 1500m)]) with { ImprimirTicket = false });
+
+        // Assert
+        resultado.Total.Should().Be(1500m);
+        await _ticketPrinterService.DidNotReceiveWithAnyArgs().ImprimirTicketVentaAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ConLosValoresPorDefecto_ImprimeYFactura()
+    {
+        // Arrange: los defaults (true, true) conservan el comportamiento anterior al módulo 5.5
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        ConfigurarFacturacion();
+        SimularIdGeneradoAlGuardar();
+        var dto = CrearDto([Item(cuaderno, 2)], [Pago(MedioPagoEnum.Efectivo, 3000m)]);
+
+        // Act
+        await _sut.RegistrarVentaAsync(dto);
+
+        // Assert
+        dto.ImprimirTicket.Should().BeTrue();
+        dto.Facturar.Should().BeTrue();
+        await _comprobanteRepository.Received(1).AddAsync(Arg.Any<ComprobanteFiscal>(), Arg.Any<CancellationToken>());
+        await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(Arg.Any<VentaResponseDto>(), Arg.Any<CancellationToken>());
+    }
 }

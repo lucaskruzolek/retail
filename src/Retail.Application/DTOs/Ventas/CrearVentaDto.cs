@@ -18,4 +18,13 @@ public record class CrearVentaDto
     public decimal Descuento { get; init; } = 0;
     public required IReadOnlyList<DetalleVentaDto> Items { get; init; }
     public required IReadOnlyList<PagoVentaDto> Pagos { get; init; }
+
+    /// <summary>Si es <c>false</c>, el cobro no imprime el ticket (VF-04).</summary>
+    public bool ImprimirTicket { get; init; } = true;
+
+    /// <summary>
+    /// Si es <c>false</c>, la venta se registra sin comprobante y sin validaciones fiscales (VF-06); se puede facturar
+    /// después con <c>IFiscalService.FacturarVentaAsync</c>.
+    /// </summary>
+    public bool Facturar { get; init; } = true;
 }

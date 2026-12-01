@@ -278,7 +278,11 @@ public class VentaService : IVentaService
 
         // 2b. Facturación electrónica (FE-31): solo rige si el comercio cargó su CUIT. Las validaciones fiscales se
         //     hacen ANTES de confirmar (FE-10, FE-20, FE-21): detectar en el mostrador un cobro que ARCA rechazaría.
-        var datosFiscales = await PrepararDatosFiscalesAsync(venta, turno, cliente, cancellationToken);
+        //     Con Facturar desmarcado (VF-06) no hay emisión que proteger: se omiten esas validaciones y la venta se
+        //     guarda igual que con la facturación inactiva.
+        var datosFiscales = dto.Facturar
+            ? await PrepararDatosFiscalesAsync(venta, turno, cliente, cancellationToken)
+            : null;
 
         // 3. Verificar el stock de TODOS los artículos antes de descontar cualquiera (RF-10).
         //    venta.Detalles ya agrupa en una sola línea los artículos repetidos del ticket.
@@ -361,7 +365,7 @@ public class VentaService : IVentaService
         if (datosFiscales is not null && comprobanteGuardado is not null)
         {
             var comprobanteEmitido = await EmitirSinFallarElCobroAsync(comprobanteGuardado, cancellationToken);
-            datosFiscalesTicket = ArmarDatosFiscalesTicket(
+            datosFiscalesTicket = FiscalService.ArmarDatosFiscalesTicket(
                 comprobanteEmitido,
                 datosFiscales.Receptor,
                 datosFiscales.CuitEmisor,
@@ -376,14 +380,17 @@ public class VentaService : IVentaService
             dto.Pagos,
             datosFiscalesTicket);
 
-        try
+        if (dto.ImprimirTicket)
         {
-            await _ticketPrinterService.ImprimirTicketVentaAsync(response, cancellationToken);
-        }
-        catch
-        {
-            // La venta ya está confirmada: una falla de la impresora no debe hacer creer al cajero que el cobro
-            // falló (y llevarlo a cobrar de nuevo). Mismo criterio que el recibo de cobranza.
+            try
+            {
+                await _ticketPrinterService.ImprimirTicketVentaAsync(response, cancellationToken);
+            }
+            catch
+            {
+                // La venta ya está confirmada: una falla de la impresora no debe hacer creer al cajero que el cobro
+                // falló (y llevarlo a cobrar de nuevo). Mismo criterio que el recibo de cobranza.
+            }
         }
 
         return response;
@@ -527,47 +534,22 @@ public class VentaService : IVentaService
     }
 
     /// <summary>
-    /// Lleva el comprobante recién guardado a su estado final sin poner en riesgo el cobro (FE-11, RF-17). La emisión
-    /// corre con el presupuesto de tiempo configurado; si se agota, si el usuario cancela o si falla por cualquier
-    /// otro motivo, la venta ya está confirmada y el comprobante queda donde lo dejó la emisión (la reserva del número
-    /// se guarda antes de enviar, FE-12), así que se relee su estado y se imprime el ticket que corresponda: la
-    /// factura si se autorizó, o el comprobante "No válido como factura" en cualquier otro caso. Nunca lanza.
+    /// Lleva el comprobante recién guardado a su estado final sin poner en riesgo el cobro (FE-11, RF-17): la venta ya
+    /// está confirmada, así que nada de lo que pase con ARCA puede hacerla fallar. Se imprime el ticket que corresponda
+    /// al estado en que haya quedado: la factura si se autorizó, o el comprobante "No válido como factura" en cualquier
+    /// otro caso. Nunca lanza.
     /// </summary>
-    private async Task<ComprobanteFiscalDto> EmitirSinFallarElCobroAsync(
+    private Task<ComprobanteFiscalDto> EmitirSinFallarElCobroAsync(
         ComprobanteFiscal comprobanteGuardado,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            using var presupuesto = new CancellationTokenSource(_presupuestoEmision.Duracion, _reloj);
-            using var enlazado = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, presupuesto.Token);
-
-            var emitido = await _fiscalService.EmitirAsync(comprobanteGuardado.IdVenta, enlazado.Token);
-            if (emitido is not null)
-            {
-                return emitido;
-            }
-        }
-        catch (Exception)
-        {
-            // Presupuesto agotado, cancelación del usuario o falla inesperada: contingencia. Aplicación no tiene dónde
-            // registrar el motivo; el comprobante guarda el de su último intento.
-        }
-
-        try
-        {
-            var actual = await _fiscalService.ObtenerPorVentaAsync(comprobanteGuardado.IdVenta, CancellationToken.None);
-            if (actual is not null)
-            {
-                return actual;
-            }
-        }
-        catch (Exception)
-        {
-            // Ni siquiera se pudo releer: se imprime con lo que se guardó al confirmar la venta.
-        }
-
-        return FiscalService.Mapear(comprobanteGuardado);
+        return EmisionFiscalAcotada.EmitirSinFallarAsync(
+            _fiscalService,
+            comprobanteGuardado.IdVenta,
+            FiscalService.Mapear(comprobanteGuardado),
+            _presupuestoEmision,
+            _reloj,
+            cancellationToken);
     }
 
     /// <summary>
@@ -592,42 +574,12 @@ public class VentaService : IVentaService
         }
 
         var comprobante = comprobantes[0];
-        return ArmarDatosFiscalesTicket(
+        return FiscalService.ArmarDatosFiscalesTicket(
             FiscalService.Mapear(comprobante),
             comprobante.Receptor,
             configuracion.CuitEmisor!,
             configuracion.CondicionFiscalEmisor,
             venta);
-    }
-
-    /// <summary>
-    /// Arma los datos fiscales del ticket (FE-22). El IVA contenido se recalcula con <see cref="DesgloseIva"/> sobre las
-    /// fotos inmutables de los renglones (FE-07) y con el tipo del comprobante: en la Factura C es cero.
-    /// </summary>
-    private static DatosFiscalesTicketDto ArmarDatosFiscalesTicket(
-        ComprobanteFiscalDto comprobante,
-        ReceptorFiscal receptor,
-        string cuitEmisor,
-        CondicionFiscalEmisorEnum condicionEmisor,
-        Venta venta)
-    {
-        var renglones = venta.Detalles
-            .Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem))
-            .ToList();
-        var desglose = DesgloseIva.Calcular(renglones, venta.Descuento, comprobante.TipoComprobante);
-
-        return new DatosFiscalesTicketDto
-        {
-            Comprobante = comprobante,
-            CuitEmisor = cuitEmisor,
-            CondicionFiscalEmisor = condicionEmisor,
-            ReceptorTipoDocumento = receptor.TipoDocumento,
-            ReceptorNumeroDocumento = receptor.NumeroDocumento,
-            ReceptorCondicionIva = receptor.CondicionIva,
-            IvaContenido = desglose.ImporteIva,
-            ImporteNetoGravado = desglose.ImporteNetoGravado,
-            ImporteExento = desglose.ImporteExento
-        };
     }
 
     private static VentaResponseDto ArmarResponse(

@@ -43,6 +43,18 @@ internal static class AutorizacionGerente
             cancellationToken);
     }
 
+    /// <summary>
+    /// Devuelve el actor si existe y está activo, sea cual sea su rol. Es la base del alcance por rol de la pantalla
+    /// Ventas (VF-13): cada servicio decide después qué puede hacer un actor que no es Gerente.
+    /// </summary>
+    public static Task<Usuario> ExigirActivoAsync(
+        IRepository<Usuario> usuarios,
+        int idActor,
+        CancellationToken cancellationToken)
+    {
+        return ExigirRolAsync(usuarios, idActor, _ => true, string.Empty, cancellationToken);
+    }
+
     private static async Task<Usuario> ExigirRolAsync(
         IRepository<Usuario> usuarios,
         int idActor,

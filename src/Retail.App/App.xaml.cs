@@ -220,6 +220,10 @@ public partial class App : System.Windows.Application
         services.AddTransient<Retail.App.ViewModels.Listas.ListasViewModel>();
         services.AddTransient<Retail.App.Views.Pages.ListasView>();
 
+        // Pantalla Ventas (Módulo 5.5, V5): mismos tiempos de vida que Listas y la Consola fiscal
+        services.AddTransient<Retail.App.ViewModels.Ventas.VentasViewModel>();
+        services.AddTransient<Retail.App.Views.Pages.VentasView>();
+
         // Consola Fiscal (Módulo 5.2, F5): solo el Gerente; sus servicios son Scoped, así que vive en el scope de la pantalla
         services.AddTransient<Retail.App.ViewModels.Fiscal.ConsolaFiscalViewModel>();
         services.AddTransient<Retail.App.Views.Pages.ConsolaFiscalView>();

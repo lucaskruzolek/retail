@@ -292,98 +292,6 @@
                            Foreground="{DynamicResource WarningForegroundBrush}" />
             </StackPanel>
         </Border>
-
-        <!-- Resultado fiscal de la última venta (FE-22), factura autorizada: no bloquea el mostrador; se cierra con la ✕ o al cobrar de nuevo. -->
-        <Border Background="{DynamicResource SuccessBackgroundBrush}"
-                BorderBrush="{DynamicResource SuccessBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="{StaticResource RadiusLg}"
-                Padding="16,8"
-                Margin="{StaticResource StackLg}">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding MostrarAvisoFiscal}" Value="True" />
-                                <Condition Binding="{Binding AvisoFiscalEsAdvertencia}" Value="False" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right"
-                        Command="{Binding CerrarAvisoFiscalCommand}"
-                        Style="{StaticResource BadgeCancelButtonStyle}"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        Focusable="False"
-                        ToolTip="Cerrar el aviso"
-                        AutomationProperties.Name="Cerrar aviso fiscal">
-                    <iconPacks:PackIconBoxIcons Kind="RegularX" Width="9" Height="9" />
-                </Button>
-                <iconPacks:PackIconBoxIcons Kind="RegularCheckCircle"
-                                            Width="16"
-                                            Height="16"
-                                            Margin="{StaticResource InlineMd}"
-                                            VerticalAlignment="Center"
-                                            Foreground="{DynamicResource SuccessForegroundBrush}" />
-                <TextBlock Text="{Binding AvisoFiscal}"
-                           Style="{StaticResource TextBlockBody}"
-                           VerticalAlignment="Center"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource SuccessForegroundBrush}" />
-            </DockPanel>
-        </Border>
-
-        <!-- Contingencia o rechazo (FE-22): la venta ya está registrada; el aviso dice qué hacer con la factura. -->
-        <Border Background="{DynamicResource WarningBackgroundBrush}"
-                BorderBrush="{DynamicResource WarningBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="{StaticResource RadiusLg}"
-                Padding="16,8"
-                Margin="{StaticResource StackLg}">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding MostrarAvisoFiscal}" Value="True" />
-                                <Condition Binding="{Binding AvisoFiscalEsAdvertencia}" Value="True" />
-                            </MultiDataTrigger.Conditions>
-                            <Setter Property="Visibility" Value="Visible" />
-                        </MultiDataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <DockPanel LastChildFill="True">
-                <Button DockPanel.Dock="Right"
-                        Command="{Binding CerrarAvisoFiscalCommand}"
-                        Style="{StaticResource BadgeCancelButtonStyle}"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        Focusable="False"
-                        ToolTip="Cerrar el aviso"
-                        AutomationProperties.Name="Cerrar aviso fiscal">
-                    <iconPacks:PackIconBoxIcons Kind="RegularX" Width="9" Height="9" />
-                </Button>
-                <iconPacks:PackIconBoxIcons Kind="RegularAlertTriangle"
-                                            Width="16"
-                                            Height="16"
-                                            Margin="{StaticResource InlineMd}"
-                                            VerticalAlignment="Center"
-                                            Foreground="{DynamicResource WarningForegroundBrush}" />
-                <TextBlock Text="{Binding AvisoFiscal}"
-                           Style="{StaticResource TextBlockBody}"
-                           VerticalAlignment="Center"
-                           TextWrapping="Wrap"
-                           Foreground="{DynamicResource WarningForegroundBrush}" />
-            </DockPanel>
-        </Border>
         </StackPanel>
 
         <!-- ============================================================= -->
@@ -608,6 +516,118 @@
                                Style="{StaticResource TextBlockBodySecondary}"
                                HorizontalAlignment="Center" />
                 </StackPanel>
+
+                <!-- AVISO FISCAL FLOTANTE (FE-22): superpuesto al pie del ticket, no ocupa lugar en la maquetación ni mueve la
+                     grilla. El ViewModel lo oculta al cumplirse su duración. -->
+                <Grid Grid.Row="1"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Bottom"
+                      MaxWidth="640"
+                      Margin="16">
+                <!-- Resultado fiscal de la última venta (FE-22), factura autorizada: se oculta solo; la ✕ lo cierra antes. -->
+                <Border Background="{DynamicResource SuccessBackgroundBrush}"
+                        BorderBrush="{DynamicResource SuccessBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusLg}"
+                        Padding="16,8">
+                    <Border.Effect>
+                        <DropShadowEffect Color="{StaticResource ElevationShadowColor}"
+                                          Opacity="0.18"
+                                          BlurRadius="16"
+                                          ShadowDepth="4"
+                                          Direction="270" />
+                    </Border.Effect>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding MostrarAvisoFiscal}" Value="True" />
+                                        <Condition Binding="{Binding AvisoFiscalEsAdvertencia}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right"
+                                Command="{Binding CerrarAvisoFiscalCommand}"
+                                Style="{StaticResource BadgeCancelButtonStyle}"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Focusable="False"
+                                ToolTip="Cerrar el aviso"
+                                AutomationProperties.Name="Cerrar aviso fiscal">
+                            <iconPacks:PackIconBoxIcons Kind="RegularX" Width="9" Height="9" />
+                        </Button>
+                        <iconPacks:PackIconBoxIcons Kind="RegularCheckCircle"
+                                                    Width="16"
+                                                    Height="16"
+                                                    Margin="{StaticResource InlineMd}"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{DynamicResource SuccessForegroundBrush}" />
+                        <TextBlock Text="{Binding AvisoFiscal}"
+                                   Style="{StaticResource TextBlockBody}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SuccessForegroundBrush}" />
+                    </DockPanel>
+                </Border>
+
+                <!-- Contingencia o rechazo (FE-22): la venta ya está registrada; el aviso dice qué hacer con la factura. -->
+                <Border Background="{DynamicResource WarningBackgroundBrush}"
+                        BorderBrush="{DynamicResource WarningBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusLg}"
+                        Padding="16,8">
+                    <Border.Effect>
+                        <DropShadowEffect Color="{StaticResource ElevationShadowColor}"
+                                          Opacity="0.18"
+                                          BlurRadius="16"
+                                          ShadowDepth="4"
+                                          Direction="270" />
+                    </Border.Effect>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding MostrarAvisoFiscal}" Value="True" />
+                                        <Condition Binding="{Binding AvisoFiscalEsAdvertencia}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right"
+                                Command="{Binding CerrarAvisoFiscalCommand}"
+                                Style="{StaticResource BadgeCancelButtonStyle}"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Focusable="False"
+                                ToolTip="Cerrar el aviso"
+                                AutomationProperties.Name="Cerrar aviso fiscal">
+                            <iconPacks:PackIconBoxIcons Kind="RegularX" Width="9" Height="9" />
+                        </Button>
+                        <iconPacks:PackIconBoxIcons Kind="RegularAlertTriangle"
+                                                    Width="16"
+                                                    Height="16"
+                                                    Margin="{StaticResource InlineMd}"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{DynamicResource WarningForegroundBrush}" />
+                        <TextBlock Text="{Binding AvisoFiscal}"
+                                   Style="{StaticResource TextBlockBody}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource WarningForegroundBrush}" />
+                    </DockPanel>
+                </Border>
+                </Grid>
             </Grid>
 
             <!-- ========================================================= -->

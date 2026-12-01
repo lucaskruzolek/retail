@@ -47,9 +47,13 @@ public class FiscalService : IFiscalService
     private readonly IRepository<Cliente> _clientes;
     private readonly IRepository<ConfiguracionComercial> _configuraciones;
     private readonly IRepository<Usuario> _usuarios;
+    private readonly IRepository<Terminal> _terminales;
     private readonly IComprobanteFiscalQueryService _consultas;
+    private readonly ITurnoQueryService _turnos;
+    private readonly ITerminalLocal _terminalLocal;
     private readonly IArcaClient _arca;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly PresupuestoEmisionFiscal _presupuestoEmision;
     private readonly TimeProvider _reloj;
 
     public FiscalService(
@@ -59,9 +63,13 @@ public class FiscalService : IFiscalService
         IRepository<Cliente> clientes,
         IRepository<ConfiguracionComercial> configuraciones,
         IRepository<Usuario> usuarios,
+        IRepository<Terminal> terminales,
         IComprobanteFiscalQueryService consultas,
+        ITurnoQueryService turnos,
+        ITerminalLocal terminalLocal,
         IArcaClient arca,
         IUnitOfWork unitOfWork,
+        PresupuestoEmisionFiscal presupuestoEmision,
         TimeProvider reloj)
     {
         _comprobantes = comprobantes ?? throw new ArgumentNullException(nameof(comprobantes));
@@ -70,9 +78,13 @@ public class FiscalService : IFiscalService
         _clientes = clientes ?? throw new ArgumentNullException(nameof(clientes));
         _configuraciones = configuraciones ?? throw new ArgumentNullException(nameof(configuraciones));
         _usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
+        _terminales = terminales ?? throw new ArgumentNullException(nameof(terminales));
         _consultas = consultas ?? throw new ArgumentNullException(nameof(consultas));
+        _turnos = turnos ?? throw new ArgumentNullException(nameof(turnos));
+        _terminalLocal = terminalLocal ?? throw new ArgumentNullException(nameof(terminalLocal));
         _arca = arca ?? throw new ArgumentNullException(nameof(arca));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _presupuestoEmision = presupuestoEmision ?? throw new ArgumentNullException(nameof(presupuestoEmision));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
     }
 
@@ -120,6 +132,174 @@ public class FiscalService : IFiscalService
         {
             var existentes = await _comprobantes.FindAsync(c => c.IdVenta == idVenta, cancellationToken);
             return existentes.Count == 0 ? null : Mapear(existentes[0]);
+        }
+        finally
+        {
+            _unitOfWork.DescartarCambios();
+        }
+    }
+
+    public async Task<ComprobanteFiscalDto?> FacturarVentaAsync(
+        int idActor,
+        int idVenta,
+        int? idClienteReceptor,
+        CancellationToken cancellationToken = default)
+    {
+        ComprobanteFiscalDto creado;
+        try
+        {
+            var actor = await AutorizacionGerente.ExigirActivoAsync(_usuarios, idActor, cancellationToken);
+            var venta = await _ventas.GetByIdWithIncludesAsync(idVenta, cancellationToken, v => v.Pagos)
+                ?? throw new DomainException($"No se encontró la venta {idVenta}.");
+            await ExigirAlcanceDelActorAsync(actor, venta, "facturar", cancellationToken);
+
+            var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+            if (configuracion is null || !configuracion.TieneDatosFiscales)
+            {
+                throw new DomainException("La facturación no está activa: cargue el CUIT del comercio en Ajustes.");
+            }
+
+            // FE-30: sin operación onerosa no hay nada que documentar.
+            if (venta.Total <= 0m)
+            {
+                throw new DomainException($"La venta N.º {idVenta} no tiene importe: no se factura.");
+            }
+
+            // La consulta previa da el mensaje claro del caso normal; el índice único de IdVenta es la garantía final
+            // cuando dos terminales facturan a la vez (R-1).
+            var existentes = await _comprobantes.FindAsync(c => c.IdVenta == idVenta, cancellationToken);
+            if (existentes.Count > 0)
+            {
+                throw VentaYaFacturada(idVenta);
+            }
+
+            var cliente = await ObtenerReceptorAsync(venta, idClienteReceptor, cancellationToken);
+            ReglasComprobanteFiscal.ExigirIdentificacionDelReceptor(
+                configuracion.CondicionFiscalEmisor,
+                venta.Total,
+                configuracion.TopeConsumidorFinalAnonimo,
+                cliente);
+
+            var receptor = cliente is null ? ReceptorFiscal.ConsumidorFinalAnonimo() : ReceptorFiscal.Desde(cliente);
+            var tipo = ReglasComprobanteFiscal.DeterminarTipo(configuracion.CondicionFiscalEmisor, receptor.CondicionIva);
+            int puntoVenta = await ObtenerPuntoVentaDeLaTerminalLocalAsync(cancellationToken);
+
+            // VF-09: la venta no se toca. El receptor vive en el comprobante, como foto.
+            var comprobante = ComprobanteFiscal.Crear(idVenta, tipo, puntoVenta, receptor, venta.Total);
+            await _comprobantes.AddAsync(comprobante, cancellationToken);
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (RestriccionDeUnicidadException)
+            {
+                // Otra terminal facturó la misma venta entre la consulta y el guardado.
+                throw VentaYaFacturada(idVenta);
+            }
+
+            creado = Mapear(comprobante);
+        }
+        finally
+        {
+            _unitOfWork.DescartarCambios();
+        }
+
+        // VF-07: mismo camino y mismo presupuesto de tiempo que el cobro. Si ARCA falla, el comprobante queda
+        // pendiente o incierto para la Consola Fiscal y acá se devuelve su estado actual.
+        return await EmisionFiscalAcotada.EmitirSinFallarAsync(
+            this,
+            idVenta,
+            creado,
+            _presupuestoEmision,
+            _reloj,
+            cancellationToken);
+    }
+
+    public async Task<FacturaPdfDto> ObtenerFacturaPdfAsync(
+        int idActor,
+        int idVenta,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var actor = await AutorizacionGerente.ExigirActivoAsync(_usuarios, idActor, cancellationToken);
+            var venta = await _ventas.GetByIdWithIncludesAsync(idVenta, cancellationToken, v => v.Detalles, v => v.Pagos)
+                ?? throw new DomainException($"No se encontró la venta {idVenta}.");
+            await ExigirAlcanceDelActorAsync(actor, venta, "descargar la factura de", cancellationToken);
+
+            var comprobantes = await _comprobantes.FindAsync(c => c.IdVenta == idVenta, cancellationToken);
+            if (comprobantes.Count == 0 || !comprobantes[0].EstaAutorizado)
+            {
+                throw new DomainException($"La venta N.º {idVenta} no tiene una factura autorizada para descargar.");
+            }
+
+            var comprobante = comprobantes[0];
+            var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+            if (configuracion is null || !configuracion.TieneDatosFiscales || !configuracion.TieneDatosEmisorCompletos)
+            {
+                throw new DomainException("Complete los datos del emisor en Ajustes para descargar la factura.");
+            }
+
+            var emisor = new EmisorFacturaDto
+            {
+                RazonSocial = configuracion.RazonSocialEmisor!,
+                DomicilioComercial = configuracion.DomicilioComercialEmisor!,
+                Cuit = configuracion.CuitEmisor!,
+                CondicionFiscal = configuracion.CondicionFiscalEmisor,
+                IngresosBrutos = configuracion.IngresosBrutosEmisor!,
+                InicioActividades = configuracion.InicioActividadesEmisor!.Value
+            };
+
+            var receptor = await ArmarReceptorFacturaAsync(comprobante.Receptor, cancellationToken);
+            var comprobanteDto = Mapear(comprobante);
+
+            // Los artículos dados de baja también cuentan: la venta ya los incluyó.
+            var idsArticulos = venta.Detalles.Select(d => d.IdArticulo).Distinct().ToList();
+            var articulos = (await _articulos.FindAsync(a => idsArticulos.Contains(a.Id), includeDeleted: true, cancellationToken))
+                .ToDictionary(a => a.Id);
+
+            // En la Factura C no se discrimina IVA: los renglones llevan solo el precio final.
+            bool discriminaIva = comprobante.TipoComprobante != TipoComprobanteFiscalEnum.FacturaC;
+            var renglones = venta.Detalles
+                .Select(d => ArmarRenglonFactura(d, articulos.GetValueOrDefault(d.IdArticulo), discriminaIva))
+                .ToList();
+
+            var desglose = DesgloseIva.Calcular(
+                venta.Detalles.Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem)).ToList(),
+                venta.Descuento,
+                comprobante.TipoComprobante);
+
+            return new FacturaPdfDto
+            {
+                Emisor = emisor,
+                Comprobante = comprobanteDto,
+                Receptor = receptor,
+                CondicionVenta = venta.TotalCuentaCorriente > 0m
+                    ? CondicionVentaFacturaEnum.CuentaCorriente
+                    : CondicionVentaFacturaEnum.Contado,
+                Renglones = renglones,
+                Subtotal = venta.Subtotal,
+                Descuento = venta.Descuento,
+                Total = venta.Total,
+                ImporteNetoGravado = desglose.ImporteNetoGravado,
+                ImporteExento = desglose.ImporteExento,
+                ImporteIva = desglose.ImporteIva,
+                Alicuotas = desglose.Alicuotas
+                    .Select(a => new AlicuotaFacturaDto
+                    {
+                        AlicuotaPorcentaje = ReglasComprobanteFiscal.PorcentajeIva(a.Tratamiento) * 100m,
+                        ImporteNetoGravado = a.BaseImponible,
+                        ImporteIva = a.Importe
+                    })
+                    .ToList(),
+                DatosQr = ArmarDatosFiscalesTicket(
+                    comprobanteDto,
+                    comprobante.Receptor,
+                    configuracion.CuitEmisor!,
+                    configuracion.CondicionFiscalEmisor,
+                    venta)
+            };
         }
         finally
         {
@@ -231,6 +411,123 @@ public class FiscalService : IFiscalService
     public Task<bool> VerificarServicioAsync(CancellationToken cancellationToken = default)
     {
         return _arca.VerificarSaludAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Alcance por rol (VF-13): el Gerente opera sobre cualquier venta; los demás roles, solo sobre las del turno abierto
+    /// de la terminal de esta PC. La regla vive acá y no solo en la vista: ocultar un botón no es un control de acceso.
+    /// </summary>
+    private async Task ExigirAlcanceDelActorAsync(
+        Usuario actor,
+        Venta venta,
+        string accion,
+        CancellationToken cancellationToken)
+    {
+        if (actor.EsGerente())
+        {
+            return;
+        }
+
+        var turno = _terminalLocal.IdTerminal is int idTerminal
+            ? await _turnos.ObtenerAbiertoDeTerminalAsync(idTerminal, cancellationToken)
+            : null;
+
+        if (turno is null || turno.IdTurno != venta.IdTurno)
+        {
+            throw new OperacionNoAutorizadaException(
+                $"Solo puede {accion} las ventas del turno abierto de esta terminal. Pida a un Gerente que lo haga.");
+        }
+    }
+
+    /// <summary>
+    /// El cliente que figura como receptor de la factura posterior (VF-08, VF-10). Con un pago en cuenta corriente el
+    /// receptor es siempre el cliente de la venta: facturarle a otro una deuda que está en la cuenta de un cliente
+    /// confunde la cobranza. Si no, vale el elegido; sin elección, el cliente de la venta; sin ninguno, consumidor final.
+    /// </summary>
+    private async Task<Cliente?> ObtenerReceptorAsync(Venta venta, int? idClienteReceptor, CancellationToken cancellationToken)
+    {
+        if (venta.TotalCuentaCorriente > 0m && idClienteReceptor is not null && idClienteReceptor != venta.IdCliente)
+        {
+            throw new DomainException(
+                "La venta tiene un pago en cuenta corriente: la factura debe emitirse al cliente de la venta.");
+        }
+
+        if (idClienteReceptor is int idElegido)
+        {
+            return await _clientes.GetByIdAsync(idElegido, includeDeleted: false, cancellationToken)
+                ?? throw new DomainException($"No se encontró ningún cliente activo con el identificador {idElegido}.");
+        }
+
+        // El cliente de la venta pudo darse de baja después de comprar: sus datos fiscales siguen valiendo.
+        return venta.IdCliente is int idCliente
+            ? await _clientes.GetByIdAsync(idCliente, includeDeleted: true, cancellationToken)
+            : null;
+    }
+
+    /// <summary>
+    /// Punto de venta de la terminal desde la que se factura (VF-12), no el de la terminal de la venta: el número se
+    /// reserva en la base (FE-12), así que no depende del sidecar de la terminal original.
+    /// </summary>
+    private async Task<int> ObtenerPuntoVentaDeLaTerminalLocalAsync(CancellationToken cancellationToken)
+    {
+        var idTerminal = _terminalLocal.IdTerminal
+            ?? throw new DomainException("Esta PC no está activada como terminal. Pida a un Gerente que la active antes de facturar.");
+
+        var terminal = await _terminales.GetByIdAsync(idTerminal, cancellationToken)
+            ?? throw new DomainException("Esta PC no está activada como terminal: la terminal registrada ya no existe. Pida a un Gerente que la active de nuevo.");
+
+        return terminal.PuntoVenta ?? throw new TerminalSinPuntoVentaException(terminal.Nombre);
+    }
+
+    private static DomainException VentaYaFacturada(int idVenta)
+    {
+        return new DomainException($"La venta N.º {idVenta} ya tiene comprobante fiscal.");
+    }
+
+    /// <summary>
+    /// Receptor del PDF: el documento y la condición salen del comprobante (la foto que se informó a ARCA); el nombre y
+    /// el domicilio, del cliente con ese documento si existe (la factura puede haber salido a otro cliente que el de la
+    /// venta, VF-09).
+    /// </summary>
+    private async Task<ReceptorFacturaDto> ArmarReceptorFacturaAsync(ReceptorFiscal receptor, CancellationToken cancellationToken)
+    {
+        Cliente? cliente = null;
+        if (receptor.TipoDocumento is TipoDocumentoEnum tipoDocumento && receptor.NumeroDocumento is string numero)
+        {
+            var coincidencias = await _clientes.FindAsync(
+                c => c.TipoDocumento == tipoDocumento && c.NumeroDocumento == numero,
+                includeDeleted: true,
+                cancellationToken);
+            cliente = coincidencias.Count > 0 ? coincidencias[0] : null;
+        }
+
+        return new ReceptorFacturaDto
+        {
+            Nombre = cliente?.RazonSocialONombre ?? "Consumidor Final",
+            DomicilioFiscal = cliente?.DomicilioFiscal,
+            TipoDocumento = receptor.TipoDocumento,
+            NumeroDocumento = receptor.NumeroDocumento,
+            CondicionIva = receptor.CondicionIva
+        };
+    }
+
+    private static RenglonFacturaDto ArmarRenglonFactura(DetalleVenta detalle, Articulo? articulo, bool discriminaIva)
+    {
+        decimal alicuota = ReglasComprobanteFiscal.PorcentajeIva(detalle.TratamientoIva);
+        decimal divisor = discriminaIva ? 1m + alicuota : 1m;
+
+        return new RenglonFacturaDto
+        {
+            Codigo = articulo?.CodigoBarras,
+            Descripcion = articulo?.Descripcion ?? $"Artículo {detalle.IdArticulo}",
+            Cantidad = detalle.Cantidad,
+            PrecioUnitario = detalle.PrecioUnitario,
+            TratamientoIva = detalle.TratamientoIva,
+            AlicuotaPorcentaje = discriminaIva ? alicuota * 100m : 0m,
+            Importe = detalle.SubtotalItem,
+            PrecioUnitarioSinIva = ReglasMonetarias.Redondear(detalle.PrecioUnitario / divisor),
+            ImporteSinIva = ReglasMonetarias.Redondear(detalle.SubtotalItem / divisor)
+        };
     }
 
     /// <summary>
@@ -633,6 +930,37 @@ public class FiscalService : IFiscalService
     private DateTime AhoraUtc()
     {
         return _reloj.GetUtcNow().UtcDateTime;
+    }
+
+    /// <summary>
+    /// Arma los datos fiscales del ticket (FE-22). El IVA contenido se recalcula con <see cref="DesgloseIva"/> sobre las
+    /// fotos inmutables de los renglones (FE-07) y con el tipo del comprobante: en la Factura C es cero. Lo comparten
+    /// el cobro, la reimpresión y la factura en PDF.
+    /// </summary>
+    internal static DatosFiscalesTicketDto ArmarDatosFiscalesTicket(
+        ComprobanteFiscalDto comprobante,
+        ReceptorFiscal receptor,
+        string cuitEmisor,
+        CondicionFiscalEmisorEnum condicionEmisor,
+        Venta venta)
+    {
+        var renglones = venta.Detalles
+            .Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem))
+            .ToList();
+        var desglose = DesgloseIva.Calcular(renglones, venta.Descuento, comprobante.TipoComprobante);
+
+        return new DatosFiscalesTicketDto
+        {
+            Comprobante = comprobante,
+            CuitEmisor = cuitEmisor,
+            CondicionFiscalEmisor = condicionEmisor,
+            ReceptorTipoDocumento = receptor.TipoDocumento,
+            ReceptorNumeroDocumento = receptor.NumeroDocumento,
+            ReceptorCondicionIva = receptor.CondicionIva,
+            IvaContenido = desglose.ImporteIva,
+            ImporteNetoGravado = desglose.ImporteNetoGravado,
+            ImporteExento = desglose.ImporteExento
+        };
     }
 
     /// <summary>Proyección del comprobante a su DTO; la comparte <c>VentaService</c> para armar el ticket.</summary>
