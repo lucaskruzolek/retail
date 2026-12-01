@@ -33,6 +33,7 @@ public class PosViewModelTests
     private readonly IClienteService _clienteServiceMock;
     private readonly IListaService _listaServiceMock;
     private readonly IListaDialogService _listaDialogMock;
+    private readonly IAvisoFlotanteService _avisosMock = Substitute.For<IAvisoFlotanteService>();
 
     public PosViewModelTests()
     {
@@ -94,7 +95,8 @@ public class PosViewModelTests
             _clienteServiceMock,
             _listaServiceMock,
             _listaDialogMock,
-            estadoMantenimiento: estadoMantenimiento);
+            estadoMantenimiento: estadoMantenimiento,
+            avisos: _avisosMock);
     }
 
     [Fact]
@@ -1984,7 +1986,7 @@ public class PosViewModelTests
             Arg.Any<CancellationToken>());
         viewModel.ListaCargada.Should().Be(new ListaCargada(30, "3.º grado", ListaGuardada(30, "3.º grado").FechaModificacion));
         viewModel.Items.Should().HaveCount(2, "el ticket no se limpia al guardar la lista");
-        _listaDialogMock.Received(1).MostrarInformacion("Lista guardada", Arg.Is<string>(m => m.Contains("3.º grado")));
+        _avisosMock.Received(1).Mostrar(Arg.Is<string>(m => m.Contains("3.º grado")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -2026,7 +2028,7 @@ public class PosViewModelTests
         viewModel.GuardarComoListaCommand.Execute(null);
 
         viewModel.ListaCargada.Should().BeNull();
-        _listaDialogMock.DidNotReceiveWithAnyArgs().MostrarInformacion(default!, default!);
+        _avisosMock.DidNotReceiveWithAnyArgs().Mostrar(default!, default, default);
     }
 
     [Fact]

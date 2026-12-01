@@ -453,9 +453,10 @@ public class VentasViewModelTests : IDisposable
         await viewModel.FacturarCommand.ExecuteAsync(fila);
 
         // Assert
-        _dialogo.Received(1).MostrarInformacion(
-            "Factura emitida",
-            Arg.Is<string>(m => m.Contains("Factura B 00003-00000127") && m.Contains("74123456789012")));
+        _dialogo.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.Contains("Factura B 00003-00000127") && m.Contains("74123456789012")),
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -525,7 +526,7 @@ public class VentasViewModelTests : IDisposable
         _dialogo.Received(1).MostrarAlerta(
             "Factura pendiente",
             Arg.Is<string>(m => m.Contains("quedó con la factura pendiente") && m.Contains("Consola fiscal")));
-        _dialogo.DidNotReceive().MostrarInformacion(Arg.Any<string>(), Arg.Any<string>());
+        _dialogo.DidNotReceiveWithAnyArgs().MostrarAviso(default!, default, default);
     }
 
     [Fact]
@@ -632,7 +633,7 @@ public class VentasViewModelTests : IDisposable
 
         // Assert
         await _exportador.Received(1).ExportarAsync(factura, @"C:\Facturas\factura.pdf", Arg.Any<CancellationToken>());
-        _dialogo.Received(1).MostrarInformacion("Factura guardada", Arg.Is<string>(m => m.Contains(@"C:\Facturas\factura.pdf")));
+        _dialogo.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains(@"C:\Facturas\factura.pdf")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -701,7 +702,7 @@ public class VentasViewModelTests : IDisposable
 
         // Assert
         await _ventas.Received(1).ReimprimirTicketAsync(5240, Arg.Any<CancellationToken>());
-        _dialogo.Received(1).MostrarInformacion("Ticket reimpreso", Arg.Any<string>());
+        _dialogo.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]

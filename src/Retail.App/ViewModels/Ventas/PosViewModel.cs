@@ -48,6 +48,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     private readonly IEstadoMantenimiento _estadoMantenimiento;
     private readonly IConfiguracionComercialService? _configuracionComercial;
     private readonly ILogger<PosViewModel> _logger;
+    private readonly IAvisoFlotanteService _avisos;
 
     private static readonly TimeSpan EsperaBusqueda = TimeSpan.FromMilliseconds(180);
 
@@ -115,30 +116,6 @@ public partial class PosViewModel : ObservableObject, IDisposable
     /// </summary>
     [ObservableProperty]
     private string _textoCobroEnCurso = string.Empty;
-
-    /// <summary>
-    /// Aviso no bloqueante del resultado fiscal de la última venta (FE-22): confirmación de la factura o contingencia.
-    /// Sobrevive al vaciado del ticket y se oculta solo al cumplirse su duración; también se puede cerrar antes con la ✕, y
-    /// el próximo cobro lo reemplaza.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MostrarAvisoFiscal))]
-    private string _avisoFiscal = string.Empty;
-
-    /// <summary>El aviso fiscal es una contingencia o un rechazo (franja de advertencia) y no una factura autorizada.</summary>
-    [ObservableProperty]
-    private bool _avisoFiscalEsAdvertencia;
-
-    public bool MostrarAvisoFiscal => AvisoFiscal.Length > 0;
-
-    /// <summary>Tiempo en pantalla del aviso de factura autorizada antes de ocultarse solo.</summary>
-    public TimeSpan DuracionAvisoFiscal { get; set; } = TimeSpan.FromSeconds(5);
-
-    /// <summary>Tiempo en pantalla de una contingencia o un rechazo: es un texto más largo y pide una acción.</summary>
-    public TimeSpan DuracionAvisoFiscalAdvertencia { get; set; } = TimeSpan.FromSeconds(12);
-
-    /// <summary>Cancela la cuenta regresiva del aviso visible, para que no oculte el aviso de una venta posterior.</summary>
-    private CancellationTokenSource? _cierreAvisoFiscal;
 
     /// <summary>Espera tras la cual el cobro en curso pasa a decir "Autorizando con ARCA…".</summary>
     public TimeSpan EsperaTextoAutorizacion { get; set; } = TimeSpan.FromSeconds(1);
@@ -261,7 +238,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
         IListaDialogService listaDialogService,
         ILogger<PosViewModel>? logger = null,
         IEstadoMantenimiento? estadoMantenimiento = null,
-        IConfiguracionComercialService? configuracionComercial = null)
+        IConfiguracionComercialService? configuracionComercial = null,
+        IAvisoFlotanteService? avisos = null)
     {
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _cajaService = cajaService ?? throw new ArgumentNullException(nameof(cajaService));
@@ -275,6 +253,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
         _listaService = listaService ?? throw new ArgumentNullException(nameof(listaService));
         _listaDialogService = listaDialogService ?? throw new ArgumentNullException(nameof(listaDialogService));
         _logger = logger ?? NullLogger<PosViewModel>.Instance;
+        _avisos = avisos ?? new AvisoFlotanteService();
         _configuracionComercial = configuracionComercial;
 
         // Sin estado inyectado (pruebas de otras áreas) se asume que no hay mantenimiento programado.
@@ -609,7 +588,6 @@ public partial class PosViewModel : ObservableObject, IDisposable
             }
 
             IsBusy = true;
-            CerrarAvisoFiscal();
             var crearVentaDto = new CrearVentaDto
             {
                 IdTurno = turno.IdTurno,
@@ -758,41 +736,26 @@ public partial class PosViewModel : ObservableObject, IDisposable
         switch (comprobante.Estado)
         {
             case EstadoComprobanteFiscalEnum.Autorizado:
-                AvisoFiscalEsAdvertencia = false;
-                AvisoFiscal = $"{NombreDelTipo(comprobante.TipoComprobante)} N.º {comprobante.NumeroFormateado} · CAE {comprobante.Cae}";
+                _avisos.Mostrar(
+                    $"{NombreDelTipo(comprobante.TipoComprobante)} N.º {comprobante.NumeroFormateado} · CAE {comprobante.Cae}",
+                    TipoAvisoFlotanteEnum.Exito);
                 break;
 
             case EstadoComprobanteFiscalEnum.Rechazado:
                 var motivo = string.IsNullOrWhiteSpace(comprobante.MotivoUltimoError)
                     ? "sin motivo informado"
                     : comprobante.MotivoUltimoError.Trim().TrimEnd('.');
-                AvisoFiscalEsAdvertencia = true;
-                AvisoFiscal = $"ARCA rechazó el comprobante: {motivo}. Corrija los datos del cliente y reintente desde la Consola Fiscal.";
+                _avisos.Mostrar(
+                    $"ARCA rechazó el comprobante: {motivo}. Corrija los datos del cliente y reintente desde la Consola Fiscal.",
+                    TipoAvisoFlotanteEnum.Advertencia);
                 break;
 
             default:
-                AvisoFiscalEsAdvertencia = true;
-                AvisoFiscal = "La venta se registró. ARCA no respondió: se imprimió un comprobante no válido como factura " +
-                    "y la factura se emitirá desde la Consola Fiscal.";
+                _avisos.Mostrar(
+                    "La venta se registró. ARCA no respondió: se imprimió un comprobante no válido como factura " +
+                    "y la factura se emitirá desde la Consola Fiscal.",
+                    TipoAvisoFlotanteEnum.Advertencia);
                 break;
-        }
-
-        _ = OcultarAvisoFiscalTrasEsperaAsync(
-            AvisoFiscalEsAdvertencia ? DuracionAvisoFiscalAdvertencia : DuracionAvisoFiscal);
-    }
-
-    private async Task OcultarAvisoFiscalTrasEsperaAsync(TimeSpan espera)
-    {
-        using var cancelacion = new CancellationTokenSource();
-        _cierreAvisoFiscal = cancelacion;
-        try
-        {
-            await Task.Delay(espera, cancelacion.Token);
-            CerrarAvisoFiscal();
-        }
-        catch (OperationCanceledException)
-        {
-            // El aviso se cerró antes (con la ✕, con otro cobro o al liberar el ViewModel): no queda nada que ocultar.
         }
     }
 
@@ -803,14 +766,6 @@ public partial class PosViewModel : ObservableObject, IDisposable
         TipoComprobanteFiscalEnum.FacturaC => "Factura C",
         _ => "Comprobante"
     };
-
-    [RelayCommand]
-    public void CerrarAvisoFiscal()
-    {
-        _cierreAvisoFiscal?.Cancel();
-        _cierreAvisoFiscal = null;
-        AvisoFiscal = string.Empty;
-    }
 
     /// <summary>
     /// PE-18: cobrar un presupuesto <b>vigente</b> a un cliente distinto de aquel para el que se emitió pide confirmación,
@@ -1208,10 +1163,10 @@ public partial class PosViewModel : ObservableObject, IDisposable
             ListaCargada = new ListaCargada(guardada.IdLista, guardada.Nombre, guardada.FechaModificacion);
         }
 
-        _listaDialogService.MostrarInformacion(
-            "Lista guardada",
+        _avisos.Mostrar(
             $"La lista «{guardada.Nombre}» quedó guardada con {renglones.Count} " +
-            (renglones.Count == 1 ? "artículo." : "artículos."));
+            (renglones.Count == 1 ? "artículo." : "artículos."),
+            TipoAvisoFlotanteEnum.Exito);
     }
 
     /// <summary>
@@ -1601,7 +1556,6 @@ public partial class PosViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _estadoMantenimiento.Cambio -= OnMantenimientoCambio;
-        CerrarAvisoFiscal();
         _accesoDatos.Dispose();
         GC.SuppressFinalize(this);
     }

@@ -19,13 +19,16 @@ public class ListaDialogService : IListaDialogService
     private readonly ICurrentUserSession _sesion;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ListaDialogService> _logger;
+    private readonly IAvisoFlotanteService _avisos;
 
     public ListaDialogService(
         IListaService listaService,
         IVentaService ventaService,
         ICurrentUserSession sesion,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IAvisoFlotanteService avisos)
     {
+        _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
         _listaService = listaService ?? throw new ArgumentNullException(nameof(listaService));
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _sesion = sesion ?? throw new ArgumentNullException(nameof(sesion));
@@ -116,6 +119,11 @@ public class ListaDialogService : IListaDialogService
         var propietario = System.Windows.Application.Current?.MainWindow is { IsVisible: true } ventana ? ventana : null;
 
         return dialogo.ShowDialog(propietario) == true ? dialogo.FileName : null;
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)

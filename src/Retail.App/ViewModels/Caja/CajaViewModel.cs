@@ -176,7 +176,7 @@ public partial class CajaViewModel : ObservableObject, IDisposable
                 TurnoActivo = await _cajaService.AbrirTurnoAsync(dto);
                 TieneTurnoActivo = true;
 
-                _dialogService.MostrarInformacion("Caja", "Turno abierto exitosamente.");
+                _dialogService.MostrarAviso("Turno abierto exitosamente.", TipoAvisoFlotanteEnum.Exito);
             }
             catch (Exception ex)
             {
@@ -199,7 +199,7 @@ public partial class CajaViewModel : ObservableObject, IDisposable
             try
             {
                 TurnoActivo = await _cajaService.RegistrarMovimientoAsync(dto with { IdUsuario = idUsuario });
-                _dialogService.MostrarInformacion("Caja", "Movimiento registrado correctamente.");
+                _dialogService.MostrarAviso("Movimiento registrado correctamente.", TipoAvisoFlotanteEnum.Exito);
             }
             catch (Exception ex)
             {

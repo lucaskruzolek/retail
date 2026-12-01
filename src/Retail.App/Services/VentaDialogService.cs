@@ -16,10 +16,12 @@ namespace Retail.App.Services;
 public class VentaDialogService : IVentaDialogService
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly IAvisoFlotanteService _avisos;
 
-    public VentaDialogService(IServiceProvider serviceProvider)
+    public VentaDialogService(IServiceProvider serviceProvider, IAvisoFlotanteService avisos)
     {
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+        _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
     }
 
     public Task<ResultadoCobro?> MostrarCobroModalAsync(
@@ -94,6 +96,11 @@ public class VentaDialogService : IVentaDialogService
         var propietario = System.Windows.Application.Current?.MainWindow is { IsVisible: true } ventana ? ventana : null;
 
         return dialogo.ShowDialog(propietario) == true ? dialogo.FileName : null;
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)

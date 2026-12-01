@@ -14,10 +14,12 @@ namespace Retail.App.Services;
 public class UsuarioDialogService : IUsuarioDialogService
 {
     private readonly ILogger<UsuarioDialogService> _logger;
+    private readonly IAvisoFlotanteService _avisos;
 
-    public UsuarioDialogService(ILogger<UsuarioDialogService>? logger = null)
+    public UsuarioDialogService(ILogger<UsuarioDialogService>? logger = null, IAvisoFlotanteService? avisos = null)
     {
         _logger = logger ?? NullLogger<UsuarioDialogService>.Instance;
+        _avisos = avisos ?? new AvisoFlotanteService();
     }
 
     public bool Confirmar(string titulo, string mensaje)
@@ -40,6 +42,11 @@ public class UsuarioDialogService : IUsuarioDialogService
             titulo,
             MessageBoxButton.OK,
             MessageBoxImage.Error);
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)

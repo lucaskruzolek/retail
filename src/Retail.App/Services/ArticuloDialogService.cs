@@ -18,13 +18,16 @@ public class ArticuloDialogService : IArticuloDialogService
 {
     private readonly IServiceProvider? _serviceProvider;
     private readonly ILogger<ArticuloDialogService> _logger;
+    private readonly IAvisoFlotanteService _avisos;
 
     public ArticuloDialogService(
         IServiceProvider? serviceProvider = null,
-        ILogger<ArticuloDialogService>? logger = null)
+        ILogger<ArticuloDialogService>? logger = null,
+        IAvisoFlotanteService? avisos = null)
     {
         _serviceProvider = serviceProvider;
         _logger = logger ?? NullLogger<ArticuloDialogService>.Instance;
+        _avisos = avisos ?? new AvisoFlotanteService();
     }
 
     public bool Confirmar(string titulo, string mensaje)
@@ -47,6 +50,11 @@ public class ArticuloDialogService : IArticuloDialogService
             titulo,
             MessageBoxButton.OK,
             MessageBoxImage.Error);
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)

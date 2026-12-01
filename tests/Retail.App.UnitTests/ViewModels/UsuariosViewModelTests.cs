@@ -159,7 +159,7 @@ public class UsuariosViewModelTests : IDisposable
 
         // Assert
         await _usuarioService.Received(1).RegistrarUsuarioAsync(IdActor, dto, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Operación Exitosa", Arg.Is<string>(s => s.Contains("nuevo")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(s => s.Contains("nuevo")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
         _sut.Usuarios.Should().Contain(u => u.IdUsuario == 5);
     }
 
@@ -244,7 +244,7 @@ public class UsuariosViewModelTests : IDisposable
 
         // Assert
         await _usuarioService.Received(1).ModificarUsuarioAsync(IdActor, modDto, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Operación Exitosa", Arg.Is<string>(s => s.Contains("Juan Modificado")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(s => s.Contains("Juan Modificado")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -320,7 +320,7 @@ public class UsuariosViewModelTests : IDisposable
         await _sut.BajaUsuarioCommand.ExecuteAsync(usuarioInactivo);
 
         // Assert
-        _dialogService.Received(1).MostrarInformacion("Aviso", Arg.Is<string>(s => s.Contains("ya se encuentra dado de baja")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(s => s.Contains("ya se encuentra dado de baja")), TipoAvisoFlotanteEnum.Informacion, Arg.Any<TimeSpan?>());
         _dialogService.DidNotReceive().Confirmar(Arg.Any<string>(), Arg.Any<string>());
         await _usuarioService.DidNotReceive().BajaUsuarioAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
@@ -362,7 +362,7 @@ public class UsuariosViewModelTests : IDisposable
 
         // Assert
         await _usuarioService.Received(1).CambiarPasswordAsync(Arg.Any<int>(), dto, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Contraseña Actualizada", Arg.Is<string>(s => s.Contains("cajero")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(s => s.Contains("cajero")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -494,7 +494,7 @@ public class UsuariosViewModelTests : IDisposable
         // Assert
         await _usuarioService.Received(1).DesbloquearUsuarioAsync(IdActor, bloqueada.IdUsuario, Arg.Any<CancellationToken>());
         await _usuarioService.Received(1).ListarUsuariosAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Cuenta Desbloqueada", Arg.Any<string>());
+        _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
         _sut.IsBusy.Should().BeFalse();
     }
 

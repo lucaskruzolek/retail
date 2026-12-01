@@ -1491,6 +1491,56 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void AvisosFlotantesHost_InstanciacionEnHiloSTAConAvisos_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                var control = new AvisosFlotantesHost
+                {
+                    Avisos = new[]
+                    {
+                        new Retail.App.Services.AvisoFlotante("Factura C guardada", Retail.App.Services.TipoAvisoFlotanteEnum.Exito),
+                        new Retail.App.Services.AvisoFlotante("Seleccione un artículo", Retail.App.Services.TipoAvisoFlotanteEnum.Advertencia),
+                        new Retail.App.Services.AvisoFlotante("Presupuesto impreso", Retail.App.Services.TipoAvisoFlotanteEnum.Informacion)
+                    }
+                };
+                control.Measure(new System.Windows.Size(800, 400));
+                control.Arrange(new System.Windows.Rect(0, 0, 800, 400));
+                control.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de AvisosFlotantesHost debe resolverse sin errores");
+    }
+
+    [Fact]
+    public void AvisosFlotantesHost_SinAvisos_NoOcupaLugar()
+    {
+        // Arrange
+        System.Windows.Size? tamanoDeseado = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var control = new AvisosFlotantesHost { Avisos = Array.Empty<Retail.App.Services.AvisoFlotante>() };
+            control.Measure(new System.Windows.Size(800, 400));
+            tamanoDeseado = control.DesiredSize;
+        });
+
+        // Assert: un aviso flotante no debe empujar ni reservar espacio en la página cuando no hay nada que mostrar
+        tamanoDeseado.Should().Be(new System.Windows.Size(0, 0));
+    }
+
+    [Fact]
     public void SelectorRangoFecha_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
     {
         // Arrange

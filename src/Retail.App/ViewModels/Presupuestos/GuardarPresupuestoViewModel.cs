@@ -227,9 +227,9 @@ public partial class GuardarPresupuestoViewModel : ObservableObject
         {
             if (await _acceso.EjecutarOperacionEnFilaAsync(token => _presupuestoService.ImprimirAsync(idPresupuesto, token)))
             {
-                _dialogService.MostrarInformacion(
-                    "Presupuesto impreso",
-                    $"Se envió el presupuesto N.º {PresentacionPresupuesto.FormatearNumero(idPresupuesto)} a la impresora de tickets.");
+                _dialogService.MostrarAviso(
+                    $"Se envió el presupuesto N.º {PresentacionPresupuesto.FormatearNumero(idPresupuesto)} a la impresora de tickets.",
+                    TipoAvisoFlotanteEnum.Exito);
             }
         }
         catch (Exception ex)

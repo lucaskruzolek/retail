@@ -249,7 +249,9 @@ public partial class DetallePresupuestoViewModel : ObservableObject
         try
         {
             await Task.Run(() => _presupuestoService.ImprimirAsync(_idPresupuesto));
-            _dialogService.MostrarInformacion("Presupuesto impreso", $"Se envió el presupuesto N.º {Numero} a la impresora de tickets.");
+            _dialogService.MostrarAviso(
+                $"Se envió el presupuesto N.º {Numero} a la impresora de tickets.",
+                TipoAvisoFlotanteEnum.Exito);
         }
         catch (Exception ex)
         {

@@ -81,7 +81,7 @@ public sealed class FlujoExportarPdfLista
                 throw;
             }
 
-            _dialogService.MostrarInformacion("PDF guardado", $"La lista se guardó en {ruta}");
+            _dialogService.MostrarAviso($"La lista se guardó en {ruta}", TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(10));
             return true;
         }
     }

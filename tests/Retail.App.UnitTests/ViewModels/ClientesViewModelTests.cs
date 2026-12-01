@@ -524,7 +524,7 @@ public class ClientesViewModelTests : IDisposable
         await _sut.CobrarCuentaCorrienteCommand.ExecuteAsync(null);
 
         // Assert
-        _dialogService.Received(1).MostrarInformacion("Atención", Arg.Any<string>());
+        _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
         await _dialogService.DidNotReceive().MostrarCobranzaModalAsync(Arg.Any<ClienteDto>());
     }
 
@@ -549,7 +549,7 @@ public class ClientesViewModelTests : IDisposable
         await _sut.CobrarCuentaCorrienteCommand.ExecuteAsync(null);
 
         // Assert
-        _dialogService.Received(1).MostrarInformacion("Sin Saldo Deudor", Arg.Any<string>());
+        _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
         await _dialogService.DidNotReceive().MostrarCobranzaModalAsync(Arg.Any<ClienteDto>());
     }
 

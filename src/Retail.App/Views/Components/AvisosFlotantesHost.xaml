@@ -1,0 +1,83 @@
+<UserControl x:Class="Retail.App.Views.Components.AvisosFlotantesHost"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:components="clr-namespace:Retail.App.Views.Components"
+             mc:Ignorable="d"
+             HorizontalAlignment="Center"
+             VerticalAlignment="Bottom"
+             Focusable="False">
+
+    <!-- Avisos que flotan sobre la página y se ocultan solos (IAvisoFlotanteService). Sin fondo propio: solo las tarjetas
+         reciben clics, el resto del área deja pasar el mouse a la página. La plantilla parte del aspecto informativo
+         (superficie neutra) y los disparadores por tipo lo cambian al semáforo de éxito o de advertencia. -->
+    <ItemsControl ItemsSource="{Binding Avisos, RelativeSource={RelativeSource AncestorType=components:AvisosFlotantesHost}}"
+                  Focusable="False"
+                  IsTabStop="False">
+        <ItemsControl.ItemTemplate>
+            <DataTemplate>
+                <Border x:Name="Tarjeta"
+                        Background="{DynamicResource SurfaceCardBrush}"
+                        BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource RadiusLg}"
+                        Padding="16,8"
+                        MaxWidth="480"
+                        HorizontalAlignment="Center"
+                        Margin="{StaticResource StackSm}">
+                    <Border.Effect>
+                        <DropShadowEffect Color="{StaticResource ElevationShadowColor}"
+                                          Opacity="0.18"
+                                          BlurRadius="16"
+                                          ShadowDepth="4"
+                                          Direction="270" />
+                    </Border.Effect>
+                    <DockPanel LastChildFill="True">
+                        <Button DockPanel.Dock="Right"
+                                Command="{Binding CerrarComando, RelativeSource={RelativeSource AncestorType=components:AvisosFlotantesHost}}"
+                                CommandParameter="{Binding}"
+                                Style="{StaticResource BadgeCancelButtonStyle}"
+                                Margin="8,0,0,0"
+                                VerticalAlignment="Center"
+                                Focusable="False"
+                                ToolTip="Cerrar el aviso"
+                                AutomationProperties.Name="Cerrar aviso">
+                            <iconPacks:PackIconBoxIcons Kind="RegularX" Width="9" Height="9" />
+                        </Button>
+                        <iconPacks:PackIconBoxIcons x:Name="Icono"
+                                                    Kind="RegularInfoCircle"
+                                                    Width="16"
+                                                    Height="16"
+                                                    Margin="{StaticResource InlineMd}"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="Mensaje"
+                                   Text="{Binding Texto}"
+                                   Style="{StaticResource TextBlockBody}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </DockPanel>
+                </Border>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Tipo}" Value="Exito">
+                        <Setter TargetName="Tarjeta" Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
+                        <Setter TargetName="Tarjeta" Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+                        <Setter TargetName="Icono" Property="Kind" Value="RegularCheckCircle" />
+                        <Setter TargetName="Icono" Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                        <Setter TargetName="Mensaje" Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Tipo}" Value="Advertencia">
+                        <Setter TargetName="Tarjeta" Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
+                        <Setter TargetName="Tarjeta" Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
+                        <Setter TargetName="Icono" Property="Kind" Value="RegularAlertTriangle" />
+                        <Setter TargetName="Icono" Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+                        <Setter TargetName="Mensaje" Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

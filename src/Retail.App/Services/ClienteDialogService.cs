@@ -14,14 +14,17 @@ namespace Retail.App.Services;
 public class ClienteDialogService : IClienteDialogService
 {
     private readonly ILogger<ClienteDialogService> _logger;
+    private readonly IAvisoFlotanteService _avisos;
     private readonly IServiceProvider? _serviceProvider;
 
     public ClienteDialogService(
         IServiceProvider? serviceProvider = null,
-        ILogger<ClienteDialogService>? logger = null)
+        ILogger<ClienteDialogService>? logger = null,
+        IAvisoFlotanteService? avisos = null)
     {
         _serviceProvider = serviceProvider;
         _logger = logger ?? NullLogger<ClienteDialogService>.Instance;
+        _avisos = avisos ?? new AvisoFlotanteService();
     }
 
     public bool Confirmar(string titulo, string mensaje)
@@ -44,6 +47,11 @@ public class ClienteDialogService : IClienteDialogService
             titulo,
             MessageBoxButton.OK,
             MessageBoxImage.Error);
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)

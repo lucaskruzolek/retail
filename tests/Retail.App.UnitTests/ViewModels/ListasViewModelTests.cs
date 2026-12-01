@@ -266,7 +266,7 @@ public class ListasViewModelTests : IDisposable
         await _sut.ImprimirCommand.ExecuteAsync(_sut.Listas.Single());
 
         await _listaService.Received(1).ImprimirAsync(IdLista, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Lista impresa", Arg.Is<string>(m => m.Contains("3.º grado")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("3.º grado")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]

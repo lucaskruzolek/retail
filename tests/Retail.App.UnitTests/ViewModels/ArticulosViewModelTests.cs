@@ -565,7 +565,7 @@ public class ArticulosViewModelTests : IDisposable
 
         // Assert
         _dialogService.DidNotReceive().MostrarDialogoCrearPresentacion(Arg.Any<ArticuloDto>(), Arg.Any<Func<CrearPresentacionDto, Task>>());
-        _dialogService.Received(1).MostrarInformacion(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("ya es una presentación")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("ya es una presentación")), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -603,7 +603,7 @@ public class ArticulosViewModelTests : IDisposable
         await _inventarioService.Received(1).FraccionarAsync(
             Arg.Is<FraccionarDto>(d => d.IdArticuloDerivado == derivado.IdArticulo && d.CantidadOrigen == 2),
             Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("20 unidad(es)")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("20 unidad(es)")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
         await _inventarioService.Received(2).ListarArticulosPaginadosAsync(Arg.Any<ConsultaArticulosDto>(), Arg.Any<CancellationToken>());
     }
 
@@ -633,7 +633,7 @@ public class ArticulosViewModelTests : IDisposable
 
         // Assert
         await _inventarioService.DidNotReceive().ObtenerPorIdAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("no es una presentación derivada")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("no es una presentación derivada")), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
     }
 
     [Fact]

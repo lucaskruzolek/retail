@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
 using Retail.App.Views.Pages;
 using Retail.Domain.Enums;
@@ -35,6 +36,14 @@ public partial class StyleGalleryView : UserControl
         new("Lápiz negro Faber-Castell HB", "Escritura", "Faber-Castell", "Distribuidora Sur", 576m, 3, true, false),
         new("Resma A4 Autor 75 g x 500 hojas", "Papel para impresión", "Autor", "Papelera del Plata", 9315m, 0, true, false),
         new("Fotocopia simple faz", "Servicios", string.Empty, null, 100m, 0, false, true)
+    ];
+
+    /// <summary>Un aviso de cada tipo para mostrar el anfitrión de avisos flotantes, que en la aplicación alimenta el servicio.</summary>
+    public IReadOnlyList<AvisoFlotante> AvisosMuestra { get; } =
+    [
+        new("Factura C N.º 00003-00000042 · CAE 74123456789012", TipoAvisoFlotanteEnum.Exito),
+        new("Seleccione un artículo de la grilla para modificar.", TipoAvisoFlotanteEnum.Advertencia),
+        new("Se envió el presupuesto N.º 18 a la impresora de tickets.", TipoAvisoFlotanteEnum.Informacion)
     ];
 
     /// <summary>Filtro de la columna Categoría, con las categorías agrupadas por rubro.</summary>

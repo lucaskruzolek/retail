@@ -525,6 +525,14 @@
                    Grid.Row="0"
                    NavigationUIVisibility="Hidden"
                    Background="{DynamicResource SurfaceBackgroundBrush}" />
+
+            <!-- 2.4 AVISOS FLOTANTES (IAvisoFlotanteService): sobre la página activa, abajo y al centro. No ocupan lugar:
+                 sin avisos miden 0 y el resto del área deja pasar el mouse a la página. -->
+            <components:AvisosFlotantesHost Grid.Row="0"
+                                            Avisos="{Binding Avisos}"
+                                            CerrarComando="{Binding CerrarAvisoCommand}"
+                                            Margin="16,16,16,24"
+                                            Panel.ZIndex="2" />
         </Grid>
     </Grid>
 </ui:FluentWindow>

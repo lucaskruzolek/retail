@@ -693,7 +693,7 @@ public class PresupuestosViewModelTests : IDisposable
         await _sut.ImprimirCommand.ExecuteAsync(_sut.Presupuestos.Single());
 
         await _presupuestoService.Received(1).ImprimirAsync(IdPresupuesto, Arg.Any<CancellationToken>());
-        _dialogService.Received(1).MostrarInformacion("Presupuesto impreso", Arg.Is<string>(m => m.Contains("00000123")));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("00000123")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -705,7 +705,7 @@ public class PresupuestosViewModelTests : IDisposable
         await _sut.ImprimirCommand.ExecuteAsync(_sut.Presupuestos.Single());
 
         _dialogService.Received(1).MostrarError("Error inesperado", Arg.Any<string>());
-        _dialogService.DidNotReceiveWithAnyArgs().MostrarInformacion(default!, default!);
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarAviso(default!, default, default);
     }
 
     // ------------------------------------------------------------------ //
@@ -725,7 +725,7 @@ public class PresupuestosViewModelTests : IDisposable
         await _sut.ExportarPdfCommand.ExecuteAsync(_sut.Presupuestos.Single());
 
         File.ReadAllText(ruta).Should().Be("%PDF-1.7");
-        _dialogService.Received(1).MostrarInformacion("PDF guardado", Arg.Is<string>(m => m.Contains(ruta)));
+        _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains(ruta)), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -764,7 +764,7 @@ public class PresupuestosViewModelTests : IDisposable
         _dialogService.Received(1).ElegirRutaPdf(Arg.Any<string>());
         await _presupuestoService.Received(1).ExportarPdfAsync(IdPresupuesto, Arg.Any<Stream>(), Arg.Any<CancellationToken>());
         File.ReadAllText(ruta).Should().Be("%PDF-1.7");
-        _dialogService.Received(1).MostrarInformacion("PDF guardado", Arg.Any<string>());
+        _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
     }
 
     [Fact]
@@ -781,7 +781,7 @@ public class PresupuestosViewModelTests : IDisposable
         }
 
         await _presupuestoService.DidNotReceiveWithAnyArgs().ExportarPdfAsync(default, default!, default);
-        _dialogService.DidNotReceiveWithAnyArgs().MostrarInformacion(default!, default!);
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarAviso(default!, default, default);
     }
 
     [Fact]

@@ -718,4 +718,65 @@ public class MainViewModelTests
 
         DebeHaberNavegadoA(typeof(ConsolaFiscalView), navegaciones);
     }
+
+    [Fact]
+    public void Avisos_ConServicio_ExponeLosAvisosActivosDelServicio()
+    {
+        var servicio = new AvisoFlotanteService(new FakeTimeProvider(), accion => accion());
+        var vm = new MainViewModel(_sessionMock, _navigationMock, _scopeFactoryMock, avisosFlotantes: servicio);
+
+        servicio.Mostrar("Turno abierto", TipoAvisoFlotanteEnum.Exito);
+
+        vm.Avisos.Should().ContainSingle().Which.Texto.Should().Be("Turno abierto");
+    }
+
+    [Fact]
+    public void Avisos_SinServicio_EstaVacia()
+    {
+        var vm = CrearConRol(RolUsuarioEnum.Cajero);
+
+        vm.Avisos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CerrarAvisoCommand_ConUnAviso_LoCierraEnElServicio()
+    {
+        var servicio = new AvisoFlotanteService(new FakeTimeProvider(), accion => accion());
+        var vm = new MainViewModel(_sessionMock, _navigationMock, _scopeFactoryMock, avisosFlotantes: servicio);
+        servicio.Mostrar("Guardado");
+
+        vm.CerrarAvisoCommand.Execute(vm.Avisos[0]);
+
+        vm.Avisos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CerrarAvisoCommand_SinAviso_NoHaceNada()
+    {
+        var vm = CrearConRol(RolUsuarioEnum.Cajero);
+
+        var accion = () => vm.CerrarAvisoCommand.Execute(null);
+
+        accion.Should().NotThrow();
+    }
+
+    /// <summary>Reloj que nunca dispara: acá no se prueba el vencimiento, solo cómo el shell expone y cierra los avisos.</summary>
+    private sealed class FakeTimeProvider : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            return new TemporizadorInerte();
+        }
+    }
+
+    private sealed class TemporizadorInerte : ITimer
+    {
+        public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+
+        public void Dispose()
+        {
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }

@@ -22,6 +22,7 @@ public class PresupuestoDialogService : IPresupuestoDialogService
     private readonly TimeProvider _reloj;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<PresupuestoDialogService> _logger;
+    private readonly IAvisoFlotanteService _avisos;
 
     public PresupuestoDialogService(
         IPresupuestoService presupuestoService,
@@ -30,8 +31,10 @@ public class PresupuestoDialogService : IPresupuestoDialogService
         IVentaDialogService ventaDialogService,
         ICurrentUserSession sesion,
         TimeProvider reloj,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IAvisoFlotanteService avisos)
     {
+        _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
         _presupuestoService = presupuestoService ?? throw new ArgumentNullException(nameof(presupuestoService));
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _clienteService = clienteService ?? throw new ArgumentNullException(nameof(clienteService));
@@ -141,6 +144,11 @@ public class PresupuestoDialogService : IPresupuestoDialogService
         var propietario = System.Windows.Application.Current?.MainWindow is { IsVisible: true } ventana ? ventana : null;
 
         return dialogo.ShowDialog(propietario) == true ? dialogo.FileName : null;
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public void MostrarInformacion(string titulo, string mensaje)
