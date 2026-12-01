@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Domain.Common;
 using Retail.Domain.Enums;
 using Retail.Domain.ValueObjects;
 using Retail.Infrastructure.ExternalServices.ArcaSdk;
@@ -208,6 +209,76 @@ public class MockArcaClientTests
         // Assert
         respuestas.Count(r => r.Resultado == ResultadoSolicitudFiscalEnum.Autorizado).Should().Be(1);
         respuestas.Count(r => r.Resultado == ResultadoSolicitudFiscalEnum.NumeroOcupado).Should().Be(19);
+    }
+
+    [Theory]
+    [InlineData(MockArcaClient.CuitMuestraResponsableInscripto, CondicionIvaEnum.ResponsableInscripto, true)]
+    [InlineData(MockArcaClient.CuitMuestraMonotributista, CondicionIvaEnum.Monotributo, true)]
+    [InlineData(MockArcaClient.CuitMuestraExento, CondicionIvaEnum.Exento, true)]
+    [InlineData(MockArcaClient.CuitMuestraClaveInactiva, CondicionIvaEnum.ConsumidorFinal, false)]
+    public async Task ConsultarPadronAsync_CuitDeMuestra_RetornaSuCondicionYEstadoDeClave(
+        string cuitConsultado,
+        CondicionIvaEnum condicion,
+        bool claveActiva)
+    {
+        // Act
+        var resultado = await _sut.ConsultarPadronAsync(Cuit, cuitConsultado);
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.Encontrado);
+        resultado.Datos.Should().NotBeNull();
+        resultado.Datos!.CondicionIva.Should().Be(condicion);
+        resultado.Datos.ClaveActiva.Should().Be(claveActiva);
+        resultado.Datos.RazonSocialONombre.Should().NotBeNullOrWhiteSpace();
+        resultado.Datos.DomicilioFiscal.Should().NotBeNullOrWhiteSpace();
+        resultado.Advertencias.Any().Should().Be(!claveActiva);
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_CuitResponsableInscripto_RetornaRazonSocialYDomicilioDeCordoba()
+    {
+        // Act
+        var resultado = await _sut.ConsultarPadronAsync(Cuit, MockArcaClient.CuitMuestraResponsableInscripto);
+
+        // Assert
+        resultado.Datos!.RazonSocialONombre.Should().Be("LIBRERIA EJEMPLO SRL");
+        resultado.Datos.DomicilioFiscal.Should().Be("SAN MARTIN 456, CORDOBA, CORDOBA");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_CuitDesconocido_RetornaNoEncontrado()
+    {
+        // Act
+        var resultado = await _sut.ConsultarPadronAsync(Cuit, "27239676931");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.NoEncontrado);
+        resultado.Datos.Should().BeNull();
+        resultado.Motivo.Should().Be("ARCA no informa datos para el CUIT consultado.");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_ServicioCaido_RetornaNoDisponible()
+    {
+        // Arrange
+        _sut.SimularCaidaServicio = true;
+
+        // Act
+        var resultado = await _sut.ConsultarPadronAsync(Cuit, MockArcaClient.CuitMuestraResponsableInscripto);
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.NoDisponible);
+    }
+
+    [Theory]
+    [InlineData(MockArcaClient.CuitMuestraResponsableInscripto)]
+    [InlineData(MockArcaClient.CuitMuestraMonotributista)]
+    [InlineData(MockArcaClient.CuitMuestraExento)]
+    [InlineData(MockArcaClient.CuitMuestraClaveInactiva)]
+    public void CuitsDeMuestra_TodosSon_ValidosSegunModulo11(string cuit)
+    {
+        // Assert
+        ReglasDocumento.EsCuitValido(cuit).Should().BeTrue();
     }
 
     private static SolicitudCaeDto Solicitud(

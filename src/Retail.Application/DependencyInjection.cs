@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IListaService, ListaService>();
         services.AddScoped<ITerminalService, TerminalService>();
         services.AddScoped<IFiscalService, FiscalService>();
+        services.AddScoped<IPadronService, PadronService>();
         services.AddScoped<ISesionService, SesionService>();
 
         // La aplicación y Retail.Cli comparten el mecanismo (D-21). No requiere ser una operación privilegiada: toda

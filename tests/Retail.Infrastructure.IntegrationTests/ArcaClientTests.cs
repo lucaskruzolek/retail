@@ -640,6 +640,137 @@ public sealed class ArcaClientTests : IDisposable
         await accion.Should().NotThrowAsync();
     }
 
+    [Fact]
+    public async Task ConsultarPadronAsync_PedidoValido_EnviaElCuerpoAV1PadronConProductionBooleano()
+    {
+        // Arrange
+        _manejador.Responder(HttpStatusCode.OK, FixturePadron("padron-responsable-inscripto.json"));
+
+        // Act
+        await NuevoCliente(new ArcaOptions { Produccion = true, RutaCertificado = "cert.crt", RutaClavePrivada = "clave.key" })
+            .ConsultarPadronAsync(Cuit, "30712345671");
+
+        // Assert
+        var raiz = _manejador.UltimoPedido.RootElement;
+        _manejador.UltimaRuta.Should().Be("/v1/padron");
+        raiz.GetProperty("cuit").GetString().Should().Be(Cuit);
+        raiz.GetProperty("cuitConsultado").GetString().Should().Be("30712345671");
+        raiz.GetProperty("cert").GetString().Should().Be("cert.crt");
+        raiz.GetProperty("key").GetString().Should().Be("clave.key");
+        raiz.GetProperty("production").ValueKind.Should().Be(JsonValueKind.True);
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_ResponsableInscripto_RetornaEncontradoConLosDatosTraducidos()
+    {
+        // Arrange
+        _manejador.Responder(HttpStatusCode.OK, FixturePadron("padron-responsable-inscripto.json"));
+
+        // Act
+        var resultado = await NuevoCliente().ConsultarPadronAsync(Cuit, "30712345671");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.Encontrado);
+        resultado.Datos.Should().NotBeNull();
+        resultado.Datos!.RazonSocialONombre.Should().Be("LIBRERIA EJEMPLO SRL");
+        resultado.Datos.CondicionIva.Should().Be(CondicionIvaEnum.ResponsableInscripto);
+        resultado.Datos.DomicilioFiscal.Should().Be("SAN MARTIN 456, CORDOBA, CORDOBA");
+        resultado.Datos.ClaveActiva.Should().BeTrue();
+        resultado.Advertencias.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_Monotributista_RetornaMonotributoYNombreDePersonaFisica()
+    {
+        // Arrange
+        _manejador.Responder(HttpStatusCode.OK, FixturePadron("padron-monotributo.json"));
+
+        // Act
+        var resultado = await NuevoCliente().ConsultarPadronAsync(Cuit, "20123456786");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.Encontrado);
+        resultado.Datos!.CondicionIva.Should().Be(CondicionIvaEnum.Monotributo);
+        resultado.Datos.RazonSocialONombre.Should().Be("PEREZ GOMEZ, MARIA LAURA");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_NoEncontrado_RetornaNoEncontradoConElMotivoDelSidecar()
+    {
+        // Arrange
+        _manejador.Responder(HttpStatusCode.OK, FixturePadron("padron-no-encontrado.json"));
+
+        // Act
+        var resultado = await NuevoCliente().ConsultarPadronAsync(Cuit, "27239676931");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.NoEncontrado);
+        resultado.Datos.Should().BeNull();
+        resultado.Motivo.Should().Be("ARCA no informa datos para el CUIT consultado.");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_Error500ConMensaje_RetornaNoDisponibleConElMensajeDelCuerpo()
+    {
+        // Arrange
+        _manejador.Responder(HttpStatusCode.InternalServerError, """{"success":false,"error":"El certificado no está autorizado para el servicio","resultadoCierto":false}""");
+
+        // Act
+        var resultado = await NuevoCliente().ConsultarPadronAsync(Cuit, "30712345671");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.NoDisponible);
+        resultado.Motivo.Should().Be("El certificado no está autorizado para el servicio");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_RespuestaIlegible_RetornaNoDisponibleConMensajeGenerico()
+    {
+        // Arrange
+        _manejador.Responder(HttpStatusCode.OK, "<html>no es json</html>");
+
+        // Act
+        var resultado = await NuevoCliente().ConsultarPadronAsync(Cuit, "30712345671");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.NoDisponible);
+        resultado.Motivo.Should().Be("No se pudo consultar ARCA. Podés cargar los datos a mano.");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_TimeoutDelHttpClient_RetornaNoDisponible()
+    {
+        // Arrange
+        _manejador.Lanzar(new TaskCanceledException("timeout", new TimeoutException()));
+
+        // Act
+        var resultado = await NuevoCliente().ConsultarPadronAsync(Cuit, "30712345671");
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoConsultaPadronEnum.NoDisponible);
+        resultado.Motivo.Should().Be("No se pudo consultar ARCA. Podés cargar los datos a mano.");
+    }
+
+    [Fact]
+    public async Task ConsultarPadronAsync_CancelaElLlamador_PropagaOperationCanceledException()
+    {
+        // Arrange
+        _manejador.Lanzar(new TaskCanceledException("cancelada"));
+        using var cancelacion = new CancellationTokenSource();
+        await cancelacion.CancelAsync();
+
+        // Act
+        var accion = () => NuevoCliente().ConsultarPadronAsync(Cuit, "30712345671", cancelacion.Token);
+
+        // Assert
+        await accion.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    private static string FixturePadron(string archivo)
+    {
+        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Padron", archivo));
+    }
+
     private ArcaClient NuevoCliente(ArcaOptions? opciones = null, ISupervisorSidecar? supervisor = null)
     {
         var httpClient = new HttpClient(_manejador) { BaseAddress = new Uri("http://127.0.0.1:8085/") };

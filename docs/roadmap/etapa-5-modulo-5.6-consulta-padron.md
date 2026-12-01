@@ -15,8 +15,8 @@
 | :--- | :--- | :---: |
 | N0 | Documentación: este plan, revisión de FE-01, ERS (RF-34, IS-03, IU-09), roadmap de la etapa, mapa, CI/CD y guía de facturación | ✅ Hecha (2026-12-01) |
 | N1 | Sidecar 1.2.0: endpoint `/v1/padron` y prueba manual en homologación con un CUIT real | ✅ Hecha (2026-12-01); falta la prueba en homologación (requiere autorizar `ws_sr_constancia_inscripcion` en WSASS) |
-| N2 | Aplicación: `IPadronService`, `PadronService`, DTOs y nuevo método de `IArcaClient` | ⏳ Pendiente |
-| N3 | Infraestructura: `ArcaClient.ConsultarPadronAsync`, traductor de la respuesta y `MockArcaClient` | ⏳ Pendiente |
+| N2 | Aplicación: `IPadronService`, `PadronService`, DTOs y nuevo método de `IArcaClient` | ✅ Hecha (2026-12-01) |
+| N3 | Infraestructura: `ArcaClient.ConsultarPadronAsync`, traductor de la respuesta y `MockArcaClient` | ✅ Hecha (2026-12-01) |
 | N4 | UI: botón **Consultar en ARCA** en `ClienteFormDialog` y estado de la consulta | ⏳ Pendiente |
 | N5 | Cierre: verificación selectiva, capturas, mapa y PR | ⏳ Pendiente |
 

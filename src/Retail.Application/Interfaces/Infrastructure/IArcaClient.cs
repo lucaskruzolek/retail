@@ -28,4 +28,15 @@ public interface IArcaClient
         TipoComprobanteFiscalEnum tipo,
         int numero,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Consulta un CUIT en el padrón de ARCA (constancia de inscripción, Módulo 5.6, PA-08) en nombre del CUIT del
+    /// comercio. Nunca lanza por fallas de red o de ARCA: las informa como
+    /// <see cref="EstadoConsultaPadronEnum.NoDisponible"/>. Solo propaga <see cref="OperationCanceledException"/>
+    /// cuando se cancela el token del llamador.
+    /// </summary>
+    Task<ResultadoConsultaPadronDto> ConsultarPadronAsync(
+        string cuitEmisor,
+        string cuitConsultado,
+        CancellationToken cancellationToken = default);
 }
