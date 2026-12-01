@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IPedidoQueryService, Retail.Infrastructure.Persistence.Services.PedidoQueryService>();
         services.AddScoped<IPresupuestoQueryService, Retail.Infrastructure.Persistence.Services.PresupuestoQueryService>();
         services.AddScoped<IComprobanteFiscalQueryService, Retail.Infrastructure.Persistence.Services.ComprobanteFiscalQueryService>();
+        services.AddScoped<IVentaQueryService, Retail.Infrastructure.Persistence.Services.VentaQueryService>();
         services.AddScoped<IListaQueryService, Retail.Infrastructure.Persistence.Services.ListaQueryService>();
         services.AddScoped<ITurnoQueryService, Retail.Infrastructure.Persistence.Services.TurnoQueryService>();
         services.AddScoped<IReporteQueryService, Retail.Infrastructure.Persistence.Services.ReporteQueryService>();
@@ -138,6 +139,9 @@ public static class DependencyInjection
         // Exportación del presupuesto a PDF (PS-07): sin estado, igual que el exportador de reportes. Toma el membrete de
         // TicketPrinterSettings, que ya está registrado como opciones.
         services.AddSingleton<IExportadorPresupuestoPdf, Retail.Infrastructure.Presupuestos.ExportadorPresupuestoPdf>();
+
+        // Factura en PDF de un comprobante autorizado (VF-16): sin estado; el emisor viaja en el DTO, no en el membrete.
+        services.AddSingleton<IExportadorFacturaPdf, Retail.Infrastructure.Facturas.ExportadorFacturaPdf>();
 
         // Exportación de la lista de artículos a PDF (RF-30): sin estado, mismo membrete.
         services.AddSingleton<IExportadorListaPdf, Retail.Infrastructure.Listas.ExportadorListaPdf>();
