@@ -117,8 +117,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
 
     /// <summary>
     /// Aviso no bloqueante del resultado fiscal de la última venta (FE-22): confirmación de la factura o contingencia.
-    /// Sobrevive al vaciado del ticket para que el cajero lo lea con el siguiente cliente; se cierra con la ✕ o al iniciar
-    /// el próximo cobro.
+    /// Sobrevive al vaciado del ticket y se oculta solo al cumplirse su duración; también se puede cerrar antes con la ✕, y
+    /// el próximo cobro lo reemplaza.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MostrarAvisoFiscal))]
@@ -129,6 +129,15 @@ public partial class PosViewModel : ObservableObject, IDisposable
     private bool _avisoFiscalEsAdvertencia;
 
     public bool MostrarAvisoFiscal => AvisoFiscal.Length > 0;
+
+    /// <summary>Tiempo en pantalla del aviso de factura autorizada antes de ocultarse solo.</summary>
+    public TimeSpan DuracionAvisoFiscal { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Tiempo en pantalla de una contingencia o un rechazo: es un texto más largo y pide una acción.</summary>
+    public TimeSpan DuracionAvisoFiscalAdvertencia { get; set; } = TimeSpan.FromSeconds(12);
+
+    /// <summary>Cancela la cuenta regresiva del aviso visible, para que no oculte el aviso de una venta posterior.</summary>
+    private CancellationTokenSource? _cierreAvisoFiscal;
 
     /// <summary>Espera tras la cual el cobro en curso pasa a decir "Autorizando con ARCA…".</summary>
     public TimeSpan EsperaTextoAutorizacion { get; set; } = TimeSpan.FromSeconds(1);
@@ -731,6 +740,24 @@ public partial class PosViewModel : ObservableObject, IDisposable
                     "y la factura se emitirá desde la Consola Fiscal.";
                 break;
         }
+
+        _ = OcultarAvisoFiscalTrasEsperaAsync(
+            AvisoFiscalEsAdvertencia ? DuracionAvisoFiscalAdvertencia : DuracionAvisoFiscal);
+    }
+
+    private async Task OcultarAvisoFiscalTrasEsperaAsync(TimeSpan espera)
+    {
+        using var cancelacion = new CancellationTokenSource();
+        _cierreAvisoFiscal = cancelacion;
+        try
+        {
+            await Task.Delay(espera, cancelacion.Token);
+            CerrarAvisoFiscal();
+        }
+        catch (OperationCanceledException)
+        {
+            // El aviso se cerró antes (con la ✕, con otro cobro o al liberar el ViewModel): no queda nada que ocultar.
+        }
     }
 
     private static string NombreDelTipo(TipoComprobanteFiscalEnum tipo) => tipo switch
@@ -744,6 +771,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void CerrarAvisoFiscal()
     {
+        _cierreAvisoFiscal?.Cancel();
+        _cierreAvisoFiscal = null;
         AvisoFiscal = string.Empty;
     }
 
@@ -1536,6 +1565,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _estadoMantenimiento.Cambio -= OnMantenimientoCambio;
+        CerrarAvisoFiscal();
         _accesoDatos.Dispose();
         GC.SuppressFinalize(this);
     }
