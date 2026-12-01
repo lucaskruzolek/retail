@@ -131,6 +131,134 @@ public class AjustesFacturacionViewModelTests
     }
 
     [Fact]
+    public async Task CargarAsync_ConPoliticaYDatosDelEmisor_LosMuestra()
+    {
+        // Arrange
+        var datos = Datos("30712345678") with
+        {
+            PoliticaFacturacion = PoliticaFacturacionEnum.SegunMedioDePago,
+            RazonSocialEmisor = "Librería Retail S.R.L.",
+            DomicilioComercialEmisor = "Av. Siempreviva 742, Rosario",
+            IngresosBrutosEmisor = "901-123456-7",
+            InicioActividadesEmisor = new DateOnly(2015, 3, 1),
+        };
+        var viewModel = CrearViewModel(esGerente: true, datos);
+
+        // Act
+        await viewModel.CargarAsync();
+
+        // Assert
+        var fiscales = viewModel.DatosFiscales!;
+        fiscales.PoliticaSeleccionada!.Valor.Should().Be(PoliticaFacturacionEnum.SegunMedioDePago);
+        fiscales.RazonSocialEmisor.Should().Be("Librería Retail S.R.L.");
+        fiscales.DomicilioComercialEmisor.Should().Be("Av. Siempreviva 742, Rosario");
+        fiscales.IngresosBrutosEmisor.Should().Be("901-123456-7");
+        fiscales.InicioActividadesEmisor.Should().Be("01/03/2015");
+    }
+
+    [Fact]
+    public async Task CargarAsync_SinDatosDelEmisor_DejaLosCamposVaciosYLaPoliticaDeFabrica()
+    {
+        // Arrange
+        var viewModel = CrearViewModel(esGerente: true);
+
+        // Act
+        await viewModel.CargarAsync();
+
+        // Assert
+        var fiscales = viewModel.DatosFiscales!;
+        fiscales.PoliticaSeleccionada!.Valor.Should().Be(PoliticaFacturacionEnum.SiempreFacturar);
+        fiscales.RazonSocialEmisor.Should().BeEmpty();
+        fiscales.InicioActividadesEmisor.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Guardar_ConPoliticaYDatosDelEmisor_LosEnviaEnElDto()
+    {
+        // Arrange
+        var viewModel = CrearViewModel(esGerente: true);
+        await viewModel.CargarAsync();
+        var fiscales = viewModel.DatosFiscales!;
+        fiscales.Cuit = "30-71234567-8";
+        fiscales.Tope = "500.000,50";
+        fiscales.PoliticaSeleccionada = fiscales.OpcionesPolitica.Single(o => o.Valor == PoliticaFacturacionEnum.SegunMedioDePago);
+        fiscales.RazonSocialEmisor = "  Librería Retail S.R.L.  ";
+        fiscales.DomicilioComercialEmisor = "Av. Siempreviva 742, Rosario";
+        fiscales.IngresosBrutosEmisor = "901-123456-7";
+        fiscales.InicioActividadesEmisor = "1/3/2015";
+
+        // Act
+        await fiscales.GuardarCommand.ExecuteAsync(null);
+
+        // Assert
+        await _configuracion.Received(1).CambiarDatosFiscalesAsync(
+            IdGerente,
+            Arg.Is<CambiarDatosFiscalesDto>(d => d.PoliticaFacturacion == PoliticaFacturacionEnum.SegunMedioDePago
+                && d.RazonSocialEmisor == "Librería Retail S.R.L."
+                && d.DomicilioComercialEmisor == "Av. Siempreviva 742, Rosario"
+                && d.IngresosBrutosEmisor == "901-123456-7"
+                && d.InicioActividadesEmisor == new DateOnly(2015, 3, 1)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Guardar_ConLosCuatroDatosDelEmisorVacios_NoLosEnviaYNoLosToca()
+    {
+        // Arrange
+        var viewModel = CrearViewModel(esGerente: true);
+        await viewModel.CargarAsync();
+        var fiscales = viewModel.DatosFiscales!;
+        fiscales.Cuit = "30-71234567-8";
+        fiscales.Tope = "500.000,50";
+        fiscales.RazonSocialEmisor = "   ";
+
+        // Act
+        await fiscales.GuardarCommand.ExecuteAsync(null);
+
+        // Assert
+        await _configuracion.Received(1).CambiarDatosFiscalesAsync(
+            IdGerente,
+            Arg.Is<CambiarDatosFiscalesDto>(d => !d.InformaDatosEmisor && d.RazonSocialEmisor == null && d.InicioActividadesEmisor == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Guardar_InicioDeActividadesQueNoEsUnaFecha_NoLlamaAlServicioYAvisa()
+    {
+        // Arrange
+        var viewModel = CrearViewModel(esGerente: true);
+        await viewModel.CargarAsync();
+        viewModel.DatosFiscales!.InicioActividadesEmisor = "marzo de 2015";
+
+        // Act
+        await viewModel.DatosFiscales.GuardarCommand.ExecuteAsync(null);
+
+        // Assert
+        await _configuracion.DidNotReceive().CambiarDatosFiscalesAsync(Arg.Any<int>(), Arg.Any<CambiarDatosFiscalesDto>(), Arg.Any<CancellationToken>());
+        viewModel.DatosFiscales.MensajeEsError.Should().BeTrue();
+        viewModel.DatosFiscales.Mensaje.Should().Contain("inicio de actividades");
+    }
+
+    [Fact]
+    public async Task Guardar_ElValidadorRechazaLosDatosDelEmisor_MuestraLosErrores()
+    {
+        // Arrange
+        var viewModel = CrearViewModel(esGerente: true);
+        await viewModel.CargarAsync();
+        viewModel.DatosFiscales!.RazonSocialEmisor = "Librería Retail S.R.L.";
+        _configuracion
+            .CambiarDatosFiscalesAsync(Arg.Any<int>(), Arg.Any<CambiarDatosFiscalesDto>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ValidationException([new ValidationFailure("DomicilioComercialEmisor", "Complete los cuatro datos del emisor.")]));
+
+        // Act
+        await viewModel.DatosFiscales.GuardarCommand.ExecuteAsync(null);
+
+        // Assert
+        viewModel.DatosFiscales.Mensaje.Should().Be("Complete los cuatro datos del emisor.");
+        viewModel.DatosFiscales.MensajeEsError.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Guardar_ConElCuitCargado_AvisaALaSeccionDeTerminalesQueLaFacturacionEstaActiva()
     {
         // Arrange

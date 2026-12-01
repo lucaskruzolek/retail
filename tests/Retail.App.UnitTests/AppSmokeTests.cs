@@ -2829,6 +2829,59 @@ public class AppSmokeTests
         view.Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VentasView_InstanciacionEnHiloSTAConVentasDeTodosLosEstados_DebeCargarXAMLSinExcepciones(bool esGerente)
+    {
+        // Arrange
+        Exception? xamlException = null;
+        VentasView? view = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var sesion = Substitute.For<Retail.App.Services.ICurrentUserSession>();
+            sesion.EsGerente.Returns(esGerente);
+            var viewModel = new Retail.App.ViewModels.Ventas.VentasViewModel(
+                Substitute.For<IVentaConsultaService>(),
+                Substitute.For<IFiscalService>(),
+                Substitute.For<IVentaService>(),
+                Substitute.For<IConfiguracionComercialService>(),
+                Substitute.For<Retail.Application.Interfaces.Infrastructure.IExportadorFacturaPdf>(),
+                sesion,
+                Substitute.For<Retail.App.Services.IVentaDialogService>(),
+                Substitute.For<Retail.App.Services.INavigationService>(),
+                TimeProvider.System,
+                Substitute.For<ILogger<Retail.App.ViewModels.Ventas.VentasViewModel>>());
+
+            try
+            {
+                view = new VentasView(viewModel);
+
+                // Una fila por estado fiscal, el alcance por turno y el filtro de fechas del Gerente, para que los badges, las
+                // acciones de fila, la franja y las cabeceras con filtro resuelvan todos sus recursos.
+                foreach (var venta in Snapshots.DatosDeMuestra.VentasDeMuestra())
+                {
+                    viewModel.Ventas.Add(new Retail.App.ViewModels.Ventas.VentaFilaViewModel(venta, facturacionActiva: true, esGerente));
+                }
+
+                viewModel.FiltrarPorTurno(118);
+
+                view.Measure(new System.Windows.Size(1280, 800));
+                view.Arrange(new System.Windows.Rect(0, 0, 1280, 800));
+                view.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de VentasView debe resolver todos sus recursos (badges, cabeceras con filtro, acciones de fila y paginación)");
+        view.Should().NotBeNull();
+    }
+
     [Fact]
     public void ListasView_InstanciacionEnHiloSTAConListas_DebeCargarXAMLSinExcepciones()
     {

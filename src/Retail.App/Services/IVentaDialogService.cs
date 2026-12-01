@@ -18,6 +18,11 @@ public interface IVentaDialogService
 
     bool Confirmar(string titulo, string mensaje);
 
+    /// <summary>Abre el cuadro de Windows para guardar la factura en PDF. Devuelve la ruta elegida, o <c>null</c> si se cancela.</summary>
+    string? ElegirRutaFacturaPdf(string nombreSugerido);
+
+    void MostrarInformacion(string titulo, string mensaje);
+
     void MostrarAlerta(string titulo, string mensaje);
 
     void MostrarError(string titulo, string mensaje);

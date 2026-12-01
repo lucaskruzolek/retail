@@ -1,0 +1,311 @@
+<UserControl x:Class="Retail.App.Views.Pages.VentasView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:components="clr-namespace:Retail.App.Views.Components"
+             xmlns:converters="clr-namespace:Retail.App.Converters"
+             xmlns:helpers="clr-namespace:Retail.App.Helpers"
+             mc:Ignorable="d"
+             d:DesignHeight="700" d:DesignWidth="1100"
+             Focusable="True"
+             Background="{DynamicResource SurfaceBackgroundBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+        <converters:InverseBooleanToVisibilityConverter x:Key="BooleanToInverseVisibilityConverter" />
+
+        <!-- Badge del estado fiscal de la venta (IU-15): sin factura neutro, pendiente e incierta advertencia (hay que
+             resolverlas en la Consola fiscal), rechazada peligro y autorizada éxito, con el tipo y el número de la factura.
+             La vista toma la variante de EstadoVisual. -->
+        <DataTemplate x:Key="PlantillaEstadoFiscalVenta">
+            <Grid VerticalAlignment="Center" HorizontalAlignment="Left" ToolTip="{Binding EstadoDetalle}">
+                <Border x:Name="ChipNoFacturada" Style="{StaticResource BadgeNeutralStyle}">
+                    <TextBlock Text="{Binding EstadoTexto}" Style="{StaticResource BadgeNeutralTextStyle}" FontWeight="SemiBold" />
+                </Border>
+                <Border x:Name="ChipAdvertencia" Style="{StaticResource BadgeWarningStyle}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding EstadoTexto}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" />
+                </Border>
+                <Border x:Name="ChipRechazada" Style="{StaticResource BadgeDangerStyle}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding EstadoTexto}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource DangerForegroundBrush}" />
+                </Border>
+                <Border x:Name="ChipAutorizada" Style="{StaticResource BadgeSuccessStyle}" Visibility="Collapsed">
+                    <TextBlock Text="{Binding EstadoTexto}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessForegroundBrush}" />
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Pendiente">
+                    <Setter TargetName="ChipNoFacturada" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipAdvertencia" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Incierta">
+                    <Setter TargetName="ChipNoFacturada" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipAdvertencia" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Rechazada">
+                    <Setter TargetName="ChipNoFacturada" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipRechazada" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding EstadoVisual}" Value="Autorizada">
+                    <Setter TargetName="ChipNoFacturada" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ChipAutorizada" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PageMargin}">
+        <Grid.RowDefinitions>
+            <!-- Encabezado -->
+            <RowDefinition Height="Auto" />
+            <!-- Alcance: turno abierto del Cajero o turno elegido desde Caja -->
+            <RowDefinition Height="Auto" />
+            <!-- Búsqueda por número de venta, directo sobre el fondo -->
+            <RowDefinition Height="Auto" />
+            <!-- Tabla + paginación: la única superficie de la página -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================= -->
+        <!-- 1. ENCABEZADO DE LA PÁGINA (sin tarjeta). Sin acción primaria: -->
+        <!--    las ventas se registran en el Punto de venta. Sin atajo de  -->
+        <!--    teclado (VF-20): F3, F7 y F8 los usa el POS.                -->
+        <!-- ============================================================= -->
+        <components:PageHeader Grid.Row="0"
+                               Margin="{StaticResource SectionSpacing}"
+                               Titulo="Ventas"
+                               Descripcion="Ventas · Qué se vendió y qué hacer con cada venta: facturarla si quedó sin factura, descargar la factura en PDF o reimprimir el ticket. El Cajero ve las ventas de su turno abierto; el Gerente, todas (IU-15)."
+                               EstaCargando="{Binding IsBusy}">
+            <components:PageHeader.Navegacion>
+                <components:NavegadorSeccion SeccionId="ventas" />
+            </components:PageHeader.Navegacion>
+        </components:PageHeader>
+
+        <!-- ============================================================= -->
+        <!-- 2. ALCANCE (franja de una línea, sin tarjeta propia)           -->
+        <!-- ============================================================= -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource SurfaceCardBrush}"
+                BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusLg}"
+                Padding="16,8"
+                Margin="{StaticResource StackMd}"
+                Visibility="{Binding MostrarAlcance, Converter={StaticResource BoolToVisConverter}}">
+            <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right"
+                        Command="{Binding QuitarFiltroTurnoCommand}"
+                        Content="Ver todas"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        Margin="16,0,0,0"
+                        ToolTip="Dejar de acotar la lista a ese turno"
+                        Visibility="{Binding PuedeQuitarTurno, Converter={StaticResource BoolToVisConverter}}" />
+                <StackPanel Orientation="Horizontal">
+                    <iconPacks:PackIconBoxIcons Kind="RegularInfoCircle"
+                                                Width="16"
+                                                Height="16"
+                                                Margin="{StaticResource InlineMd}"
+                                                VerticalAlignment="Center"
+                                                Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Text="{Binding TextoAlcance}"
+                               Style="{StaticResource TextBlockBody}"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ============================================================= -->
+        <!-- 3. BÚSQUEDA POR NÚMERO DE VENTA (sin tarjeta)                  -->
+        <!-- ============================================================= -->
+        <components:ListToolbar Grid.Row="2"
+                                Margin="0,0,0,12"
+                                Texto="{Binding TextoBusqueda, UpdateSourceTrigger=PropertyChanged}"
+                                PlaceholderText="Buscar por número de venta..."
+                                ComandoLimpiar="{Binding LimpiarFiltrosCommand}" />
+
+        <!-- ============================================================= -->
+        <!-- 4. TABLA: GRILLA Y, COMO CONTINUACIÓN, LA PAGINACIÓN          -->
+        <!-- ============================================================= -->
+        <Border Grid.Row="3" Style="{StaticResource TablaListadoStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <DataGrid x:Name="Grilla"
+                              ItemsSource="{Binding Ventas}"
+                              Style="{StaticResource DataGridListadoStyle}"
+                              AutoGenerateColumns="False"
+                              SelectionMode="Single"
+                              BorderThickness="0"
+                              helpers:EsquinasHelper.Esquinas="7,7,0,0">
+                        <DataGrid.Columns>
+                            <!-- Venta: número, es un código y va en monoespaciada -->
+                            <DataGridTextColumn Header="Venta"
+                                                Binding="{Binding VentaTexto}"
+                                                ElementStyle="{StaticResource TextBlockMonospaceCell}"
+                                                Width="80" />
+
+                            <!-- Fecha: el Gerente filtra por rango desde la cabecera; el Cajero ve el título solo (VF-13) -->
+                            <DataGridTextColumn Binding="{Binding FechaTexto}"
+                                                ElementStyle="{StaticResource TextBlockNumericCell}"
+                                                CanUserSort="False"
+                                                Width="160">
+                                <DataGridTextColumn.Header>
+                                    <Grid>
+                                        <components:FiltroFechaColumna Filtro="{Binding DataContext.FiltroFecha, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                       Visibility="{Binding DataContext.PuedeFiltrarPorFecha, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisConverter}}" />
+                                        <TextBlock Text="Fecha"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding DataContext.PuedeFiltrarPorFecha, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToInverseVisibilityConverter}}" />
+                                    </Grid>
+                                </DataGridTextColumn.Header>
+                            </DataGridTextColumn>
+
+                            <DataGridTemplateColumn Header="Cliente" Width="*" MinWidth="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Cliente}"
+                                                   Style="{StaticResource TextBlockTextCell}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Cliente}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <DataGridTextColumn Header="Total"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                Binding="{Binding Total, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                Width="124" />
+
+                            <DataGridTemplateColumn Header="Medios de pago" Width="180">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding MediosTexto}"
+                                                   Style="{StaticResource TextBlockTextCell}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding MediosTexto}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Estado fiscal: su cabecera lleva el filtro de selección múltiple (FiltroColumna) -->
+                            <DataGridTemplateColumn Width="236" CanUserSort="False">
+                                <DataGridTemplateColumn.Header>
+                                    <components:FiltroColumna Filtro="{Binding DataContext.FiltroEstado, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                </DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ContentControl Content="{Binding}"
+                                                        ContentTemplate="{StaticResource PlantillaEstadoFiscalVenta}"
+                                                        Margin="8,0"
+                                                        Focusable="False" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Acciones de la fila: solo íconos, sin título. Reimprimir va siempre; la otra acción depende del estado
+                                 (facturar, descargar la factura o verla en la Consola fiscal) y nunca coinciden dos. -->
+                            <DataGridTemplateColumn Header=""
+                                                    Width="92"
+                                                    CanUserResize="False"
+                                                    CanUserSort="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                                            <Button Command="{Binding DataContext.ReimprimirTicketCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource RowActionButtonStyle}"
+                                                    ToolTip="Reimprimir el ticket de la venta"
+                                                    AutomationProperties.Name="Reimprimir ticket">
+                                                <iconPacks:PackIconBoxIcons Kind="RegularPrinter" Width="14" Height="14" />
+                                            </Button>
+
+                                            <Button Command="{Binding DataContext.FacturarCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource RowActionButtonStyle}"
+                                                    ToolTip="Facturar esta venta"
+                                                    AutomationProperties.Name="Facturar esta venta"
+                                                    Visibility="{Binding PuedeFacturar, Converter={StaticResource BoolToVisConverter}}">
+                                                <iconPacks:PackIconBoxIcons Kind="RegularReceipt" Width="14" Height="14" />
+                                            </Button>
+
+                                            <Button Command="{Binding DataContext.DescargarFacturaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource RowActionButtonStyle}"
+                                                    ToolTip="Descargar la factura en PDF"
+                                                    AutomationProperties.Name="Descargar factura en PDF"
+                                                    Visibility="{Binding PuedeDescargarFactura, Converter={StaticResource BoolToVisConverter}}">
+                                                <iconPacks:PackIconBoxIcons Kind="RegularFile" Width="14" Height="14" />
+                                            </Button>
+
+                                            <Button Command="{Binding DataContext.VerEnConsolaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource RowActionButtonStyle}"
+                                                    ToolTip="Ver en la Consola fiscal"
+                                                    AutomationProperties.Name="Ver en Consola fiscal"
+                                                    Visibility="{Binding PuedeVerEnConsola, Converter={StaticResource BoolToVisConverter}}">
+                                                <iconPacks:PackIconBoxIcons Kind="RegularLink" Width="14" Height="14" />
+                                            </Button>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Estado vacío -->
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Margin="0,36,0,0"
+                                Visibility="{Binding EstaVacio, Converter={StaticResource BoolToVisConverter}}">
+                        <iconPacks:PackIconBoxIcons Kind="RegularReceipt" Width="40" Height="40" HorizontalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TextoVacio}"
+                                   Style="{StaticResource TextBlockBody}"
+                                   FontWeight="SemiBold"
+                                   TextAlignment="Center"
+                                   Margin="0,12,0,0" />
+                        <TextBlock Text="{Binding DetalleVacio}"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   TextAlignment="Center"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <!-- Error de carga, con la salida de volver a intentar -->
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Margin="0,36,0,0"
+                                Visibility="{Binding TieneMensajeError, Converter={StaticResource BoolToVisConverter}}">
+                        <Border Style="{StaticResource BadgeDangerStyle}">
+                            <TextBlock Text="{Binding MensajeError}"
+                                       FontSize="{StaticResource FontSizeSm}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerForegroundBrush}"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                        <Button Command="{Binding RecargarCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                HorizontalAlignment="Center"
+                                Margin="0,12,0,0"
+                                ToolTip="Volver a consultar las ventas">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
+                                <TextBlock Text="Reintentar" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Paginación pegada a la grilla, separada por una línea -->
+                <Border Grid.Row="1" BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="0,1,0,0">
+                    <components:PaginationBar />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Retail.App.Services;
+using Retail.App.UnitTests.Helpers;
 using Retail.App.ViewModels.Fiscal;
+using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
@@ -445,6 +447,29 @@ public class ConsolaFiscalViewModelTests : IDisposable
         await _ventas.Received(1).ReimprimirTicketAsync(105, Arg.Any<CancellationToken>());
         _sut.AvisoEsExito.Should().BeTrue();
         _sut.TextoAviso.Should().Contain("00003-00000077");
+    }
+
+    [Fact]
+    public async Task VerVenta_FilaDeLaGrilla_NavegaALaPantallaVentasBuscandoEsaVenta()
+    {
+        // Arrange
+        var navegacion = Substitute.For<INavigationService>();
+        Action<VentasView>? configurar = null;
+        navegacion
+            .When(n => n.NavigateTo(Arg.Any<Action<VentasView>>()))
+            .Do(llamada => configurar = llamada.Arg<Action<VentasView>>());
+        using var consola = new ConsolaFiscalViewModel(_fiscal, _ventas, _configuracion, _sesion, NullLogger<ConsolaFiscalViewModel>.Instance, navegacion);
+        PrepararListado(Comprobante(5, EstadoComprobanteFiscalEnum.Rechazado, null, "Marcela Benítez"));
+        await consola.InicializarAsync();
+
+        // Act
+        consola.VerVentaCommand.Execute(consola.Comprobantes[0]);
+
+        // Assert
+        configurar.Should().NotBeNull("la pantalla Ventas se abre preconfigurada");
+        var ventas = EnlacesAVentas.Aplicar(configurar!);
+        ventas.TextoBusqueda.Should().Be("105");
+        ventas.ArmarConsulta().NumeroVenta.Should().Be(105);
     }
 
     [Fact]

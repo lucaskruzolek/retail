@@ -1,6 +1,7 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
 using Retail.App.ViewModels.Ventas;
 using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Clientes;
@@ -76,6 +77,36 @@ public class VentaDialogService : IVentaDialogService
             : MessageBox.Show(mensaje, titulo, MessageBoxButton.YesNo, MessageBoxImage.Question);
 
         return res == MessageBoxResult.Yes;
+    }
+
+    public string? ElegirRutaFacturaPdf(string nombreSugerido)
+    {
+        var dialogo = new SaveFileDialog
+        {
+            Title = "Guardar factura en PDF",
+            FileName = nombreSugerido,
+            Filter = "Documento PDF (*.pdf)|*.pdf",
+            DefaultExt = ".pdf",
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+
+        var propietario = System.Windows.Application.Current?.MainWindow is { IsVisible: true } ventana ? ventana : null;
+
+        return dialogo.ShowDialog(propietario) == true ? dialogo.FileName : null;
+    }
+
+    public void MostrarInformacion(string titulo, string mensaje)
+    {
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (owner != null)
+        {
+            MessageBox.Show(owner, mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        else
+        {
+            MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
     }
 
     public void MostrarAlerta(string titulo, string mensaje)

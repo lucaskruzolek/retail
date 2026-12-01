@@ -445,7 +445,12 @@ public class PaginasSnapshotTests
             {
                 CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
                 CuitEmisor = "30712345679",
-                TopeConsumidorFinalAnonimo = 10_000_000m
+                TopeConsumidorFinalAnonimo = 10_000_000m,
+                PoliticaFacturacion = PoliticaFacturacionEnum.SegunMedioDePago,
+                RazonSocialEmisor = "Librería Del Centro S.R.L.",
+                DomicilioComercialEmisor = "Av. San Martín 1250, Mendoza",
+                IngresosBrutosEmisor = "901-234567-8",
+                InicioActividadesEmisor = new DateOnly(2015, 3, 1)
             });
 
             var terminales = Substitute.For<ITerminalService>();
@@ -492,6 +497,54 @@ public class PaginasSnapshotTests
             var viewModel = new CajaViewModel(servicio, Substitute.For<ICajaDialogService>(), DatosDeMuestraPaginas.Sesion(4, false));
             var vista = new CajaView(viewModel);
             return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/CajaView", () => viewModel.TieneTurnoActivo);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    // Pantalla Ventas (IU-15): el Gerente ve las cinco variantes del estado fiscal y el filtro de fechas en la cabecera; el
+    // Cajero ve las ventas de su turno abierto, con el texto del alcance y sin filtro de fechas (VF-13).
+    [Theory]
+    [InlineData(TemaPrueba.Claro, true)]
+    [InlineData(TemaPrueba.Oscuro, true)]
+    [InlineData(TemaPrueba.Claro, false)]
+    [InlineData(TemaPrueba.Oscuro, false)]
+    public void VentasView_PorTemaYRol_GeneraCaptura(TemaPrueba tema, bool esGerente)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var ventas = DatosDeMuestra.VentasDeMuestra();
+            var consulta = Substitute.For<IVentaConsultaService>();
+            consulta.ListarAsync(Arg.Any<int>(), Arg.Any<Retail.Application.DTOs.Ventas.ConsultaVentasDto>(), Arg.Any<CancellationToken>())
+                .Returns(new Retail.Application.DTOs.Ventas.VentasPaginadasDto { Items = ventas, Total = ventas.Count });
+
+            var configuracion = Substitute.For<IConfiguracionComercialService>();
+            configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+            {
+                CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
+                CuitEmisor = "30712345679",
+                TopeConsumidorFinalAnonimo = 10_000_000m
+            });
+
+            var viewModel = new Retail.App.ViewModels.Ventas.VentasViewModel(
+                consulta,
+                Substitute.For<IFiscalService>(),
+                Substitute.For<IVentaService>(),
+                configuracion,
+                Substitute.For<Retail.Application.Interfaces.Infrastructure.IExportadorFacturaPdf>(),
+                DatosDeMuestraPaginas.Sesion(esGerente ? 1 : 4, esGerente),
+                Substitute.For<IVentaDialogService>(),
+                Substitute.For<INavigationService>(),
+                TimeProvider.System,
+                Substitute.For<ILogger<Retail.App.ViewModels.Ventas.VentasViewModel>>());
+
+            var vista = new VentasView(viewModel);
+            return SnapshotRenderer.Guardar(
+                vista,
+                1366,
+                768,
+                carpeta + (esGerente ? "/VentasView_Gerente" : "/VentasView_Cajero"),
+                () => viewModel.Ventas.Count > 0);
         });
 
         VerificarCaptura(ruta, error);

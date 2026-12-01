@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
 using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
+using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
@@ -26,6 +27,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
     private readonly IVentaService _ventaService;
     private readonly IConfiguracionComercialService _configuracionService;
     private readonly ICurrentUserSession _sesion;
+    private readonly INavigationService? _navigationService;
     private readonly ILogger<ConsolaFiscalViewModel> _logger;
     private readonly CargaSerializada _carga;
 
@@ -39,12 +41,14 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
         IVentaService ventaService,
         IConfiguracionComercialService configuracionService,
         ICurrentUserSession sesion,
-        ILogger<ConsolaFiscalViewModel> logger)
+        ILogger<ConsolaFiscalViewModel> logger,
+        INavigationService? navigationService = null)
     {
         _fiscalService = fiscalService ?? throw new ArgumentNullException(nameof(fiscalService));
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _configuracionService = configuracionService ?? throw new ArgumentNullException(nameof(configuracionService));
         _sesion = sesion ?? throw new ArgumentNullException(nameof(sesion));
+        _navigationService = navigationService;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _carga = new CargaSerializada(_logger);
 
@@ -623,6 +627,18 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
         {
             IsBusy = _carga.EnCurso;
         }
+    }
+
+    /// <summary>Abre la pantalla Ventas buscando la venta del comprobante de la fila (IU-15): desde allí se la ve completa.</summary>
+    [RelayCommand]
+    private void VerVenta(ComprobanteFiscalFila? fila)
+    {
+        if (fila is null)
+        {
+            return;
+        }
+
+        _navigationService?.NavigateTo<VentasView>(vista => vista.ViewModel.FiltrarPorNumeroVenta(fila.IdVenta));
     }
 
     private async Task EjecutarEnAccesoAsync(Func<CancellationToken, Task> operacion)

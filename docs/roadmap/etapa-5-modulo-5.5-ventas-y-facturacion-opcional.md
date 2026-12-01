@@ -11,12 +11,12 @@
 | Fase | Contenido | Estado |
 | :--- | :--- | :--- |
 | V0 | Documentación: este plan, ERS (RF-31 a RF-33, IU-15, cambios en RF-16, RF-18, IU-02 e IU-07), roadmap de la etapa y mapa | ✅ Hecha (2026-12-01) |
-| V1 | Dominio y persistencia: política de facturación y datos del emisor en `ConfiguracionComercial`, regla de la sugerencia, migración | ⏳ |
-| V2 | Aplicación: facturación opcional en el cobro, facturación posterior, consulta de ventas, datos de la factura en PDF | ⏳ |
-| V3 | Infraestructura: consulta de ventas en SQL, exportador de la factura en PDF (QuestPDF + QRCoder) | ⏳ |
-| V4 | UI del cobro: check **Facturar** y arreglo del check **Imprimir ticket** | ⏳ |
-| V5 | UI de consulta: pantalla **Ventas** (IU-15), enlaces desde Caja y Consola fiscal, datos del emisor en Ajustes | ⏳ |
-| V6 | Cierre: verificación Release, capturas, mapa y PR | ⏳ |
+| V1 | Dominio y persistencia: política de facturación y datos del emisor en `ConfiguracionComercial`, regla de la sugerencia, migración | ✅ Hecha (2026-12-01, junto con V2) |
+| V2 | Aplicación: facturación opcional en el cobro, facturación posterior, consulta de ventas, datos de la factura en PDF | ✅ Hecha (2026-12-01) |
+| V3 | Infraestructura: consulta de ventas en SQL, exportador de la factura en PDF (QuestPDF + QRCoder) | ✅ Hecha (2026-12-01) |
+| V4 | UI del cobro: check **Facturar** y arreglo del check **Imprimir ticket** | ✅ Hecha (2026-12-01) |
+| V5 | UI de consulta: pantalla **Ventas** (IU-15), enlaces desde Caja y Consola fiscal, datos del emisor en Ajustes | ✅ Hecha (2026-12-01); sin filtro por cliente (no hay un control existente para elegirlo) |
+| V6 | Cierre: verificación Release, capturas, mapa y PR | ✅ Hecha (2026-12-01) |
 
 ---
 
