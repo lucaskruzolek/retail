@@ -12,6 +12,7 @@ public partial class ClienteFormDialog : Wpf.Ui.Controls.FluentWindow
         InitializeComponent();
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
+        Closed += (_, _) => ViewModel.CancelarConsultaArca();
 
         MaxHeight = SystemParameters.WorkArea.Height;
         MaxWidth = SystemParameters.WorkArea.Width;

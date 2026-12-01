@@ -7,9 +7,9 @@
                   xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
                   Title="{Binding TituloVentana}"
                   Width="540"
-                  Height="664"
+                  Height="740"
                   MinWidth="500"
-                  MinHeight="604"
+                  MinHeight="680"
                   WindowStartupLocation="CenterOwner"
                   ExtendsContentIntoTitleBar="True"
                   Background="{DynamicResource DialogBackgroundBrush}"
@@ -89,6 +89,70 @@
                                             FontFamily="{StaticResource FontFamilyMonospace}" />
                             </StackPanel>
                         </Grid>
+
+                        <!-- Consulta del padrón de ARCA (RF-34): solo si la facturación está activa -->
+                        <StackPanel Margin="{StaticResource StackMd}"
+                                    Visibility="{Binding ConsultaArcaVisible, Converter={StaticResource BoolToVisConverter}}">
+                            <StackPanel Orientation="Horizontal" Margin="{StaticResource StackSm}">
+                                <Button Command="{Binding ConsultarArcaCommand}"
+                                        Style="{StaticResource KeycapButtonStyle}"
+                                        Margin="{StaticResource InlineMd}"
+                                        ToolTip="Completa nombre, condición de IVA y domicilio con los datos de ARCA. No guarda nada.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <iconPacks:PackIconBoxIcons Kind="RegularSearch" Width="14" Height="14" Margin="{StaticResource InlineSm}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Consultar en ARCA" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel Orientation="Horizontal"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding ConsultandoArca, Converter={StaticResource BoolToVisConverter}}">
+                                    <ui:ProgressRing IsIndeterminate="True" Width="16" Height="16" Margin="{StaticResource InlineSm}" />
+                                    <TextBlock Text="Consultando ARCA..."
+                                               Style="{StaticResource TextBlockBodySecondary}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Resultado de la consulta: éxito, advertencia o error según el estado -->
+                            <Border BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="{StaticResource InsetCompact}"
+                                    Visibility="{Binding TieneMensajeConsultaArca, Converter={StaticResource BoolToVisConverter}}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBorderBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding MensajeConsultaArcaAdvertencia}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding MensajeConsultaArcaError}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource DangerBackgroundBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock Text="{Binding MensajeConsultaArca}"
+                                           FontSize="{StaticResource FontSizeSm}"
+                                           TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding MensajeConsultaArcaAdvertencia}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding MensajeConsultaArcaError}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
 
                         <!-- Condición de IVA -->
                         <TextBlock Text="Condición frente al IVA *"

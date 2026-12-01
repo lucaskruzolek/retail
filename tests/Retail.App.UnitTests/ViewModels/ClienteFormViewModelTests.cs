@@ -1,8 +1,11 @@
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
+using NSubstitute;
 using Retail.App.ViewModels.Clientes;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
+using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
 using Xunit;
 
@@ -148,5 +151,239 @@ public class ClienteFormViewModelTests
         dto.Email.Should().Be("info@belgrano.com");
         dto.TieneCuentaCorriente.Should().BeTrue();
         dto.LimiteCredito.Should().Be(40000m);
+    }
+
+    // ---------- Consulta del padrón de ARCA (RF-34) ----------
+
+    private const string CuitValido = "30712345671";
+
+    private static async Task<(ClienteFormViewModel Vm, IPadronService Padron)> CrearConPadronAsync(
+        ResultadoConsultaPadronDto? resultado = null,
+        bool disponible = true)
+    {
+        var padron = Substitute.For<IPadronService>();
+        padron.EstaDisponibleAsync(Arg.Any<CancellationToken>()).Returns(disponible);
+        padron.ConsultarAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(resultado ?? new ResultadoConsultaPadronDto { Estado = EstadoConsultaPadronEnum.NoDisponible });
+
+        var vm = new ClienteFormViewModel(padron);
+        await vm.InicializarConsultaArcaAsync();
+        return (vm, padron);
+    }
+
+    private static ResultadoConsultaPadronDto Encontrado(
+        string? razonSocial = "LIBRERIA EJEMPLO SRL",
+        string? domicilio = "SAN MARTIN 456, CORDOBA",
+        params string[] advertencias) => new()
+        {
+            Estado = EstadoConsultaPadronEnum.Encontrado,
+            Datos = new DatosPadronDto
+            {
+                RazonSocialONombre = razonSocial,
+                CondicionIva = CondicionIvaEnum.ResponsableInscripto,
+                DomicilioFiscal = domicilio,
+                ClaveActiva = true
+            },
+            Advertencias = advertencias
+        };
+
+    [Fact]
+    public void ConsultaArca_SinServicio_NoEsVisibleNiEjecutable()
+    {
+        _sut.TipoDocumento = TipoDocumentoEnum.Cuit;
+        _sut.NumeroDocumento = CuitValido;
+
+        _sut.ConsultaArcaVisible.Should().BeFalse();
+        _sut.ConsultarArcaCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ConsultaArca_ServicioNoDisponible_NoEsVisible()
+    {
+        var (vm, _) = await CrearConPadronAsync(disponible: false);
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        vm.ConsultaArcaVisible.Should().BeFalse();
+        vm.ConsultarArcaCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ConsultaArca_DisponibilidadLanzaExcepcion_NoEsVisible()
+    {
+        var padron = Substitute.For<IPadronService>();
+        padron.EstaDisponibleAsync(Arg.Any<CancellationToken>()).Returns<bool>(_ => throw new InvalidOperationException("sin red"));
+        var vm = new ClienteFormViewModel(padron);
+
+        await vm.InicializarConsultaArcaAsync();
+
+        vm.ConsultaArcaVisible.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ConsultarArca_ConDni_NoSePuedeEjecutar()
+    {
+        var (vm, _) = await CrearConPadronAsync();
+        vm.TipoDocumento = TipoDocumentoEnum.Dni;
+        vm.NumeroDocumento = "30111222";
+
+        vm.ConsultaArcaVisible.Should().BeTrue();
+        vm.ConsultarArcaCommand.CanExecute(null).Should().BeFalse();
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Deshabilitada);
+    }
+
+    [Fact]
+    public async Task ConsultarArca_ConCuitInvalido_NoSePuedeEjecutar()
+    {
+        var (vm, _) = await CrearConPadronAsync();
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = "30712345670";
+
+        vm.ConsultarArcaCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ConsultarArca_ConCuitValido_SePuedeEjecutar()
+    {
+        var (vm, _) = await CrearConPadronAsync();
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        vm.ConsultarArcaCommand.CanExecute(null).Should().BeTrue();
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Lista);
+    }
+
+    [Fact]
+    public async Task ConsultarArca_Encontrado_PrecargaLosTresCampos()
+    {
+        var (vm, padron) = await CrearConPadronAsync(Encontrado());
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.RazonSocialONombre.Should().Be("LIBRERIA EJEMPLO SRL");
+        vm.DomicilioFiscal.Should().Be("SAN MARTIN 456, CORDOBA");
+        vm.CondicionIva.Should().Be(CondicionIvaEnum.ResponsableInscripto);
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Precargado);
+        vm.MensajeConsultaArca.Should().Contain("Responsable inscripto").And.Contain("Revisalos y guardá");
+        vm.TieneMensajeConsultaArca.Should().BeTrue();
+        await padron.Received(1).ConsultarAsync(CuitValido, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ConsultarArca_EncontradoSinRazonSocial_NoPisaLoTipeado()
+    {
+        var (vm, _) = await CrearConPadronAsync(Encontrado(razonSocial: null, domicilio: null));
+        vm.RazonSocialONombre = "Nombre tipeado";
+        vm.DomicilioFiscal = "Domicilio tipeado";
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.RazonSocialONombre.Should().Be("Nombre tipeado");
+        vm.DomicilioFiscal.Should().Be("Domicilio tipeado");
+        vm.CondicionIva.Should().Be(CondicionIvaEnum.ResponsableInscripto);
+    }
+
+    [Fact]
+    public async Task ConsultarArca_EncontradoConAdvertencias_EstadoConAdvertenciaYMensaje()
+    {
+        var (vm, _) = await CrearConPadronAsync(Encontrado(advertencias: "La clave fiscal está inactiva."));
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.ConAdvertencia);
+        vm.MensajeConsultaArcaAdvertencia.Should().BeTrue();
+        vm.MensajeConsultaArca.Should().Contain("La clave fiscal está inactiva.");
+    }
+
+    [Fact]
+    public async Task ConsultarArca_NoEncontrado_NoTocaLoTipeadoYMuestraElMotivo()
+    {
+        var (vm, _) = await CrearConPadronAsync(new ResultadoConsultaPadronDto
+        {
+            Estado = EstadoConsultaPadronEnum.NoEncontrado,
+            Motivo = "ARCA no tiene registrado ese CUIT."
+        });
+        vm.RazonSocialONombre = "Nombre tipeado";
+        vm.CondicionIva = CondicionIvaEnum.Monotributo;
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.SinResultado);
+        vm.MensajeConsultaArca.Should().Be("ARCA no tiene registrado ese CUIT.");
+        vm.RazonSocialONombre.Should().Be("Nombre tipeado");
+        vm.CondicionIva.Should().Be(CondicionIvaEnum.Monotributo);
+    }
+
+    [Fact]
+    public async Task ConsultarArca_NoDisponible_NoTocaLoTipeadoYPermiteReintentar()
+    {
+        var (vm, _) = await CrearConPadronAsync(new ResultadoConsultaPadronDto
+        {
+            Estado = EstadoConsultaPadronEnum.NoDisponible,
+            Motivo = "No hay conexión con ARCA."
+        });
+        vm.RazonSocialONombre = "Nombre tipeado";
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Error);
+        vm.MensajeConsultaArcaError.Should().BeTrue();
+        vm.MensajeConsultaArca.Should().Be("No hay conexión con ARCA.");
+        vm.RazonSocialONombre.Should().Be("Nombre tipeado");
+        vm.ConsultarArcaCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ConsultarArca_ServicioLanzaExcepcion_MuestraMensajeGenerico()
+    {
+        var (vm, padron) = await CrearConPadronAsync();
+        padron.ConsultarAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<ResultadoConsultaPadronDto>(_ => throw new InvalidOperationException("boom"));
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Error);
+        vm.MensajeConsultaArca.Should().Contain("No se pudo consultar ARCA");
+    }
+
+    [Fact]
+    public async Task ConsultarArca_AlEditarElCuit_VuelveAListaYLimpiaElMensaje()
+    {
+        var (vm, _) = await CrearConPadronAsync(Encontrado());
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.NumeroDocumento = "20123456786";
+
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Lista);
+        vm.MensajeConsultaArca.Should().BeNull();
+        vm.TieneMensajeConsultaArca.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ConsultarArca_AlCambiarATipoDni_VuelveADeshabilitada()
+    {
+        var (vm, _) = await CrearConPadronAsync(Encontrado());
+        vm.TipoDocumento = TipoDocumentoEnum.Cuit;
+        vm.NumeroDocumento = CuitValido;
+        await vm.ConsultarArcaCommand.ExecuteAsync(null);
+
+        vm.TipoDocumento = TipoDocumentoEnum.Dni;
+
+        vm.EstadoConsultaArca.Should().Be(EstadoConsultaArcaEnum.Deshabilitada);
+        vm.MensajeConsultaArca.Should().BeNull();
     }
 }

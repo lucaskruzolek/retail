@@ -1,6 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using FluentValidation;
+using Retail.App.Converters;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
+using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Enums;
 
 namespace Retail.App.ViewModels.Clientes;
@@ -10,6 +15,21 @@ namespace Retail.App.ViewModels.Clientes;
 /// </summary>
 public partial class ClienteFormViewModel : ObservableObject
 {
+    private const string MensajeNoSePudoConsultar = "No se pudo consultar ARCA. Podés cargar los datos a mano.";
+
+    private readonly IPadronService? _padronService;
+
+    private bool _consultaArcaVisible;
+
+    /// <param name="padronService">
+    /// Servicio de consulta del padrón (RF-34). Es opcional (PA-13): sin él, el formulario funciona como siempre y
+    /// la consulta no aparece.
+    /// </param>
+    public ClienteFormViewModel(IPadronService? padronService = null)
+    {
+        _padronService = padronService;
+    }
+
     [ObservableProperty]
     private int _idCliente;
 
@@ -17,9 +37,11 @@ public partial class ClienteFormViewModel : ObservableObject
     private string _razonSocialONombre = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConsultarArcaCommand))]
     private TipoDocumentoEnum _tipoDocumento = TipoDocumentoEnum.Dni;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConsultarArcaCommand))]
     private string _numeroDocumento = string.Empty;
 
     [ObservableProperty]
@@ -47,6 +69,7 @@ public partial class ClienteFormViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
+    [NotifyCanExecuteChangedFor(nameof(ConsultarArcaCommand))]
     private bool _isBusy;
 
     public bool IsNotBusy => !IsBusy;
@@ -66,6 +89,192 @@ public partial class ClienteFormViewModel : ObservableObject
     public IReadOnlyList<TipoDocumentoEnum> TiposDocumentoDisponibles { get; } = Enum.GetValues<TipoDocumentoEnum>();
 
     public IReadOnlyList<CondicionIvaEnum> CondicionesIvaDisponibles { get; } = Enum.GetValues<CondicionIvaEnum>();
+
+    /// <summary>
+    /// Verdadero si hay servicio de padrón y ARCA está disponible (facturación activa, PA-16). Se resuelve en
+    /// <see cref="InicializarConsultaArcaAsync"/>.
+    /// </summary>
+    public bool ConsultaArcaVisible
+    {
+        get => _consultaArcaVisible;
+        private set
+        {
+            if (SetProperty(ref _consultaArcaVisible, value))
+            {
+                ConsultarArcaCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConsultandoArca))]
+    [NotifyPropertyChangedFor(nameof(MensajeConsultaArcaExitoso))]
+    [NotifyPropertyChangedFor(nameof(MensajeConsultaArcaAdvertencia))]
+    [NotifyPropertyChangedFor(nameof(MensajeConsultaArcaError))]
+    [NotifyCanExecuteChangedFor(nameof(ConsultarArcaCommand))]
+    private EstadoConsultaArcaEnum _estadoConsultaArca = EstadoConsultaArcaEnum.Deshabilitada;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TieneMensajeConsultaArca))]
+    private string? _mensajeConsultaArca;
+
+    public bool TieneMensajeConsultaArca => !string.IsNullOrWhiteSpace(MensajeConsultaArca);
+
+    public bool ConsultandoArca => EstadoConsultaArca == EstadoConsultaArcaEnum.Consultando;
+
+    /// <summary>Datos precargados sin reparos: se muestra con el tono de éxito.</summary>
+    public bool MensajeConsultaArcaExitoso => EstadoConsultaArca == EstadoConsultaArcaEnum.Precargado;
+
+    /// <summary>Datos con advertencias o CUIT que ARCA no conoce: se muestra con el tono de advertencia.</summary>
+    public bool MensajeConsultaArcaAdvertencia =>
+        EstadoConsultaArca is EstadoConsultaArcaEnum.ConAdvertencia or EstadoConsultaArcaEnum.SinResultado;
+
+    /// <summary>No se pudo consultar: se muestra con el tono de peligro.</summary>
+    public bool MensajeConsultaArcaError => EstadoConsultaArca == EstadoConsultaArcaEnum.Error;
+
+    partial void OnTipoDocumentoChanged(TipoDocumentoEnum value)
+    {
+        ReiniciarEstadoConsultaArca();
+    }
+
+    partial void OnNumeroDocumentoChanged(string value)
+    {
+        ReiniciarEstadoConsultaArca();
+    }
+
+    /// <summary>
+    /// Consulta la disponibilidad de ARCA y decide si se muestra el botón. Cualquier falla (o la cancelación al
+    /// cerrar) deja la consulta oculta: nunca debe impedir abrir el formulario (PA-16).
+    /// </summary>
+    public async Task InicializarConsultaArcaAsync(CancellationToken cancellationToken = default)
+    {
+        var disponible = false;
+
+        if (_padronService is not null)
+        {
+            try
+            {
+                disponible = await _padronService.EstaDisponibleAsync(cancellationToken);
+            }
+            catch (Exception)
+            {
+                disponible = false;
+            }
+        }
+
+        ConsultaArcaVisible = disponible;
+        ReiniciarEstadoConsultaArca();
+    }
+
+    /// <summary>Cancela la consulta en curso, si la hay. Se invoca al cerrar el diálogo.</summary>
+    public void CancelarConsultaArca()
+    {
+        ConsultarArcaCommand.Cancel();
+    }
+
+    private bool PuedeConsultarArca()
+    {
+        return ConsultaArcaVisible
+            && TipoDocumento == TipoDocumentoEnum.Cuit
+            && ReglasDocumento.EsCuitValido(NumeroDocumento)
+            && EstadoConsultaArca != EstadoConsultaArcaEnum.Consultando
+            && !IsBusy;
+    }
+
+    /// <summary>
+    /// Vuelve a <c>Lista</c> o <c>Deshabilitada</c> y limpia el mensaje (editar el tipo o el CUIT invalida el
+    /// resultado anterior). No interrumpe una consulta en curso.
+    /// </summary>
+    private void ReiniciarEstadoConsultaArca()
+    {
+        if (EstadoConsultaArca == EstadoConsultaArcaEnum.Consultando)
+        {
+            return;
+        }
+
+        MensajeConsultaArca = null;
+        EstadoConsultaArca = PuedeConsultarArca() ? EstadoConsultaArcaEnum.Lista : EstadoConsultaArcaEnum.Deshabilitada;
+        ConsultarArcaCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Consulta el padrón y precarga el formulario (PA-10). No guarda nada: el usuario revisa y confirma con Guardar.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(PuedeConsultarArca))]
+    private async Task ConsultarArcaAsync(CancellationToken cancellationToken)
+    {
+        if (_padronService is null)
+        {
+            return;
+        }
+
+        MensajeConsultaArca = null;
+        EstadoConsultaArca = EstadoConsultaArcaEnum.Consultando;
+
+        try
+        {
+            var resultado = await _padronService.ConsultarAsync(NumeroDocumento.Trim(), cancellationToken);
+            AplicarResultadoConsultaArca(resultado);
+        }
+        catch (OperationCanceledException)
+        {
+            EstadoConsultaArca = EstadoConsultaArcaEnum.Lista;
+        }
+        catch (Exception)
+        {
+            MensajeConsultaArca = MensajeNoSePudoConsultar;
+            EstadoConsultaArca = EstadoConsultaArcaEnum.Error;
+        }
+    }
+
+    private void AplicarResultadoConsultaArca(ResultadoConsultaPadronDto resultado)
+    {
+        switch (resultado.Estado)
+        {
+            case EstadoConsultaPadronEnum.Encontrado when resultado.Datos is not null:
+                PrecargarDesdePadron(resultado);
+                break;
+
+            case EstadoConsultaPadronEnum.NoEncontrado:
+                MensajeConsultaArca = resultado.Motivo;
+                EstadoConsultaArca = EstadoConsultaArcaEnum.SinResultado;
+                break;
+
+            default:
+                MensajeConsultaArca = string.IsNullOrWhiteSpace(resultado.Motivo) ? MensajeNoSePudoConsultar : resultado.Motivo;
+                EstadoConsultaArca = EstadoConsultaArcaEnum.Error;
+                break;
+        }
+    }
+
+    private void PrecargarDesdePadron(ResultadoConsultaPadronDto resultado)
+    {
+        var datos = resultado.Datos!;
+
+        // Solo se pisa lo que ARCA informó: un dato ausente no borra lo que el usuario ya tipeó.
+        if (!string.IsNullOrWhiteSpace(datos.RazonSocialONombre))
+        {
+            RazonSocialONombre = datos.RazonSocialONombre;
+        }
+
+        if (!string.IsNullOrWhiteSpace(datos.DomicilioFiscal))
+        {
+            DomicilioFiscal = datos.DomicilioFiscal;
+        }
+
+        CondicionIva = datos.CondicionIva;
+
+        var mensaje = $"Datos de ARCA cargados: {EnumATextoConverter.ATexto(datos.CondicionIva)}. Revisalos y guardá.";
+        if (resultado.Advertencias.Count > 0)
+        {
+            mensaje += "\n" + string.Join("\n", resultado.Advertencias);
+        }
+
+        MensajeConsultaArca = mensaje;
+        EstadoConsultaArca = resultado.Advertencias.Count > 0
+            ? EstadoConsultaArcaEnum.ConAdvertencia
+            : EstadoConsultaArcaEnum.Precargado;
+    }
 
     partial void OnTieneCuentaCorrienteChanged(bool value)
     {

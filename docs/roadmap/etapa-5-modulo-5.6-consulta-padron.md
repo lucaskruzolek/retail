@@ -17,7 +17,7 @@
 | N1 | Sidecar 1.2.0: endpoint `/v1/padron` y prueba manual en homologación con un CUIT real | ✅ Hecha (2026-12-01); falta la prueba en homologación (requiere autorizar `ws_sr_constancia_inscripcion` en WSASS) |
 | N2 | Aplicación: `IPadronService`, `PadronService`, DTOs y nuevo método de `IArcaClient` | ✅ Hecha (2026-12-01) |
 | N3 | Infraestructura: `ArcaClient.ConsultarPadronAsync`, traductor de la respuesta y `MockArcaClient` | ✅ Hecha (2026-12-01) |
-| N4 | UI: botón **Consultar en ARCA** en `ClienteFormDialog` y estado de la consulta | ⏳ Pendiente |
+| N4 | UI: botón **Consultar en ARCA** en `ClienteFormDialog` y estado de la consulta | ✅ Hecha (2026-12-01) |
 | N5 | Cierre: verificación selectiva, capturas, mapa y PR | ⏳ Pendiente |
 
 N2 y N3 se entregan **juntas** por la misma razón que FE-32: N2 agrega un método a `IArcaClient`, y sin N3 la solución no compila.
