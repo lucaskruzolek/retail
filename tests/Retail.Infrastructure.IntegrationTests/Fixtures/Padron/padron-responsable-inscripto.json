@@ -1,0 +1,20 @@
+{
+  "success": true,
+  "encontrado": true,
+  "contribuyente": {
+    "tipoPersona": "JURIDICA",
+    "estadoClave": "ACTIVO",
+    "razonSocial": "LIBRERIA EJEMPLO SRL",
+    "nombre": null,
+    "apellido": null,
+    "domicilioFiscal": {
+      "direccion": "SAN MARTIN 456",
+      "localidad": "CORDOBA",
+      "codigoPostal": "5000",
+      "provincia": "CORDOBA"
+    },
+    "idImpuestosActivos": [30, 10, 11],
+    "esMonotributista": false,
+    "errores": []
+  }
+}
