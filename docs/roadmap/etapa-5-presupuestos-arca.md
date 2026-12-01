@@ -66,6 +66,15 @@
 * **Persistencia:** configuraciones Fluent API y migración `FacturacionElectronica` (comprobantes, tratamiento de IVA, punto de venta, datos fiscales de `ConfiguracionComercial`); se elimina `VENTAS.estado_fiscal`.
 * **Testing:** reglas de dominio (tipo de comprobante, desglose de IVA, transiciones); `FiscalService` con `IArcaClient` simulado (autorizado, rechazado, no enviado, incierto conciliado, 10016); `ArcaClient` con un `HttpMessageHandler` falso; integración con base real; `MockArcaClient` con el escenario "autoriza pero no responde"; tests de ViewModel y de humo STA.
 
+### Módulo 5.5: Ventas, Facturación Opcional y Factura en PDF
+**Responsable:** Lucas Kruzolek  
+**Plan de diseño detallado:** [`etapa-5-modulo-5.5-ventas-y-facturacion-opcional.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.5-ventas-y-facturacion-opcional.md) (decisiones VF-01 a VF-20, fases V0 a V6) | **Requisitos:** RF-31, RF-32, RF-33, IU-15, IU-02, IU-07
+
+* **Interfaz Visual:** check **Facturar** en el cobro (y el check **Imprimir ticket**, que pasa a tener efecto); pantalla `VentasView.xaml` (IU-15) con estado fiscal, *Facturar esta venta*, *Descargar factura (PDF)* y reimpresión; enlaces desde Caja y turnos y desde la Consola Fiscal; política de facturación y datos del emisor en Ajustes.
+* **Lógica y Casos de Uso:** `IFiscalService.FacturarVentaAsync` (facturación posterior con cambio de receptor) y `ObtenerFacturaPdfAsync`; `IVentaConsultaService` con el alcance por rol (el Cajero, solo el turno abierto de su terminal); `IExportadorFacturaPdf` con QuestPDF y QRCoder.
+* **Dominio:** `PoliticaFacturacionEnum` y datos del emisor en `ConfiguracionComercial`; `ReglasComprobanteFiscal.SugerirFacturacion`. "No facturada" es una venta sin `ComprobanteFiscal`, no un estado nuevo.
+* **Persistencia:** migración `FacturacionOpcionalYDatosEmisor`; consulta paginada de ventas en SQL.
+
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación
