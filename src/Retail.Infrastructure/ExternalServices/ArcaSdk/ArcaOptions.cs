@@ -40,4 +40,7 @@ public class ArcaOptions
 
     /// <summary>Segundos que espera la aplicación a que el sidecar que acaba de lanzar responda en <c>/health</c>.</summary>
     public int EsperaArranqueSegundos { get; set; } = 20;
+
+    /// <summary>Cada cuántos segundos se consulta <c>/health</c> una vez arrancado el sidecar (FE-38).</summary>
+    public int IntervaloSupervisionSegundos { get; set; } = 15;
 }

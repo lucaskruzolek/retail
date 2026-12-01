@@ -36,15 +36,22 @@ public partial class ArcaClient : IArcaClient
     private readonly HttpClient _httpClient;
     private readonly ArcaOptions _options;
     private readonly ILogger<ArcaClient> _logger;
+    private readonly ISupervisorSidecar? _supervisor;
 
+    /// <param name="supervisor">
+    /// Opcional (FE-42): solo la aplicación de escritorio supervisa el sidecar. Sin él, una falla de transporte
+    /// solo se registra.
+    /// </param>
     public ArcaClient(
         HttpClient httpClient,
         IOptions<ArcaOptions> options,
-        ILogger<ArcaClient> logger)
+        ILogger<ArcaClient> logger,
+        ISupervisorSidecar? supervisor = null)
     {
         _httpClient = httpClient;
         _options = options.Value;
         _logger = logger;
+        _supervisor = supervisor;
     }
 
     public async Task<bool> VerificarSaludAsync(CancellationToken cancellationToken = default)
@@ -104,6 +111,7 @@ public partial class ArcaClient : IArcaClient
         catch (Exception ex)
         {
             LogErrorDeTransporte(_logger, "ultimo-autorizado", ex);
+            _supervisor?.SolicitarVerificacion();
             return new ResultadoUltimoAutorizadoDto { Exitoso = false, Motivo = MotivoDeTransporte(ex) };
         }
     }
@@ -151,6 +159,7 @@ public partial class ArcaClient : IArcaClient
             // Sin conexión: el sidecar no escucha y es seguro que nada se emitió. Cualquier otra falla (timeout, red,
             // protocolo) no permite saber si ARCA llegó a autorizar: queda incierto y se concilia.
             LogErrorDeTransporte(_logger, "facturar", ex);
+            _supervisor?.SolicitarVerificacion();
             return new RespuestaCaeDto
             {
                 Resultado = EsConexionRechazada(ex)
@@ -216,6 +225,7 @@ public partial class ArcaClient : IArcaClient
         catch (Exception ex)
         {
             LogErrorDeTransporte(_logger, "consultar-comprobante", ex);
+            _supervisor?.SolicitarVerificacion();
             return new ResultadoConsultaComprobanteDto
             {
                 Resultado = ResultadoConsultaComprobanteEnum.Indeterminado,

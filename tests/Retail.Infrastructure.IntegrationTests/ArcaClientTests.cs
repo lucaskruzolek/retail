@@ -6,6 +6,7 @@ using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
@@ -582,10 +583,67 @@ public sealed class ArcaClientTests : IDisposable
         sano.Should().BeFalse();
     }
 
-    private ArcaClient NuevoCliente(ArcaOptions? opciones = null)
+    [Fact]
+    public async Task ArcaClient_FallaDeTransporte_PideVerificacion()
+    {
+        // Arrange
+        var supervisor = Substitute.For<ISupervisorSidecar>();
+        _manejador.Lanzar(new HttpRequestException("rechazada", new SocketException((int)SocketError.ConnectionRefused)));
+        var cliente = NuevoCliente(supervisor: supervisor);
+
+        // Act
+        var respuesta = await cliente.SolicitarCaeAsync(Solicitud());
+
+        // Assert
+        respuesta.Resultado.Should().Be(ResultadoSolicitudFiscalEnum.NoEnviado, "el resultado devuelto no cambia (FE-11, RF-17)");
+        supervisor.Received(1).SolicitarVerificacion();
+    }
+
+    [Fact]
+    public async Task ArcaClient_RespuestaNormal_NoPideVerificacion()
+    {
+        // Arrange
+        var supervisor = Substitute.For<ISupervisorSidecar>();
+        _manejador.Responder(HttpStatusCode.OK, """{"success":true,"cae":"74123456789012","caeVencimiento":"20261208","numeroComprobante":41,"resultadoCierto":true}""");
+
+        // Act
+        await NuevoCliente(supervisor: supervisor).SolicitarCaeAsync(Solicitud(numero: 41));
+
+        // Assert
+        supervisor.DidNotReceive().SolicitarVerificacion();
+    }
+
+    [Fact]
+    public async Task VerificarSaludAsync_SidecarCaido_NoPideVerificacion()
+    {
+        // Arrange: el supervisor consulta /health; si cada falla lo despertara a sí mismo, entraría en un ciclo.
+        var supervisor = Substitute.For<ISupervisorSidecar>();
+        _manejador.Lanzar(new HttpRequestException("rechazada", new SocketException((int)SocketError.ConnectionRefused)));
+
+        // Act
+        await NuevoCliente(supervisor: supervisor).VerificarSaludAsync();
+
+        // Assert
+        supervisor.DidNotReceive().SolicitarVerificacion();
+    }
+
+    [Fact]
+    public async Task ArcaClient_SinSupervisor_NoFallaAnteFallaDeTransporte()
+    {
+        // Arrange
+        _manejador.Lanzar(new HttpRequestException("rechazada", new SocketException((int)SocketError.ConnectionRefused)));
+
+        // Act
+        var accion = async () => await NuevoCliente().SolicitarCaeAsync(Solicitud());
+
+        // Assert
+        await accion.Should().NotThrowAsync();
+    }
+
+    private ArcaClient NuevoCliente(ArcaOptions? opciones = null, ISupervisorSidecar? supervisor = null)
     {
         var httpClient = new HttpClient(_manejador) { BaseAddress = new Uri("http://127.0.0.1:8085/") };
-        return new ArcaClient(httpClient, Options.Create(opciones ?? new ArcaOptions()), NullLogger<ArcaClient>.Instance);
+        return new ArcaClient(httpClient, Options.Create(opciones ?? new ArcaOptions()), NullLogger<ArcaClient>.Instance, supervisor);
     }
 
     private static ReceptorFiscal ReceptorDePersona(TipoDocumentoEnum tipo, string numero, CondicionIvaEnum condicion)

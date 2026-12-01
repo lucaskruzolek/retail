@@ -147,6 +147,171 @@ public sealed class ProcesoSidecarHostedServiceTests : IDisposable
         await accion.Should().NotThrowAsync();
     }
 
+    // ---- Supervisión (FE-38 a FE-42) ----
+    // El "mundo" simulado: /health responde si hay un sidecar adoptado vivo o algún proceso lanzado que no terminó.
+
+    [Fact]
+    public async Task Supervision_ProcesoPropioTermina_LoRelanza()
+    {
+        CrearArchivosDelSidecar();
+        SimularMundo();
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false });
+        await Arrancar(servicio);
+        _lanzador.Lanzamientos.Should().ContainSingle();
+
+        _lanzador.Procesos[0].HaTerminado = true;
+
+        await EsperarAsync(() => _lanzador.Lanzamientos.Count >= 2);
+        _lanzador.Procesos[0].VecesDetenido.Should().Be(1, "el proceso caído se descarta antes de lanzar otro");
+        await servicio.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Supervision_SidecarAdoptadoDejaDeResponder_LanzaUnoPropio()
+    {
+        CrearArchivosDelSidecar();
+        SimularMundo();
+        _adoptadoVivo = true;
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false });
+        await Arrancar(servicio);
+        _lanzador.Lanzamientos.Should().BeEmpty("el adoptado respondía");
+
+        _adoptadoVivo = false;
+
+        await EsperarAsync(() => _lanzador.Lanzamientos.Count == 1);
+        await servicio.StopAsync(CancellationToken.None);
+        _lanzador.Procesos.Single().VecesDetenido.Should().Be(1, "lo lanzado por la supervisión sí es propio y se detiene al salir");
+    }
+
+    [Fact]
+    public async Task Supervision_UnFalloAislado_NoRelanza()
+    {
+        CrearArchivosDelSidecar();
+        _arca.VerificarSaludAsync(Arg.Any<CancellationToken>()).Returns(true, false, true);
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false });
+        await Arrancar(servicio);
+
+        await EsperarAsync(() => _arca.ReceivedCalls().Count() >= 8);
+        await servicio.StopAsync(CancellationToken.None);
+
+        _lanzador.Lanzamientos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Supervision_BundleQueSeCae_RespetaLaEsperaCreciente()
+    {
+        CrearArchivosDelSidecar();
+        _arca.VerificarSaludAsync(Arg.Any<CancellationToken>()).Returns(false);
+        _lanzador.TerminaAlIniciar = true;
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false, EsperaArranqueSegundos = 5 }, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(40));
+        await Arrancar(servicio);
+
+        await Task.Delay(600);
+        await servicio.StopAsync(CancellationToken.None);
+
+        // Esperas de 40, 80, 160 y 320 ms: unos 5 lanzamientos. Sin espera creciente serían decenas.
+        _lanzador.Lanzamientos.Count.Should().BeInRange(3, 9);
+    }
+
+    [Fact]
+    public async Task StopAsync_DetieneLaSupervisionYElProcesoPropio()
+    {
+        CrearArchivosDelSidecar();
+        SimularMundo();
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false });
+        await Arrancar(servicio);
+
+        await servicio.StopAsync(CancellationToken.None);
+
+        servicio.Supervision.IsCompleted.Should().BeTrue();
+        _lanzador.Procesos.Single().VecesDetenido.Should().Be(1);
+        var consultas = _arca.ReceivedCalls().Count();
+        await Task.Delay(100);
+        _arca.ReceivedCalls().Count().Should().Be(consultas, "detenida la supervisión no se consulta más /health");
+    }
+
+    [Fact]
+    public async Task UseMockArca_NoSupervisa()
+    {
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = true });
+
+        await Arrancar(servicio);
+        await servicio.Supervision.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await _arca.DidNotReceiveWithAnyArgs().VerificarSaludAsync(default);
+        _lanzador.Lanzamientos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SolicitarVerificacion_ConSidecarCaido_RelanzaSinEsperarElCiclo()
+    {
+        CrearArchivosDelSidecar();
+        SimularMundo();
+        _adoptadoVivo = true;
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false }, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        await Arrancar(servicio);
+        _adoptadoVivo = false;
+
+        _senal.SolicitarVerificacion();
+
+        await EsperarAsync(() => _lanzador.Lanzamientos.Count == 1);
+        await servicio.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task SolicitarVerificacion_ConSidecarSano_NoRelanza()
+    {
+        CrearArchivosDelSidecar();
+        SimularMundo();
+        _adoptadoVivo = true;
+        var servicio = CrearSupervisando(new ArcaOptions { UseMockArca = false }, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        await Arrancar(servicio);
+
+        _senal.SolicitarVerificacion();
+        _senal.SolicitarVerificacion();
+
+        await EsperarAsync(() => _arca.ReceivedCalls().Count() >= 2);
+        await servicio.StopAsync(CancellationToken.None);
+        _lanzador.Lanzamientos.Should().BeEmpty();
+    }
+
+    private readonly SenalSupervisionSidecar _senal = new();
+    private volatile bool _adoptadoVivo;
+
+    private void SimularMundo()
+    {
+        _arca.VerificarSaludAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+            Task.FromResult(_adoptadoVivo || _lanzador.Procesos.ToArray().Any(proceso => !proceso.HaTerminado)));
+    }
+
+    private ProcesoSidecarHostedService CrearSupervisando(ArcaOptions opciones, TimeSpan? intervalo = null, TimeSpan? esperaBase = null)
+    {
+        return new ProcesoSidecarHostedService(
+            _arca,
+            Options.Create(opciones),
+            _lanzador,
+            NullLogger<ProcesoSidecarHostedService>.Instance,
+            _directorio,
+            TimeSpan.FromMilliseconds(5),
+            intervalo ?? TimeSpan.FromMilliseconds(10),
+            esperaBase ?? TimeSpan.FromMilliseconds(10),
+            _senal);
+    }
+
+    private static async Task EsperarAsync(Func<bool> condicion)
+    {
+        var limite = DateTime.UtcNow.AddSeconds(5);
+        while (!condicion())
+        {
+            if (DateTime.UtcNow > limite)
+            {
+                throw new TimeoutException("La condición no se cumplió en 5 s.");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
     private ProcesoSidecarHostedService Crear(ArcaOptions opciones)
     {
         return new ProcesoSidecarHostedService(
@@ -208,7 +373,7 @@ public sealed class ProcesoSidecarHostedServiceTests : IDisposable
             _fallaAlDetener = fallaAlDetener;
         }
 
-        public bool HaTerminado { get; }
+        public bool HaTerminado { get; set; }
 
         public int? CodigoSalida => HaTerminado ? 1 : null;
 

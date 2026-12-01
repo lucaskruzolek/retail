@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Retail.Application;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
@@ -91,6 +92,34 @@ public class DependencyInjectionTests
         var arcaClient = provider.GetService<IArcaClient>();
         arcaClient.Should().NotBeNull();
         arcaClient.Should().BeOfType<ArcaClient>();
+    }
+
+    [Fact]
+    public void AddSidecarFiscal_ConUseMockArcaFalse_ResuelveSupervisorYServicioSinCiclo()
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ArcaSettings:UseMockArca"] = "false",
+                ["ArcaSettings:BaseUrl"] = "http://127.0.0.1:8085"
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddInfrastructureServices(configuration);
+        services.AddSidecarFiscal(configuration);
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = false, ValidateScopes = true });
+
+        // Act
+        var supervisor = provider.GetService<ISupervisorSidecar>();
+        var arcaClient = provider.GetService<IArcaClient>();
+        var servicios = provider.GetServices<IHostedService>().ToList();
+
+        // Assert
+        supervisor.Should().NotBeNull().And.BeSameAs(provider.GetService<ISupervisorSidecar>(), "la señal es un Singleton");
+        arcaClient.Should().BeOfType<ArcaClient>();
+        servicios.Should().ContainSingle(servicio => servicio.GetType().Name == "ProcesoSidecarHostedService");
     }
 
     [Fact]
