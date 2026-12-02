@@ -1,5 +1,9 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
+using Retail.App.Helpers;
 using Retail.App.ViewModels.Pedidos;
 using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Pedidos;
@@ -12,9 +16,11 @@ namespace Retail.App.Services;
 public class PedidoDialogService : IPedidoDialogService
 {
     private readonly ILogger<PedidoDialogService> _logger;
+    private readonly IAvisoFlotanteService _avisos;
 
-    public PedidoDialogService(ILogger<PedidoDialogService> logger)
+    public PedidoDialogService(ILogger<PedidoDialogService> logger, IAvisoFlotanteService avisos)
     {
+        _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -49,5 +55,53 @@ public class PedidoDialogService : IPedidoDialogService
         };
 
         return dialog.ShowDialog() == true ? viewModel.ObtenerRespuesta() : RespuestaPedirArticulos.Cancelada;
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
+    }
+
+    public bool CopiarTexto(string texto)
+    {
+        return PortapapelesSeguro.TryCopiar(texto);
+    }
+
+    public bool CopiarImagen(byte[] png)
+    {
+        return PortapapelesSeguro.TryCopiarImagen(png);
+    }
+
+    public string? ElegirRutaImagen(string nombreSugerido)
+    {
+        var dialogo = new SaveFileDialog
+        {
+            Title = "Guardar pedido como imagen",
+            FileName = nombreSugerido,
+            Filter = "Imagen PNG (*.png)|*.png",
+            DefaultExt = ".png",
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+
+        var propietario = System.Windows.Application.Current?.MainWindow is { IsVisible: true } ventana ? ventana : null;
+
+        return dialogo.ShowDialog(propietario) == true ? dialogo.FileName : null;
+    }
+
+    public bool AbrirEnlace(Uri enlace)
+    {
+        ArgumentNullException.ThrowIfNull(enlace);
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(enlace.AbsoluteUri) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "No se pudo abrir el enlace de envío del pedido");
+            return false;
+        }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentValidation;
@@ -10,6 +11,8 @@ using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
+using Retail.Application.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
@@ -136,6 +139,7 @@ public partial class PedidosViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(TieneDetalle))]
     [NotifyPropertyChangedFor(nameof(EsBorrador))]
     [NotifyPropertyChangedFor(nameof(PuedeCancelarse))]
+    [NotifyPropertyChangedFor(nameof(PuedeEnviarseAlProveedor))]
     [NotifyPropertyChangedFor(nameof(TieneMotivoCancelacion))]
     [NotifyPropertyChangedFor(nameof(FechaCreacionLocal))]
     [NotifyPropertyChangedFor(nameof(FechaEmisionLocal))]
@@ -143,6 +147,11 @@ public partial class PedidosViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(EmitirCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelarCommand))]
     [NotifyCanExecuteChangedFor(nameof(GuardarCambiosCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopiarTextoCommand))]
+    [NotifyCanExecuteChangedFor(nameof(GuardarImagenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopiarImagenCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EnviarTextoPorWhatsAppCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EnviarImagenPorWhatsAppCommand))]
     private PedidoDetalleDto? _detalle;
 
     public ObservableCollection<RenglonPedidoFila> Renglones { get; } = new();
@@ -165,6 +174,9 @@ public partial class PedidosViewModel : ObservableObject, IDisposable
     public bool PuedeCancelarse => Detalle?.Estado is EstadoPedidoEnum.Borrador or EstadoPedidoEnum.Emitido;
 
     public bool TieneMotivoCancelacion => !string.IsNullOrWhiteSpace(Detalle?.MotivoCancelacion);
+
+    /// <summary>Un borrador o un pedido emitido se pueden enviar al proveedor: controla la visibilidad del menú "Enviar al proveedor".</summary>
+    public bool PuedeEnviarseAlProveedor => Detalle?.Estado is EstadoPedidoEnum.Borrador or EstadoPedidoEnum.Emitido;
 
     public DateTime? FechaCreacionLocal => ALocal(Detalle?.FechaCreacion);
 
@@ -493,6 +505,306 @@ public partial class PedidosViewModel : ObservableObject, IDisposable
             token => _pedidoService.QuitarRenglonAsync(idPedido, fila.IdCatalogoProveedor, token));
     }
 
+    // ------------------------------------------------------------------ //
+    // Enviar al proveedor (Track 4.3, EP-01..EP-10)                       //
+    // ------------------------------------------------------------------ //
+
+    /// <summary>
+    /// Se envía lo que está en la base, no lo que se ve en pantalla: con cantidades sin guardar no se ofrece (EP-06).
+    /// </summary>
+    private bool PuedeEnviar() => PuedeEnviarseAlProveedor && Detalle!.CantidadRenglones > 0 && !HayCambiosSinGuardar;
+
+    /// <summary>Copia el texto del pedido para pegarlo donde el usuario quiera (mail, otro chat…).</summary>
+    [RelayCommand(CanExecute = nameof(PuedeEnviar))]
+    private async Task CopiarTextoAsync()
+    {
+        var pedido = await ObtenerPedidoParaEnvioAsync();
+        if (pedido is null)
+        {
+            return;
+        }
+
+        if (!CopiarAlPortapapeles(() => _dialogService.CopiarTexto(TextoEnvioPedido.Componer(pedido))))
+        {
+            return;
+        }
+
+        _dialogService.MostrarAviso("Texto del pedido copiado: pegalo donde quieras enviarlo.", TipoAvisoFlotanteEnum.Exito);
+        await OfrecerMarcarComoEmitidoAsync(pedido);
+    }
+
+    /// <summary>
+    /// Guarda el pedido como PNG. Si no entra en una imagen se guardan varias, con el mismo nombre y el sufijo
+    /// <c>-1</c>, <c>-2</c>… (EP-07).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(PuedeEnviar))]
+    private async Task GuardarImagenAsync()
+    {
+        var ruta = _dialogService.ElegirRutaImagen($"Pedido-{Detalle!.IdPedido}.png");
+        if (string.IsNullOrWhiteSpace(ruta))
+        {
+            return;
+        }
+
+        var pedido = await ObtenerPedidoParaEnvioAsync();
+        if (pedido is null)
+        {
+            return;
+        }
+
+        var imagenes = await GenerarImagenesAsync(pedido);
+        if (imagenes is null)
+        {
+            return;
+        }
+
+        var rutas = RutasDeImagenes(ruta, imagenes.Count);
+        try
+        {
+            // Escribir en disco (posiblemente de red) no corre en el hilo de la interfaz (Ley 4)
+            for (var i = 0; i < imagenes.Count; i++)
+            {
+                await File.WriteAllBytesAsync(rutas[i], imagenes[i]);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _dialogService.MostrarAlerta("No se pudo guardar la imagen", ex.Message);
+            return;
+        }
+
+        var aviso = imagenes.Count == 1
+            ? $"Imagen del pedido guardada en {rutas[0]}."
+            : $"Se guardaron {imagenes.Count} imágenes del pedido en {Path.GetDirectoryName(rutas[0])}.";
+        _dialogService.MostrarAviso(aviso, TipoAvisoFlotanteEnum.Exito);
+        await OfrecerMarcarComoEmitidoAsync(pedido);
+    }
+
+    /// <summary>Copia la imagen del pedido (la primera si son varias, EP-07) para pegarla con Ctrl+V.</summary>
+    [RelayCommand(CanExecute = nameof(PuedeEnviar))]
+    private async Task CopiarImagenAsync()
+    {
+        var pedido = await ObtenerPedidoParaEnvioAsync();
+        if (pedido is null)
+        {
+            return;
+        }
+
+        var imagenes = await GenerarImagenesAsync(pedido);
+        if (imagenes is null || !CopiarAlPortapapeles(() => _dialogService.CopiarImagen(imagenes[0])))
+        {
+            return;
+        }
+
+        if (imagenes.Count > 1)
+        {
+            _dialogService.MostrarAviso(
+                $"El pedido ocupa {imagenes.Count} imágenes: se copió la primera. Usá «Guardar imagen» o enviá el pedido como texto.",
+                TipoAvisoFlotanteEnum.Advertencia);
+        }
+        else
+        {
+            _dialogService.MostrarAviso("Imagen del pedido copiada: pegala con Ctrl+V.", TipoAvisoFlotanteEnum.Exito);
+        }
+
+        await OfrecerMarcarComoEmitidoAsync(pedido);
+    }
+
+    /// <summary>
+    /// Abre WhatsApp con el texto del pedido precargado (EP-01). Si el enlace sería demasiado largo, copia el texto y
+    /// abre el chat vacío (EP-08).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(PuedeEnviar))]
+    private async Task EnviarTextoPorWhatsAppAsync()
+    {
+        var pedido = await ObtenerPedidoParaEnvioAsync();
+        if (pedido is null)
+        {
+            return;
+        }
+
+        var texto = TextoEnvioPedido.Componer(pedido);
+        var telefono = ReglasContacto.TelefonoInternacionalParaWhatsApp(pedido.TelefonoProveedor);
+        var enlace = EnlaceWhatsApp.Crear(telefono, texto);
+        string aviso;
+
+        if (enlace is null)
+        {
+            if (!CopiarAlPortapapeles(() => _dialogService.CopiarTexto(texto)))
+            {
+                return;
+            }
+
+            enlace = EnlaceWhatsApp.Crear(telefono, null)!;
+            aviso = "El pedido es largo para el enlace: se copió el texto, pegalo en el chat con Ctrl+V.";
+        }
+        else
+        {
+            aviso = "Se abrió WhatsApp con el pedido: revisalo y enviá el mensaje.";
+        }
+
+        if (!AbrirWhatsApp(enlace))
+        {
+            return;
+        }
+
+        _dialogService.MostrarAviso(aviso + NotaSinTelefonoInternacional(telefono), TipoAvisoFlotanteEnum.Exito);
+        await OfrecerMarcarComoEmitidoAsync(pedido);
+    }
+
+    /// <summary>
+    /// WhatsApp solo acepta texto por enlace (EP-02): se copia la imagen, se abre el chat y el usuario la pega con Ctrl+V.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(PuedeEnviar))]
+    private async Task EnviarImagenPorWhatsAppAsync()
+    {
+        var pedido = await ObtenerPedidoParaEnvioAsync();
+        if (pedido is null)
+        {
+            return;
+        }
+
+        var imagenes = await GenerarImagenesAsync(pedido);
+        if (imagenes is null || !CopiarAlPortapapeles(() => _dialogService.CopiarImagen(imagenes[0])))
+        {
+            return;
+        }
+
+        var telefono = ReglasContacto.TelefonoInternacionalParaWhatsApp(pedido.TelefonoProveedor);
+        if (!AbrirWhatsApp(EnlaceWhatsApp.Crear(telefono, null)!))
+        {
+            return;
+        }
+
+        var variasImagenes = imagenes.Count > 1;
+        var aviso = variasImagenes
+            ? $"Imagen copiada: pegala en el chat con Ctrl+V. El pedido ocupa {imagenes.Count} imágenes y se copió solo la primera: usá «Guardar imagen» para tenerlas todas."
+            : "Imagen copiada: pegala en el chat con Ctrl+V.";
+        _dialogService.MostrarAviso(
+            aviso + NotaSinTelefonoInternacional(telefono),
+            variasImagenes ? TipoAvisoFlotanteEnum.Advertencia : TipoAvisoFlotanteEnum.Exito);
+        await OfrecerMarcarComoEmitidoAsync(pedido);
+    }
+
+    /// <summary>
+    /// Lee el pedido para enviarlo. Estas acciones no cambian datos, así que no pasan por
+    /// <see cref="EjecutarComandoAsync"/> (que recarga la grilla y el detalle): usan la fila de accesos de la pantalla
+    /// (<c>EjecutarOperacionAsync</c>) para no tocar el DbContext a la vez que una carga. Devuelve <c>null</c> si falló
+    /// o si el pedido ya no existe; en ambos casos el usuario ya fue avisado.
+    /// </summary>
+    private async Task<PedidoParaEnvioDto?> ObtenerPedidoParaEnvioAsync()
+    {
+        var idPedido = Detalle!.IdPedido;
+        var pedido = await OperarSinRecargarAsync(token => _pedidoService.ObtenerParaEnvioAsync(idPedido, token));
+        if (pedido is null && _ultimaOperacionCompletada)
+        {
+            _dialogService.MostrarAlerta("Pedido no encontrado", $"El pedido #{idPedido} ya no existe. Actualizá la pantalla.");
+        }
+
+        return pedido;
+    }
+
+    private Task<IReadOnlyList<byte[]>?> GenerarImagenesAsync(PedidoParaEnvioDto pedido)
+    {
+        return OperarSinRecargarAsync(token => _pedidoService.GenerarImagenesAsync(pedido, token));
+    }
+
+    // Solo es true si el servicio respondió: distingue "devolvió null" (el pedido no existe) de "falló" (ya se informó)
+    // y de "se canceló" (la pantalla se cerró; CargaSerializada lo descarta en silencio y no hay nada que avisar).
+    private bool _ultimaOperacionCompletada;
+
+    private async Task<T?> OperarSinRecargarAsync<T>(Func<CancellationToken, Task<T>> operacion)
+        where T : class?
+    {
+        T? resultado = null;
+        _ultimaOperacionCompletada = false;
+
+        await _carga.EjecutarOperacionAsync(
+            token => Task.Run(() => operacion(token), token),
+            valor =>
+            {
+                resultado = valor;
+                _ultimaOperacionCompletada = true;
+            },
+            ex =>
+            {
+                _logger.LogError(ex, "Error inesperado al preparar el envío del pedido");
+                _dialogService.MostrarError(
+                    "Error inesperado",
+                    "No se pudo preparar el pedido para enviarlo. El detalle quedó registrado en el log.");
+            });
+
+        return resultado;
+    }
+
+    /// <summary>Copia con el servicio de diálogos; si el portapapeles está bloqueado avisa y devuelve <c>false</c>.</summary>
+    private bool CopiarAlPortapapeles(Func<bool> copiar)
+    {
+        if (copiar())
+        {
+            return true;
+        }
+
+        _dialogService.MostrarAlerta("No se pudo copiar", "El portapapeles está en uso por otra aplicación. Probá de nuevo.");
+        return false;
+    }
+
+    private bool AbrirWhatsApp(Uri enlace)
+    {
+        if (_dialogService.AbrirEnlace(enlace))
+        {
+            return true;
+        }
+
+        _dialogService.MostrarAlerta(
+            "No se pudo abrir WhatsApp",
+            "Windows no pudo abrir el enlace de WhatsApp. Verificá que haya un navegador o WhatsApp instalado.");
+        return false;
+    }
+
+    /// <summary>Sin teléfono internacional, WhatsApp muestra su selector de contactos (EP-03): se le explica al usuario.</summary>
+    private static string NotaSinTelefonoInternacional(string? telefono)
+    {
+        return telefono is null
+            ? " Elegí el contacto en WhatsApp; si cargás el teléfono del proveedor como +54 9 … se abre el chat directo."
+            : string.Empty;
+    }
+
+    /// <summary>Una imagen usa el nombre elegido; varias, el mismo nombre con el sufijo <c>-1</c>, <c>-2</c>…</summary>
+    private static List<string> RutasDeImagenes(string ruta, int cantidad)
+    {
+        if (cantidad == 1)
+        {
+            return [ruta];
+        }
+
+        var carpeta = Path.GetDirectoryName(ruta) ?? string.Empty;
+        var nombre = Path.GetFileNameWithoutExtension(ruta);
+        var extension = Path.GetExtension(ruta);
+        return Enumerable.Range(1, cantidad).Select(i => Path.Combine(carpeta, $"{nombre}-{i}{extension}")).ToList();
+    }
+
+    /// <summary>
+    /// Enviar no emite (EP-05): la aplicación no puede saber si el mensaje salió. Tras una acción exitosa sobre un
+    /// borrador se le pregunta al usuario; si confirma, se emite como con "Emitir pedido".
+    /// </summary>
+    private async Task OfrecerMarcarComoEmitidoAsync(PedidoParaEnvioDto pedido)
+    {
+        if (pedido.Estado != EstadoPedidoEnum.Borrador)
+        {
+            return;
+        }
+
+        if (!_dialogService.Confirmar(
+                "Marcar como emitido",
+                $"¿Ya le enviaste el pedido #{pedido.IdPedido} a {pedido.RazonSocialProveedor}? Si lo marcás como emitido, sus renglones ya no se pueden modificar."))
+        {
+            return;
+        }
+
+        await EjecutarComandoAsync(token => _pedidoService.EmitirAsync(pedido.IdPedido, token));
+    }
+
     /// <summary>
     /// Ejecuta un comando del servicio en la fila de accesos de la pantalla y después recarga, haya salido bien o
     /// no: tras un error de estado o de concurrencia, la pantalla tiene que mostrar lo que hay realmente en la base.
@@ -675,6 +987,11 @@ public partial class PedidosViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(HayCambiosSinGuardar));
         GuardarCambiosCommand.NotifyCanExecuteChanged();
+        CopiarTextoCommand.NotifyCanExecuteChanged();
+        GuardarImagenCommand.NotifyCanExecuteChanged();
+        CopiarImagenCommand.NotifyCanExecuteChanged();
+        EnviarTextoPorWhatsAppCommand.NotifyCanExecuteChanged();
+        EnviarImagenPorWhatsAppCommand.NotifyCanExecuteChanged();
     }
 
     private DateTime? ALocal(DateTime? fechaUtc)

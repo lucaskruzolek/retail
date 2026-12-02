@@ -76,8 +76,12 @@
                                    Margin="{StaticResource StackXs}" />
                         <ui:TextBox Text="{Binding Telefono, UpdateSourceTrigger=PropertyChanged}"
                                     helpers:EntradaTextoHelper.Tipo="Telefono"
-                                    PlaceholderText="ej. +54 11 4321-9876"
-                                    Margin="{StaticResource StackMd}" />
+                                    PlaceholderText="ej. +54 9 11 4321-9876"
+                                    Margin="{StaticResource StackXs}" />
+                        <TextBlock Text="Con formato internacional (+54 9 …) los pedidos se pueden enviar por WhatsApp."
+                                   Style="{StaticResource TextBlockCaption}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource StackMd}" />
 
                         <!-- Email -->
                         <TextBlock Text="Correo Electrónico"
