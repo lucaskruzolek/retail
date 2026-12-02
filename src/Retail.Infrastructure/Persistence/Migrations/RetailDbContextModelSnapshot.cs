@@ -2750,6 +2750,66 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.Proveedor", b =>
+                {
+                    b.OwnsOne("Retail.Domain.ValueObjects.FormatoPlanilla", "FormatoPlanilla", b1 =>
+                        {
+                            b1.Property<int>("ProveedorId")
+                                .HasColumnType("int");
+
+                            b1.Property<string>("ColumnaCategoria")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_categoria");
+
+                            b1.Property<string>("ColumnaCodigo")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_codigo");
+
+                            b1.Property<string>("ColumnaCodigoBarras")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_codigo_barras");
+
+                            b1.Property<string>("ColumnaDescripcion")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_descripcion");
+
+                            b1.Property<string>("ColumnaMarca")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_marca");
+
+                            b1.Property<string>("ColumnaPrecioCosto")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_precio_costo");
+
+                            b1.Property<string>("ColumnaRubro")
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("formato_columna_rubro");
+
+                            b1.Property<int>("FilaEncabezado")
+                                .HasColumnType("int")
+                                .HasColumnName("formato_fila_encabezado");
+
+                            b1.HasKey("ProveedorId");
+
+                            b1.ToTable("PROVEEDORES");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProveedorId");
+                        });
+
+                    b.Navigation("FormatoPlanilla");
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.RenglonLista", b =>
                 {
                     b.HasOne("Retail.Domain.Entities.Articulo", "Articulo")

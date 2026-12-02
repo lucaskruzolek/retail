@@ -15,4 +15,7 @@ public record class ProveedorDto : BaseDto
 
     /// <summary>Preferencia del proveedor: sugerir categoría y marca a cada ítem del catálogo (M-75).</summary>
     public bool ClasificaCatalogo { get; init; }
+
+    /// <summary>Formato de la última planilla importada; <c>null</c> si nunca se importó.</summary>
+    public FormatoPlanillaDto? FormatoPlanilla { get; init; }
 }

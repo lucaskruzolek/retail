@@ -67,6 +67,40 @@ public class ImportarPlanillaViewModelTests
     }
 
     [Fact]
+    public void Inicializar_ProveedorConFormatoRecordado_PrecargaSusColumnas()
+    {
+        // Arrange (FP-3): la planilla no trae EAN ni marca.
+        var proveedor = new ProveedorDto
+        {
+            IdProveedor = 10,
+            RazonSocial = "Papelera Mayorista",
+            Cuit = "30-10101010-1",
+            FormatoPlanilla = new FormatoPlanillaDto
+            {
+                ColumnaCodigo = "Cod. Artículo",
+                ColumnaDescripcion = "Detalle",
+                ColumnaPrecioCosto = "Lista",
+                ColumnaRubro = "Línea",
+                ColumnaCategoria = "Familia",
+                FilaEncabezado = 5
+            }
+        };
+
+        // Act
+        _sut.Inicializar(proveedor);
+
+        // Assert
+        _sut.ColumnaCodigo.Should().Be("Cod. Artículo");
+        _sut.ColumnaDescripcion.Should().Be("Detalle");
+        _sut.ColumnaPrecio.Should().Be("Lista");
+        _sut.ColumnaRubro.Should().Be("Línea");
+        _sut.ColumnaCategoria.Should().Be("Familia");
+        _sut.ColumnaCodigoBarras.Should().BeNull();
+        _sut.ColumnaMarca.Should().BeNull();
+        _sut.FilaEncabezado.Should().Be(5);
+    }
+
+    [Fact]
     public void PuedeImportar_ConFilaEncabezadoMenorAUno_RetornaFalse()
     {
         // Arrange

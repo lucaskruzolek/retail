@@ -240,6 +240,14 @@ erDiagram
         string telefono
         string email
         bool clasifica_catalogo "default 0: preferencia del toggle al importar (Track 6.6, M-75)"
+        string formato_columna_codigo "nullable: formato de planilla recordado (FP-1); nulo = sin formato"
+        string formato_columna_descripcion "nullable"
+        string formato_columna_precio_costo "nullable"
+        string formato_columna_codigo_barras "nullable: nulo = la planilla no trae la columna"
+        string formato_columna_rubro "nullable"
+        string formato_columna_categoria "nullable"
+        string formato_columna_marca "nullable"
+        int formato_fila_encabezado "nullable"
         datetime deleted_at
     }
 

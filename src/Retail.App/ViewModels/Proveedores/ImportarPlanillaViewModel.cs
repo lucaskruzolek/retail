@@ -156,14 +156,31 @@ public partial class ImportarPlanillaViewModel : ObservableObject
     {
         Proveedor = proveedor ?? throw new ArgumentNullException(nameof(proveedor));
         RutaArchivo = null;
-        ColumnaCodigo = "CODIGO";
-        ColumnaCodigoBarras = "EAN";
-        ColumnaDescripcion = "DESCRIPCION";
-        ColumnaPrecio = "PRECIO";
-        ColumnaRubro = "RUBRO";
-        ColumnaCategoria = "CATEGORIA";
-        ColumnaMarca = "MARCA";
-        FilaEncabezado = 1;
+        // Un proveedor con formato recordado (FP-3) arranca con sus columnas; una columna opcional ausente queda
+        // vacía. Sin formato, los valores por defecto.
+        if (proveedor.FormatoPlanilla is { } formato)
+        {
+            ColumnaCodigo = formato.ColumnaCodigo;
+            ColumnaCodigoBarras = formato.ColumnaCodigoBarras;
+            ColumnaDescripcion = formato.ColumnaDescripcion;
+            ColumnaPrecio = formato.ColumnaPrecioCosto;
+            ColumnaRubro = formato.ColumnaRubro;
+            ColumnaCategoria = formato.ColumnaCategoria;
+            ColumnaMarca = formato.ColumnaMarca;
+            FilaEncabezado = formato.FilaEncabezado;
+        }
+        else
+        {
+            ColumnaCodigo = "CODIGO";
+            ColumnaCodigoBarras = "EAN";
+            ColumnaDescripcion = "DESCRIPCION";
+            ColumnaPrecio = "PRECIO";
+            ColumnaRubro = "RUBRO";
+            ColumnaCategoria = "CATEGORIA";
+            ColumnaMarca = "MARCA";
+            FilaEncabezado = 1;
+        }
+
         ClasificarCatalogo = proveedor.ClasificaCatalogo;
         IsBusy = false;
         FilasLeidas = 0;

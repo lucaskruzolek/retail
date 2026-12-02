@@ -1,6 +1,7 @@
 using Retail.Domain.Common;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -35,6 +36,12 @@ public class Proveedor : BaseEntity, IAggregateRoot
     /// el botón "Clasificar catálogo" del explorador.
     /// </summary>
     public bool ClasificaCatalogo { get; private set; }
+
+    /// <summary>
+    /// Formato de la última planilla importada con éxito; <c>null</c> si nunca se importó. Precarga el diálogo de
+    /// importación.
+    /// </summary>
+    public FormatoPlanilla? FormatoPlanilla { get; private set; }
 
     public ICollection<Compra> Compras { get; set; } = new List<Compra>();
 
@@ -74,6 +81,15 @@ public class Proveedor : BaseEntity, IAggregateRoot
     public void ConfigurarClasificacionDelCatalogo(bool clasifica)
     {
         ClasificaCatalogo = clasifica;
+    }
+
+    /// <summary>
+    /// Recuerda el formato de planilla de este proveedor; reemplaza el anterior por completo.
+    /// </summary>
+    public void RecordarFormatoPlanilla(FormatoPlanilla formato)
+    {
+        ArgumentNullException.ThrowIfNull(formato);
+        FormatoPlanilla = formato;
     }
 
     /// <summary>
