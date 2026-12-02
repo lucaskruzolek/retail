@@ -15,7 +15,7 @@
 | Fase | Contenido | Estado |
 | :--- | :--- | :---: |
 | M0 | Documentación: este plan, ERS (RF-35, IU-16), roadmap, mapa, DER y verificación de la escala vigente en ARCA | ✅ Hecha (2026-12-01) |
-| M1 | Dominio y persistencia: `EscalaMonotributo`, perfil del monotributo en `ConfiguracionComercial`, `ReglasMonotributo`, migración y escala inicial | ⏳ Pendiente |
+| M1 | Dominio y persistencia: `EscalaMonotributo`, perfil del monotributo en `ConfiguracionComercial`, `ReglasMonotributo`, migración y escala inicial | ✅ Hecha (2026-12-01) |
 | M2 | Aplicación: `IMonitorMonotributoService`, `IEscalaMonotributoService`, consultas, DTOs y validadores | ⏳ Pendiente |
 | M3 | Infraestructura: consultas en SQL (ingresos por mes, cobros electrónicos, compras, artículos sobre el precio máximo) y repositorio | ⏳ Pendiente |
 | M4 | UI de Ajustes: perfil del monotributo y escala de categorías | ⏳ Pendiente |

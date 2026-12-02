@@ -167,6 +167,48 @@ public class ConfiguracionComercial : BaseEntity, IAggregateRoot
         InicioActividadesEmisor = inicioActividades;
     }
 
+    /// <summary>
+    /// Categoría del monotributo en la que está inscripto el comercio (MM-06). Nula hasta que el Gerente carga el perfil.
+    /// </summary>
+    public char? CategoriaMonotributoDeclarada { get; private set; }
+
+    /// <summary>Superficie afectada a la actividad, en m², declarada por el comercio (MM-06).</summary>
+    public decimal? SuperficieAfectadaM2 { get; private set; }
+
+    /// <summary>Energía eléctrica consumida en el año, en kWh, declarada por el comercio (MM-06).</summary>
+    public decimal? EnergiaAnualKwh { get; private set; }
+
+    /// <summary>Alquileres devengados en el año, en pesos, declarados por el comercio (MM-06).</summary>
+    public decimal? AlquileresAnuales { get; private set; }
+
+    /// <summary>Indica si el Gerente ya cargó el perfil del monotributo.</summary>
+    public bool TienePerfilMonotributo => CategoriaMonotributoDeclarada is not null;
+
+    /// <summary>
+    /// Fija el perfil del monotributo del comercio (MM-06): la categoría y los tres parámetros que ninguna operación del
+    /// sistema produce y que por eso se declaran. Valida todo antes de asignar.
+    /// </summary>
+    /// <exception cref="DomainException">La categoría no está entre A y K o algún valor es negativo.</exception>
+    public void CambiarPerfilMonotributo(char categoria, decimal superficieM2, decimal energiaKwh, decimal alquileres)
+    {
+        var letra = char.ToUpperInvariant(categoria);
+        if (!EscalaMonotributo.EsLetraValida(letra))
+        {
+            throw new DomainException(
+                $"La categoría del monotributo debe estar entre {EscalaMonotributo.LetraPrimera} y {EscalaMonotributo.LetraUltima}.");
+        }
+
+        if (superficieM2 < 0m || energiaKwh < 0m || alquileres < 0m)
+        {
+            throw new DomainException("La superficie, la energía y los alquileres no pueden ser negativos.");
+        }
+
+        CategoriaMonotributoDeclarada = letra;
+        SuperficieAfectadaM2 = superficieM2;
+        EnergiaAnualKwh = energiaKwh;
+        AlquileresAnuales = alquileres;
+    }
+
     private static string ExigirTexto(string? valor, string nombre, int largoMaximo)
     {
         var recortado = valor?.Trim() ?? string.Empty;

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Sistema;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Infrastructure.Persistence.Context;
+using Retail.Infrastructure.Persistence.Initialization;
 
 namespace Retail.Infrastructure.Persistence.Services;
 
@@ -48,6 +49,10 @@ public class EsquemaBaseDatos : IEsquemaBaseDatos
         var pendientes = (await _context.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
 
         await _context.Database.MigrateAsync(cancellationToken);
+
+        // Dato de referencia que ninguna migración siembra con HasData (la raíz tiene hijos): se siembra aquí,
+        // idempotente, para que toda base migrada tenga la escala del monotributo (MM-05).
+        await SemilleroEscalaMonotributo.SembrarAsync(_context, cancellationToken);
 
         return pendientes;
     }
