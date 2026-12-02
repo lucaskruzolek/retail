@@ -1,0 +1,20 @@
+{
+  "success": true,
+  "encontrado": true,
+  "contribuyente": {
+    "tipoPersona": "FISICA",
+    "estadoClave": "ACTIVO",
+    "razonSocial": null,
+    "nombre": "MARIA LAURA",
+    "apellido": "PEREZ GOMEZ",
+    "domicilioFiscal": {
+      "direccion": "AV COLON 1234 PISO 2 DPTO B",
+      "localidad": "CORDOBA",
+      "codigoPostal": "5000",
+      "provincia": "CORDOBA"
+    },
+    "idImpuestosActivos": [],
+    "esMonotributista": true,
+    "errores": []
+  }
+}

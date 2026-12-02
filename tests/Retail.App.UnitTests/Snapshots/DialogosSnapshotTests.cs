@@ -20,6 +20,7 @@ using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Backups;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Usuarios;
 using Retail.Application.Interfaces.Services;
@@ -65,7 +66,52 @@ public class DialogosSnapshotTests
             });
 
             var dialogo = new ClienteFormDialog(viewModel);
-            return SnapshotRenderer.Guardar(dialogo, 540, 664, carpeta + "/ClienteFormDialog");
+            return SnapshotRenderer.Guardar(dialogo, 540, 740, carpeta + "/ClienteFormDialog");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro, false)]
+    [InlineData(TemaPrueba.Claro, true)]
+    [InlineData(TemaPrueba.Oscuro, false)]
+    [InlineData(TemaPrueba.Oscuro, true)]
+    public void ClienteFormDialog_ConsultaArca_PorTema_GeneraCaptura(TemaPrueba tema, bool conError)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var padron = Substitute.For<IPadronService>();
+            padron.EstaDisponibleAsync(Arg.Any<CancellationToken>()).Returns(true);
+            padron.ConsultarAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                .Returns(conError
+                    ? new ResultadoConsultaPadronDto
+                    {
+                        Estado = EstadoConsultaPadronEnum.NoDisponible,
+                        Motivo = "No se pudo consultar ARCA. Podés cargar los datos a mano."
+                    }
+                    : new ResultadoConsultaPadronDto
+                    {
+                        Estado = EstadoConsultaPadronEnum.Encontrado,
+                        Datos = new DatosPadronDto
+                        {
+                            RazonSocialONombre = "LIBRERIA EJEMPLO SRL",
+                            CondicionIva = CondicionIvaEnum.ResponsableInscripto,
+                            DomicilioFiscal = "SAN MARTIN 456, CORDOBA",
+                            ClaveActiva = true
+                        }
+                    });
+
+            var viewModel = new ClienteFormViewModel(padron);
+            viewModel.ConfigurarAlta();
+            viewModel.InicializarConsultaArcaAsync().GetAwaiter().GetResult();
+            viewModel.TipoDocumento = TipoDocumentoEnum.Cuit;
+            viewModel.NumeroDocumento = "30712345671";
+            viewModel.ConsultarArcaCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+            var dialogo = new ClienteFormDialog(viewModel);
+            var nombre = conError ? "ClienteFormDialog_ArcaError" : "ClienteFormDialog_ArcaPrecargado";
+            return SnapshotRenderer.Guardar(dialogo, 540, 740, carpeta + "/" + nombre);
         });
 
         VerificarCaptura(ruta, error);

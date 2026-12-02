@@ -44,11 +44,13 @@ Para producción repita los dos pasos con otros nombres de archivo (por ejemplo 
 1. Ingrese con su Clave Fiscal y adhiera el servicio **WSASS – Autogestión Certificados Homologación**.
 2. En WSASS, **Nuevo certificado**: ingrese el alias y pegue el contenido del `.csr`. ARCA devuelve el certificado (`.crt`); guárdelo junto a su clave.
 3. En el mismo servicio, **Crear autorización a servicio**: elija el alias, el servicio **`wsfe`** (Facturación Electrónica) y confirme. Sin este paso el certificado existe pero **no está autorizado** a facturar.
+4. Para la **consulta del padrón** (botón *Consultar en ARCA* del formulario de cliente), cree una segunda autorización para el **mismo certificado**: servicio **`ws_sr_constancia_inscripcion`** (Consulta de constancia de inscripción). Si no está autorizado, el formulario muestra el error de ARCA y la carga del cliente sigue siendo manual; la facturación no se ve afectada.
 
 ### 2.3 Producción
 
 1. Adhiera el servicio **Administración de Certificados Digitales**, cree el alias y suba el `.csr`; descargue el `.crt`.
 2. Entre a **Administrador de Relaciones de Clave Fiscal** y cree una **Nueva relación**: servicio **ARCA – WebServices – Facturación Electrónica (`wsfe`)**, y como representante, el alias/certificado recién creado.
+3. Para la **consulta del padrón**, cree otra **Nueva relación** con el servicio **`ws_sr_constancia_inscripcion`** (Consulta de constancia de inscripción) y el **mismo certificado** como representante. Sin esta relación, el formulario de cliente muestra el error de ARCA y la carga sigue siendo manual.
 
 > **Regla práctica:** certificado y clave son un par. Si pierde la clave privada, el certificado no sirve: hay que repetir el trámite.
 

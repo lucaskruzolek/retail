@@ -20,6 +20,59 @@ public partial class MockArcaClient : IArcaClient
     private const string CodigoNumeroOcupado = "10016";
     private const int DiasVigenciaCae = 10;
 
+    /// <summary>CUIT de muestra: persona jurídica Responsable Inscripto (impuestos 30, 10 y 11), clave activa.</summary>
+    public const string CuitMuestraResponsableInscripto = "30712345671";
+
+    /// <summary>CUIT de muestra: persona física adherida al monotributo, clave activa.</summary>
+    public const string CuitMuestraMonotributista = "20123456786";
+
+    /// <summary>CUIT de muestra: persona jurídica con IVA exento (impuesto 32), clave activa.</summary>
+    public const string CuitMuestraExento = "30698765433";
+
+    /// <summary>CUIT de muestra: persona física sin inscripciones y con la clave fiscal inactiva.</summary>
+    public const string CuitMuestraClaveInactiva = "27111111117";
+
+    // Padrón en memoria (PA-12): usa el mismo registro aplanado que el sidecar y pasa por el traductor real, así la demo
+    // ejercita las reglas de PA-05 y PA-06.
+    private static readonly Dictionary<string, TraductorPadronArca.ContribuyenteArca> Padron = new(StringComparer.Ordinal)
+    {
+        [CuitMuestraResponsableInscripto] = new()
+        {
+            TipoPersona = "JURIDICA",
+            EstadoClave = "ACTIVO",
+            RazonSocial = "LIBRERIA EJEMPLO SRL",
+            DomicilioFiscal = new() { Direccion = "SAN MARTIN 456", Localidad = "CORDOBA", CodigoPostal = "5000", Provincia = "CORDOBA" },
+            IdImpuestosActivos = [30, 10, 11]
+        },
+        [CuitMuestraMonotributista] = new()
+        {
+            TipoPersona = "FISICA",
+            EstadoClave = "ACTIVO",
+            Apellido = "PEREZ GOMEZ",
+            Nombre = "MARIA LAURA",
+            DomicilioFiscal = new() { Direccion = "AV COLON 1234 PISO 2 DPTO B", Localidad = "CORDOBA", CodigoPostal = "5000", Provincia = "CORDOBA" },
+            IdImpuestosActivos = [],
+            EsMonotributista = true
+        },
+        [CuitMuestraExento] = new()
+        {
+            TipoPersona = "JURIDICA",
+            EstadoClave = "ACTIVO",
+            RazonSocial = "FUNDACION BIBLIOTECA POPULAR",
+            DomicilioFiscal = new() { Direccion = "BELGRANO 789", Localidad = "ROSARIO", CodigoPostal = "2000", Provincia = "SANTA FE" },
+            IdImpuestosActivos = [32]
+        },
+        [CuitMuestraClaveInactiva] = new()
+        {
+            TipoPersona = "FISICA",
+            EstadoClave = "INACTIVO",
+            Apellido = "GOMEZ",
+            Nombre = "JUAN CARLOS",
+            DomicilioFiscal = new() { Direccion = "RIVADAVIA 321", Localidad = "MENDOZA", CodigoPostal = "5500", Provincia = "MENDOZA" },
+            IdImpuestosActivos = []
+        }
+    };
+
     private readonly object _candado = new();
     private readonly Dictionary<(string Cuit, int PuntoVenta, TipoComprobanteFiscalEnum Tipo), Talonario> _talonarios = [];
     private readonly ILogger<MockArcaClient> _logger;
@@ -195,6 +248,40 @@ public partial class MockArcaClient : IArcaClient
                 NumeroDocumentoReceptor = emitido.NumeroDocumento
             };
         }
+    }
+
+    public async Task<ResultadoConsultaPadronDto> ConsultarPadronAsync(
+        string cuitEmisor,
+        string cuitConsultado,
+        CancellationToken cancellationToken = default)
+    {
+        await EsperarLatenciaAsync(cancellationToken);
+
+        if (SimularCaidaServicio)
+        {
+            return new ResultadoConsultaPadronDto
+            {
+                Estado = EstadoConsultaPadronEnum.NoDisponible,
+                Motivo = "Servicio simulado caído."
+            };
+        }
+
+        if (!Padron.TryGetValue(cuitConsultado, out var contribuyente))
+        {
+            return new ResultadoConsultaPadronDto
+            {
+                Estado = EstadoConsultaPadronEnum.NoEncontrado,
+                Motivo = "ARCA no informa datos para el CUIT consultado."
+            };
+        }
+
+        var (datos, advertencias) = TraductorPadronArca.Traducir(contribuyente);
+        return new ResultadoConsultaPadronDto
+        {
+            Estado = EstadoConsultaPadronEnum.Encontrado,
+            Datos = datos,
+            Advertencias = advertencias
+        };
     }
 
     /// <summary>Debe llamarse con el candado tomado.</summary>

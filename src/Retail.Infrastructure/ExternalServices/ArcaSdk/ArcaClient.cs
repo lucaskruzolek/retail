@@ -234,6 +234,68 @@ public partial class ArcaClient : IArcaClient
         }
     }
 
+    public async Task<ResultadoConsultaPadronDto> ConsultarPadronAsync(
+        string cuitEmisor,
+        string cuitConsultado,
+        CancellationToken cancellationToken = default)
+    {
+        var pedido = new PedidoPadron
+        {
+            Cuit = cuitEmisor,
+            Cert = _options.RutaCertificado,
+            Key = _options.RutaClavePrivada,
+            Production = _options.Produccion,
+            CuitConsultado = cuitConsultado
+        };
+
+        try
+        {
+            var (estado, cuerpo) = await PostAsync<RespuestaPadron>("v1/padron", pedido, cancellationToken);
+
+            if (estado == HttpStatusCode.OK && cuerpo is { Success: true, Encontrado: true, Contribuyente: { } contribuyente })
+            {
+                var (datos, advertencias) = TraductorPadronArca.Traducir(contribuyente);
+                return new ResultadoConsultaPadronDto
+                {
+                    Estado = EstadoConsultaPadronEnum.Encontrado,
+                    Datos = datos,
+                    Advertencias = advertencias
+                };
+            }
+
+            if (estado == HttpStatusCode.OK && cuerpo is { Success: true, Encontrado: false })
+            {
+                return new ResultadoConsultaPadronDto
+                {
+                    Estado = EstadoConsultaPadronEnum.NoEncontrado,
+                    Motivo = cuerpo.Motivo ?? "ARCA no informa datos para el CUIT consultado."
+                };
+            }
+
+            LogRespuestaNoExitosa(_logger, "padron", (int)estado);
+            return PadronNoDisponible(cuerpo?.Error);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            LogErrorDeTransporte(_logger, "padron", ex);
+            _supervisor?.SolicitarVerificacion();
+            return PadronNoDisponible(null);
+        }
+    }
+
+    private static ResultadoConsultaPadronDto PadronNoDisponible(string? motivo)
+    {
+        return new ResultadoConsultaPadronDto
+        {
+            Estado = EstadoConsultaPadronEnum.NoDisponible,
+            Motivo = string.IsNullOrWhiteSpace(motivo) ? "No se pudo consultar ARCA. Podés cargar los datos a mano." : motivo
+        };
+    }
+
     /// <summary>Tabla de interpretación de <c>/v1/facturar</c> (sección 6.2 del plan).</summary>
     private static RespuestaCaeDto InterpretarFacturacion(HttpStatusCode estado, RespuestaFacturar? cuerpo)
     {
@@ -477,6 +539,24 @@ public partial class ArcaClient : IArcaClient
         public required int Numero { get; init; }
     }
 
+    private sealed record PedidoPadron
+    {
+        [JsonPropertyName("cuit")]
+        public required string Cuit { get; init; }
+
+        [JsonPropertyName("cert")]
+        public required string Cert { get; init; }
+
+        [JsonPropertyName("key")]
+        public required string Key { get; init; }
+
+        [JsonPropertyName("production")]
+        public required bool Production { get; init; }
+
+        [JsonPropertyName("cuitConsultado")]
+        public required string CuitConsultado { get; init; }
+    }
+
     private sealed record PedidoFacturar
     {
         [JsonPropertyName("cuit")]
@@ -585,6 +665,19 @@ public partial class ArcaClient : IArcaClient
         public bool? Existe { get; set; }
 
         public ComprobanteConsultado? Comprobante { get; set; }
+
+        public string? Error { get; set; }
+    }
+
+    private sealed class RespuestaPadron
+    {
+        public bool? Success { get; set; }
+
+        public bool? Encontrado { get; set; }
+
+        public TraductorPadronArca.ContribuyenteArca? Contribuyente { get; set; }
+
+        public string? Motivo { get; set; }
 
         public string? Error { get; set; }
     }

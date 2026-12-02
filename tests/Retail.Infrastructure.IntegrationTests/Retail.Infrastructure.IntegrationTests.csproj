@@ -16,6 +16,11 @@
     <None Include="..\..\src\Retail.Cli\Semilla\*.csv" Link="Semilla\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Respuestas de ejemplo del sidecar (Módulo 5.6): las pruebas las leen desde el directorio de salida. -->
+  <ItemGroup>
+    <None Update="Fixtures\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
