@@ -84,7 +84,7 @@
 * **Lógica y Casos de Uso:** `IMonitorMonotributoService.ObtenerSituacionAsync`, `IEscalaMonotributoService` (escala vigente, copia para editar, historial) y `IConfiguracionComercialService.CambiarPerfilMonotributoAsync`; consultas en SQL (`IMonotributoQueryService`) con las agregaciones por mes.
 * **Dominio:** raíz `EscalaMonotributo` con 11 `CategoriaMonotributo` internas, perfil del monotributo en `ConfiguracionComercial` y `ReglasMonotributo` (categoría que corresponde, parámetro limitante, fechas de recategorización y niveles de alerta). Ningún valor del régimen está en el código.
 * **Persistencia:** migración `MonitorMonotributo` (`ESCALAS_MONOTRIBUTO`, `CATEGORIAS_MONOTRIBUTO` y columnas nuevas en `CONFIGURACION_COMERCIAL`) y semillero de la escala vigente desde el 2026-08-01.
-* **Estado:** M0 (documentación y verificación normativa) hecha el 2026-12-01; M1 a M6 pendientes. Rama `feat/monitor-monotributo`.
+* **Estado:** M0 a M3 hechas (2026-12-01); M4 a M6 pendientes. Rama `feat/monitor-monotributo`.
 
 ---
 

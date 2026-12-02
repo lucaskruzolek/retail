@@ -1,4 +1,5 @@
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Monotributo;
 using Retail.Domain.Enums;
 
 namespace Retail.Application.Interfaces.Services;
@@ -38,4 +39,15 @@ public interface IConfiguracionComercialService
     /// <exception cref="Domain.Exceptions.DomainException">Hay comprobantes sin autorizar y el cambio toca la condición o el CUIT.</exception>
     /// <exception cref="FluentValidation.ValidationException">Algún dato no es válido.</exception>
     Task CambiarDatosFiscalesAsync(int idActor, CambiarDatosFiscalesDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Perfil del monotributo declarado por el comercio (MM-06), o <c>null</c> si el Gerente todavía no lo cargó. Como
+    /// los datos fiscales, la leen las pantallas de Ajustes sin exigir rol; el monitor exige Gerente por su cuenta.
+    /// </summary>
+    Task<PerfilMonotributoDto?> ObtenerPerfilMonotributoAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Cambia el perfil del monotributo (categoría, superficie, energía y alquileres). Solo un Gerente.</summary>
+    /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
+    /// <exception cref="FluentValidation.ValidationException">Algún dato no es válido.</exception>
+    Task CambiarPerfilMonotributoAsync(int idActor, PerfilMonotributoDto dto, CancellationToken cancellationToken = default);
 }

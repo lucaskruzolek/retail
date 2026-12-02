@@ -3,9 +3,11 @@ using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Monotributo;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Services;
 using Retail.Application.Validators.Fiscal;
+using Retail.Application.Validators.Monotributo;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
@@ -39,6 +41,7 @@ public class ConfiguracionComercialServiceTests
             _comprobantes,
             _unitOfWork,
             new CambiarDatosFiscalesValidator(TimeProvider.System),
+            new PerfilMonotributoDtoValidator(),
             TimeProvider.System);
     }
 
@@ -396,6 +399,87 @@ public class ConfiguracionComercialServiceTests
         var accion = async () => await _sut.CambiarDatosFiscalesAsync(IdGerente, dto);
 
         await accion.Should().ThrowAsync<ValidationException>();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    // ---------- Perfil del monotributo (Módulo 5.7, MM-06) ----------
+
+    [Fact]
+    public async Task ObtenerPerfilMonotributoAsync_SinPerfilCargado_DevuelveNull()
+    {
+        RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        var perfil = await _sut.ObtenerPerfilMonotributoAsync();
+
+        perfil.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ObtenerPerfilMonotributoAsync_SinFilaDeConfiguracion_DevuelveNull()
+    {
+        var perfil = await _sut.ObtenerPerfilMonotributoAsync();
+
+        perfil.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ObtenerPerfilMonotributoAsync_ConPerfilCargado_LoDevuelve()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+        configuracion.CambiarPerfilMonotributo('C', 45m, 4_000m, 1_000_000m);
+
+        var perfil = await _sut.ObtenerPerfilMonotributoAsync();
+
+        perfil.Should().Be(new PerfilMonotributoDto('C', 45m, 4_000m, 1_000_000m));
+    }
+
+    [Fact]
+    public async Task CambiarPerfilMonotributoAsync_PorUnGerente_CargaElPerfilYGuarda()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('d', 60m, 5_500m, 2_000_000m));
+
+        configuracion.CategoriaMonotributoDeclarada.Should().Be('D');
+        configuracion.SuperficieAfectadaM2.Should().Be(60m);
+        configuracion.EnergiaAnualKwh.Should().Be(5_500m);
+        configuracion.AlquileresAnuales.Should().Be(2_000_000m);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarPerfilMonotributoAsync_SinFilaDeConfiguracion_LaCreaConElIdUnico()
+    {
+        await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('A', 10m, 1_000m, 0m));
+
+        await _configuraciones.Received(1).AddAsync(
+            Arg.Is<ConfiguracionComercial>(c => c.Id == ConfiguracionComercial.IdUnico
+                && c.CategoriaMonotributoDeclarada == 'A'),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarPerfilMonotributoAsync_PorUnNoGerente_LanzaOperacionNoAutorizadaSinCambiar()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        var accion = async () => await _sut.CambiarPerfilMonotributoAsync(IdEncargado, new PerfilMonotributoDto('A', 10m, 1_000m, 0m));
+
+        await accion.Should().ThrowAsync<OperacionNoAutorizadaException>();
+        configuracion.TienePerfilMonotributo.Should().BeFalse();
+        await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    [Fact]
+    public async Task CambiarPerfilMonotributoAsync_ConCategoriaInvalida_LanzaValidationExceptionSinGuardar()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        var accion = async () => await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('Z', 10m, 1_000m, 0m));
+
+        await accion.Should().ThrowAsync<ValidationException>();
+        configuracion.TienePerfilMonotributo.Should().BeFalse();
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
     }
 }

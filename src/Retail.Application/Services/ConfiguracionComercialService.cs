@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Monotributo;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Common;
@@ -17,6 +18,7 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
     private readonly IRepository<ComprobanteFiscal> _comprobantes;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<CambiarDatosFiscalesDto> _datosFiscalesValidator;
+    private readonly IValidator<PerfilMonotributoDto> _perfilMonotributoValidator;
     private readonly TimeProvider _reloj;
 
     public ConfiguracionComercialService(
@@ -25,6 +27,7 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         IRepository<ComprobanteFiscal> comprobantes,
         IUnitOfWork unitOfWork,
         IValidator<CambiarDatosFiscalesDto> datosFiscalesValidator,
+        IValidator<PerfilMonotributoDto> perfilMonotributoValidator,
         TimeProvider reloj)
     {
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
@@ -33,6 +36,7 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         _comprobantes = comprobantes ?? throw new ArgumentNullException(nameof(comprobantes));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _datosFiscalesValidator = datosFiscalesValidator ?? throw new ArgumentNullException(nameof(datosFiscalesValidator));
+        _perfilMonotributoValidator = perfilMonotributoValidator ?? throw new ArgumentNullException(nameof(perfilMonotributoValidator));
     }
 
     public async Task<RedondeoPrecioEnum> ObtenerRedondeoPrecioAsync(CancellationToken cancellationToken = default)
@@ -151,6 +155,51 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
                 dto.InicioActividadesEmisor!.Value,
                 DateOnly.FromDateTime(_reloj.GetLocalNow().DateTime));
         }
+
+        if (esNueva)
+        {
+            await _configuraciones.AddAsync(configuracion, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<PerfilMonotributoDto?> ObtenerPerfilMonotributoAsync(CancellationToken cancellationToken = default)
+    {
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+
+        // El perfil se carga completo o no se carga: sin categoría, los otros tres valores no existen.
+        if (configuracion?.CategoriaMonotributoDeclarada is not char categoria)
+        {
+            return null;
+        }
+
+        return new PerfilMonotributoDto(
+            categoria,
+            configuracion.SuperficieAfectadaM2 ?? 0m,
+            configuracion.EnergiaAnualKwh ?? 0m,
+            configuracion.AlquileresAnuales ?? 0m);
+    }
+
+    public async Task CambiarPerfilMonotributoAsync(
+        int idActor,
+        PerfilMonotributoDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+
+        await AutorizacionGerente.ExigirAsync(
+            _usuarios,
+            idActor,
+            "Solo un Gerente puede cambiar el perfil del monotributo.",
+            cancellationToken);
+        await _perfilMonotributoValidator.ValidateAndThrowAsync(dto, cancellationToken);
+
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        var esNueva = configuracion is null;
+        configuracion ??= new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
+
+        configuracion.CambiarPerfilMonotributo(dto.Categoria, dto.SuperficieM2, dto.EnergiaKwh, dto.Alquileres);
 
         if (esNueva)
         {
