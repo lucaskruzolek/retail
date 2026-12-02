@@ -3,7 +3,7 @@
 ### Proyecto: Retail (Sistema ERP & Punto de Venta para Librería)
 **Etapa:** [`etapa-5-presupuestos-arca.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-presupuestos-arca.md) | **Responsable:** Lucas Kruzolek | **Rama:** `feat/facturacion-arca`, que sale de `main`, con un commit por fase
 **Requisitos:** RF-16, RF-17, RF-18, IU-07, IS-03 (se reescriben en F0) y RF-04, IU-04 (alícuota del artículo). Depende del [Track 6.7](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-6-track-6.7-concurrencia-multiterminal.md) (agregado `Terminal`, turno por terminal MT-1) y de D-38 (`ConfiguracionComercial`).
-**Componente externo:** [`src/Retail.Sidecar/`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.Sidecar/) (`@tonisoft/sidecar` 1.1.7, Node + `@arcasdk/core`), desarrollado y mantenido aparte.
+**Componente externo:** [`src/Retail.Sidecar/`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.Sidecar/) (`@tonisoft/sidecar` 1.1.7, Node + `@arcasdk/core`), desarrollado y mantenido aparte (ver PA-01 del módulo 5.6).
 
 > **Propósito de este documento:** permitir que una sesión nueva implemente el módulo sin el contexto de la conversación donde se diseñó (2026-11-20 a 2026-11-28). Las decisiones marcadas **Cerrada** fueron aprobadas por el estudiante; las que surgieron al bajar el diseño al código (antes *Propuesta*) fueron aprobadas el 2026-11-28. Solo FE-30 sigue como **Propuesta**.
 
@@ -83,7 +83,7 @@ C aplica el patrón **registro de intención** (*write-ahead*): antes de una ope
 
 | ID | Decisión | Estado | Fundamento |
 | :--- | :--- | :---: | :--- |
-| FE-01 | El sidecar 1.1.7 es un **componente externo** (capa anticorrupción). Retail no lo modifica: se adapta a su contrato (sección 6) y comunica H-1, H-2 y M-2 a su mantenedor | Cerrada | Análisis del 2026-11-28 |
+| FE-01 | El sidecar 1.1.7 es un **componente externo** (capa anticorrupción). Retail no lo modifica: se adapta a su contrato (sección 6) y comunica H-1, H-2 y M-2 a su mantenedor | Cerrada | Análisis del 2026-11-28. **Revisada por PA-01 (módulo 5.6, 2026-12-01):** el sidecar es un microservicio propio; la copia de `src/Retail.Sidecar` se modifica en este repositorio y conserva su rol de capa anticorrupción. |
 | FE-02 | **Condición fiscal del comercio parametrizable**: `CondicionFiscalEmisorEnum { ResponsableInscripto, Monotributo }` en `ConfiguracionComercial`. El emisor Exento queda fuera (YAGNI) | Cerrada (F-01, F-01a) | Es una regla del comercio compartida por todas las terminales (mismo argumento que D-38): dos cajas con valores distintos emitirían A en una y C en la otra |
 | FE-03 | El **CUIT del comercio** vive en `ConfiguracionComercial`. El ticket toma de ahí CUIT y condición; se quitan `Cuit` y `CondicionIva` de `TicketPrinterSettings`. Razón social y dirección siguen en `appsettings.json` | Cerrada (F-01b) | Una sola fuente de verdad: lo impreso no puede contradecir el tipo de factura |
 | FE-04 | No se puede cambiar la condición fiscal ni el CUIT **mientras haya comprobantes sin autorizar** (`PendienteDeEmision`, `Incierto` o `Rechazado`). Solo el Gerente los cambia, desde Ajustes | Cerrada (F-01c) | El tipo se fija al confirmar la venta: un comprobante A en contingencia no puede reintentarse si el comercio pasó a monotributo |

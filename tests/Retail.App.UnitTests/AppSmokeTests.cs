@@ -723,6 +723,62 @@ public class AppSmokeTests
         dialog.Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClienteFormDialog_ConConsultaArca_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(bool conError)
+    {
+        // Arrange: servicio de padrón disponible y un resultado ya aplicado, para que el BAML resuelva el botón y el mensaje.
+        Exception? xamlException = null;
+        ClienteFormDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var padron = NSubstitute.Substitute.For<Retail.Application.Interfaces.Services.IPadronService>();
+            padron.EstaDisponibleAsync(NSubstitute.Arg.Any<CancellationToken>()).Returns(true);
+            padron.ConsultarAsync(NSubstitute.Arg.Any<string>(), NSubstitute.Arg.Any<CancellationToken>())
+                .Returns(new Retail.Application.DTOs.Fiscal.ResultadoConsultaPadronDto
+                {
+                    Estado = conError
+                        ? Retail.Application.DTOs.Fiscal.EstadoConsultaPadronEnum.NoDisponible
+                        : Retail.Application.DTOs.Fiscal.EstadoConsultaPadronEnum.Encontrado,
+                    Motivo = "No hay conexión con ARCA.",
+                    Datos = conError
+                        ? null
+                        : new Retail.Application.DTOs.Fiscal.DatosPadronDto
+                        {
+                            RazonSocialONombre = "LIBRERIA EJEMPLO SRL",
+                            CondicionIva = Retail.Domain.Enums.CondicionIvaEnum.ResponsableInscripto,
+                            DomicilioFiscal = "SAN MARTIN 456",
+                            ClaveActiva = true
+                        }
+                });
+
+            var viewModel = new ClienteFormViewModel(padron);
+            viewModel.ConfigurarAlta();
+            viewModel.InicializarConsultaArcaAsync().GetAwaiter().GetResult();
+            viewModel.TipoDocumento = Retail.Domain.Enums.TipoDocumentoEnum.Cuit;
+            viewModel.NumeroDocumento = "30712345671";
+            viewModel.ConsultarArcaCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+            try
+            {
+                dialog = new ClienteFormDialog(viewModel);
+                dialog.Measure(new System.Windows.Size(600, 760));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 600, 760));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de ClienteFormDialog con la consulta a ARCA debe resolverse sin errores");
+        dialog.Should().NotBeNull();
+    }
+
     [Fact]
     public void ArticuloFormDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
     {

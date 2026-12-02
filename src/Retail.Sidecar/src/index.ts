@@ -132,6 +132,86 @@ function responderError(res: express.Response, error: any, contexto: string) {
   });
 }
 
+/** Texto recortado o null si viene ausente o vacío. */
+function texto(valor: any): string | null {
+  if (valor === undefined || valor === null) {
+    return null;
+  }
+  const t = String(valor).trim();
+  return t.length > 0 ? t : null;
+}
+
+/** El SOAP devuelve un elemento repetido como objeto único (1 ocurrencia) o como array (2 o más). */
+function comoArray(valor: any): any[] {
+  if (valor === undefined || valor === null) {
+    return [];
+  }
+  return Array.isArray(valor) ? valor : [valor];
+}
+
+/** Mensajes de un nodo de error de la constancia (`error` puede ser string o string[], más `mensaje`). */
+function mensajesDeError(nodo: any): string[] {
+  if (nodo === undefined || nodo === null) {
+    return [];
+  }
+  if (typeof nodo === "string") {
+    return [nodo.trim()].filter((m) => m.length > 0);
+  }
+  return [...comoArray(nodo.error), nodo.mensaje]
+    .map((m) => texto(m))
+    .filter((m): m is string => m !== null);
+}
+
+/**
+ * Aplana la respuesta de `getTaxpayerDetails` (ws_sr_constancia_inscripcion) sin interpretarla (PA-03).
+ *
+ * La condición de IVA se deduce en el backend C# a partir de `idImpuestosActivos` y `esMonotributista`;
+ * aquí solo se normalizan tipos: objeto único o array siempre como array, strings recortados.
+ * El SDK solo conserva `errorConstancia` (descarta errorMonotributo/errorRegimenGeneral), pero se leen
+ * los tres por si una versión futura los expone. Si faltan `datosGenerales` pero hay otros datos, la
+ * persona existe y `errores` lleva las advertencias; el caso "sin ningún dato" lo resuelve el endpoint.
+ */
+function aplanarContribuyente(info: any) {
+  const generales = info?.datosGenerales ?? {};
+  const domicilio = generales.domicilioFiscal;
+
+  const impuestosGenerales = comoArray(info?.datosRegimenGeneral?.impuesto);
+  // estadoImpuesto "AC" = activo; otros valores (p. ej. "BA" baja) se descartan.
+  const idImpuestosActivos = impuestosGenerales
+    .filter((i) => texto(i?.estadoImpuesto)?.toUpperCase() === "AC")
+    .map((i) => Number(i.idImpuesto))
+    .filter((id) => Number.isInteger(id));
+
+  const monotributo = info?.datosMonotributo;
+  const esMonotributista =
+    monotributo !== undefined &&
+    monotributo !== null &&
+    (monotributo.categoriaMonotributo != null || comoArray(monotributo.impuesto).length > 0);
+
+  return {
+    tipoPersona: texto(info?.tipoPersona ?? generales.tipoPersona),
+    estadoClave: texto(info?.estadoClave ?? generales.estadoClave),
+    razonSocial: texto(generales.razonSocial),
+    nombre: texto(generales.nombre),
+    apellido: texto(generales.apellido),
+    domicilioFiscal: domicilio
+      ? {
+          direccion: texto(domicilio.direccion),
+          localidad: texto(domicilio.localidad),
+          codigoPostal: texto(domicilio.codPostal),
+          provincia: texto(domicilio.descripcionProvincia),
+        }
+      : null,
+    idImpuestosActivos,
+    esMonotributista,
+    errores: [
+      ...mensajesDeError(info?.errorConstancia),
+      ...mensajesDeError(info?.errorRegimenGeneral),
+      ...mensajesDeError(info?.errorMonotributo),
+    ],
+  };
+}
+
 // Endpoint de estado del servicio
 app.get("/health", (req, res) => {
   res.json({ status: "UP", service: "AFIP Billing Sidecar" });
@@ -282,6 +362,40 @@ app.post("/v1/consultar-comprobante", async (req, res) => {
     return res.json({ success: true, ...resultado });
   } catch (error: any) {
     return responderError(res, error, "consulta de comprobante");
+  }
+});
+
+/**
+ * Consulta el padrón de ARCA (constancia de inscripción) por CUIT y devuelve los datos aplanados.
+ *
+ * Es una lectura que no toca la numeración, por eso no usa `enSerie` (PA-04). Acepta el CUIT con o
+ * sin guiones. "No encontrado" es una respuesta 200 con `encontrado: false`: el SDK devuelve null
+ * cuando ARCA contesta que la persona no existe (código 602 / "no existe") o cuando la respuesta
+ * trae solo `errorConstancia` sin datos. Cualquier otra falla (red, WSAA, SOAP) sale como 500.
+ */
+app.post("/v1/padron", async (req, res) => {
+  try {
+    const cuitConsultado = String(req.body?.cuitConsultado ?? "").replace(/\D/g, "");
+    if (cuitConsultado.length !== 11) {
+      throw new HttpError(400, "Parámetro inválido: cuitConsultado debe tener 11 dígitos");
+    }
+    const { arca, cuit } = crearArca(req.body);
+
+    console.info(`[Sidecar] Consultando padrón del CUIT ${cuitConsultado} (representado: ${cuit})...`);
+
+    const info: any = await arca.registerInscriptionProofService.getTaxpayerDetails(Number(cuitConsultado));
+    if (!info) {
+      console.info(`[Sidecar] Padrón: CUIT ${cuitConsultado} no encontrado.`);
+      return res.json({
+        success: true,
+        encontrado: false,
+        motivo: "ARCA no informa datos para el CUIT consultado.",
+      });
+    }
+
+    return res.json({ success: true, encontrado: true, contribuyente: aplanarContribuyente(info) });
+  } catch (error: any) {
+    return responderError(res, error, "consulta de padrón");
   }
 });
 

@@ -75,6 +75,13 @@
 * **Dominio:** `PoliticaFacturacionEnum` y datos del emisor en `ConfiguracionComercial`; `ReglasComprobanteFiscal.SugerirFacturacion`. "No facturada" es una venta sin `ComprobanteFiscal`, no un estado nuevo.
 * **Persistencia:** migración `FacturacionOpcionalYDatosEmisor`; consulta paginada de ventas en SQL.
 
+### Módulo 5.6: Consulta del Padrón de ARCA
+**Responsable:** Lucas Kruzolek  
+**Plan de diseño detallado:** [`etapa-5-modulo-5.6-consulta-padron.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.6-consulta-padron.md) (decisiones PA-01 a PA-16, fases N0 a N5) | **Requisitos:** RF-34, IS-03, IU-09
+
+* **Objetivo:** al cargar o modificar un cliente con CUIT, el usuario consulta la constancia de inscripción de ARCA (servicio `ws_sr_constancia_inscripcion`) y precarga razón social, domicilio fiscal y condición frente al IVA. El usuario confirma con Guardar; la consulta nunca guarda sola y, si ARCA no responde, la carga sigue siendo manual.
+* **Estado:** decisiones PA-01 a PA-16 aprobadas el 2026-12-01 (PA-05 a confirmar con el contador); fase N0 (documentación) hecha. Incluye la revisión de FE-01: el sidecar es un microservicio propio y su copia en `src/Retail.Sidecar` pasa a la versión 1.2.0.
+
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación

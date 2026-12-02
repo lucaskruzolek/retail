@@ -1,4 +1,5 @@
 using System.Windows;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Retail.App.ViewModels.Clientes;
@@ -65,7 +66,8 @@ public class ClienteDialogService : IClienteDialogService
 
     public CrearClienteDto? MostrarDialogoCrear(Func<CrearClienteDto, Task>? onGuardarAsync = null)
     {
-        var vm = new ClienteFormViewModel();
+        using var scope = _serviceProvider?.CreateScope();
+        var vm = new ClienteFormViewModel(scope?.ServiceProvider.GetService<IPadronService>());
         vm.ConfigurarAlta();
 
         if (onGuardarAsync != null)
@@ -82,6 +84,10 @@ public class ClienteDialogService : IClienteDialogService
             dialog.Owner = owner;
         }
 
+        // Sin await: el método devuelve el control a la ventana enseguida y no lanza (captura todo). Si el diálogo se
+        // cierra antes, la excepción por scope liberado también queda capturada.
+        _ = vm.InicializarConsultaArcaAsync();
+
         var result = dialog.ShowDialog();
         return result == true ? vm.GenerarCrearDto() : null;
     }
@@ -90,7 +96,8 @@ public class ClienteDialogService : IClienteDialogService
     {
         ArgumentNullException.ThrowIfNull(cliente);
 
-        var vm = new ClienteFormViewModel();
+        using var scope = _serviceProvider?.CreateScope();
+        var vm = new ClienteFormViewModel(scope?.ServiceProvider.GetService<IPadronService>());
         vm.ConfigurarEdicion(cliente);
 
         if (onGuardarAsync != null)
@@ -106,6 +113,10 @@ public class ClienteDialogService : IClienteDialogService
         {
             dialog.Owner = owner;
         }
+
+        // Sin await: el método devuelve el control a la ventana enseguida y no lanza (captura todo). Si el diálogo se
+        // cierra antes, la excepción por scope liberado también queda capturada.
+        _ = vm.InicializarConsultaArcaAsync();
 
         var result = dialog.ShowDialog();
         return result == true ? vm.GenerarActualizarDto() : null;
