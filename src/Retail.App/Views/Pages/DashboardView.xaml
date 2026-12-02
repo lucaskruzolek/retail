@@ -141,6 +141,8 @@
         <Grid.RowDefinitions>
             <!-- Encabezado y selector de reporte -->
             <RowDefinition Height="Auto" />
+            <!-- Aviso del monotributo (MM-19) -->
+            <RowDefinition Height="Auto" />
             <!-- Filtros -->
             <RowDefinition Height="Auto" />
             <!-- Errores -->
@@ -210,10 +212,30 @@
         </components:PageHeader>
 
         <!-- ============================================================= -->
+        <!-- 1 bis. AVISO DEL MONOTRIBUTO (IU-11, MM-19): solo con nivel Atención o peor, o con la escala desactualizada -->
+        <!-- ============================================================= -->
+        <components:FranjaAviso Grid.Row="1"
+                                Severidad="{Binding SeveridadAvisoMonotributo}"
+                                Texto="{Binding TextoAvisoMonotributo}"
+                                Margin="{StaticResource StackMd}"
+                                Visibility="{Binding MostrarAvisoMonotributo, Converter={StaticResource BoolToVisConverter}}">
+            <components:FranjaAviso.Accion>
+                <Button Command="{Binding VerMonitorMonotributoCommand}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        AutomationProperties.Name="Ver monitor">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularChevronRight" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Ver monitor" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </components:FranjaAviso.Accion>
+        </components:FranjaAviso>
+
+        <!-- ============================================================= -->
         <!-- 2. FILTROS, sobre el fondo y sin tarjeta. No hay botón "Consultar": el rango (al aplicarlo) y cada combo (al   -->
         <!--    cambiar) consultan solos. A la derecha, "Limpiar filtros".                                                -->
         <!-- ============================================================= -->
-        <Grid Grid.Row="1" Margin="{StaticResource StackMd}">
+        <Grid Grid.Row="2" Margin="{StaticResource StackMd}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -318,6 +340,16 @@
 
             <!-- "Limpiar filtros": se deshabilita sola si todo está en lo predeterminado. La carga se indica en el encabezado -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Command="{Binding VerMonitorMonotributoCommand}"
+                        Style="{StaticResource GhostNeutralButtonStyle}"
+                        VerticalAlignment="Center"
+                        ToolTip="Abrir el monitor de categoría del monotributo"
+                        Visibility="{Binding PuedeIrAlMonitor, Converter={StaticResource BoolToVisConverter}}">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularCalculator" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Monotributo" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button Command="{Binding LimpiarFiltrosCommand}"
                         Style="{StaticResource GhostNeutralButtonStyle}"
                         VerticalAlignment="Center">
@@ -332,7 +364,7 @@
         <!-- ============================================================= -->
         <!-- 3. ERRORES DE VALIDACIÓN, DE AUTORIZACIÓN O DE SISTEMA        -->
         <!-- ============================================================= -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="3"
                 Background="{DynamicResource DangerBackgroundBrush}"
                 BorderBrush="{DynamicResource DangerBorderBrush}"
                 BorderThickness="1"
@@ -349,7 +381,7 @@
         <!-- ============================================================= -->
         <!-- 4. CONTENIDO DEL REPORTE                                      -->
         <!-- ============================================================= -->
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="4">
             <!-- Consultado sin datos (D-25) -->
             <TextBlock Text="{Binding MensajeVacio}"
                        Style="{StaticResource TextBlockBody}"

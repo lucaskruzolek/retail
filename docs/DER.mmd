@@ -61,6 +61,7 @@ erDiagram
     LISTAS_ARTICULOS ||--|{ RENGLONES_LISTA : "contiene"
     ARTICULOS ||--o{ RENGLONES_LISTA : "figura_en"
     LISTAS_ARTICULOS |o--o{ VENTAS : "origina"
+    ESCALAS_MONOTRIBUTO ||--|{ CATEGORIAS_MONOTRIBUTO : "contiene"
 
     USUARIOS {
         int id_usuario PK
@@ -439,12 +440,38 @@ erDiagram
         datetime deleted_at
     }
 
+    ESCALAS_MONOTRIBUTO {
+        int id_escala PK
+        date vigente_desde UK "índice único filtrado por borrado lógico (MM-04)"
+        string fuente "URL y fecha de consulta (MM-05)"
+        decimal precio_unitario_maximo "decimal(18,2)"
+        decimal porcentaje_compras_exclusion "nullable; entre 1 y 100 (MM-14)"
+        datetime created_at
+        datetime deleted_at
+    }
+
+    CATEGORIAS_MONOTRIBUTO {
+        int id_categoria PK
+        int id_escala FK "cascada; UK (id_escala, letra)"
+        char letra "A a K (CHECK)"
+        decimal tope_ingresos "decimal(18,2)"
+        decimal superficie_m2 "decimal(10,2)"
+        decimal energia_kwh "decimal(10,2)"
+        decimal alquileres "decimal(18,2)"
+        datetime created_at
+        datetime deleted_at
+    }
+
     CONFIGURACION_COMERCIAL {
         int id_configuracion_comercial PK "fila única, id fijo 1 (D-38)"
         string redondeo_precio "EnteroMasCercano | MultiploDe5/10/100 Superior | Inferior"
         string condicion_fiscal_emisor "ResponsableInscripto | Monotributo (FE-02)"
         string cuit_emisor "nullable (FE-03)"
         decimal tope_consumidor_final_anonimo "por defecto 10.000.000 (FE-20)"
+        char categoria_monotributo "nullable; A a K (CHECK, MM-06)"
+        decimal superficie_m2 "nullable; superficie afectada (MM-06)"
+        decimal energia_kwh "nullable; consumo anual (MM-06)"
+        decimal alquileres_anuales "nullable; alquileres anuales (MM-06)"
         datetime created_at
         datetime deleted_at
     }

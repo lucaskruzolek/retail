@@ -69,6 +69,10 @@ public class RetailDbContext : DbContext, IRetailDbContext
 
     public DbSet<RegistroRestauracion> RegistrosRestauracion => Set<RegistroRestauracion>();
 
+    public DbSet<EscalaMonotributo> EscalasMonotributo => Set<EscalaMonotributo>();
+
+    public DbSet<CategoriaMonotributo> CategoriasMonotributo => Set<CategoriaMonotributo>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

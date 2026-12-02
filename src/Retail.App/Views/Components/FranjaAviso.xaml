@@ -1,0 +1,31 @@
+<UserControl x:Class="Retail.App.Views.Components.FranjaAviso"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+    <!-- Franja de aviso dentro de la página: ícono, texto que se parte en líneas y, a la derecha, una acción opcional.
+         Los pinceles del semáforo los asigna el code-behind con SetResourceReference (DynamicResource: siguen al tema). -->
+    <Border x:Name="Franja"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusLg}"
+            Padding="16,8">
+        <DockPanel LastChildFill="True">
+            <ContentPresenter x:Name="PresentadorAccion"
+                              DockPanel.Dock="Right"
+                              Margin="16,0,0,0"
+                              VerticalAlignment="Center" />
+            <iconPacks:PackIconBoxIcons x:Name="Icono"
+                                        DockPanel.Dock="Left"
+                                        Width="16"
+                                        Height="16"
+                                        Margin="{StaticResource InlineMd}"
+                                        VerticalAlignment="Center" />
+            <TextBlock x:Name="Mensaje"
+                       Style="{StaticResource TextBlockBody}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+    </Border>
+</UserControl>

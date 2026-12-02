@@ -80,7 +80,18 @@
 **Plan de diseño detallado:** [`etapa-5-modulo-5.6-consulta-padron.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.6-consulta-padron.md) (decisiones PA-01 a PA-16, fases N0 a N5) | **Requisitos:** RF-34, IS-03, IU-09
 
 * **Objetivo:** al cargar o modificar un cliente con CUIT, el usuario consulta la constancia de inscripción de ARCA (servicio `ws_sr_constancia_inscripcion`) y precarga razón social, domicilio fiscal y condición frente al IVA. El usuario confirma con Guardar; la consulta nunca guarda sola y, si ARCA no responde, la carga sigue siendo manual.
-* **Estado:** decisiones PA-01 a PA-16 aprobadas el 2026-12-01 (PA-05 a confirmar con el contador); fase N0 (documentación) hecha. Incluye la revisión de FE-01: el sidecar es un microservicio propio y su copia en `src/Retail.Sidecar` pasa a la versión 1.2.0.
+* **Estado:** ✅ N0 a N5 hechas (2026-12-01), verificación Release en verde; PR #93 fusionado el 2026-12-02. Incluye la revisión de FE-01 (sidecar propio, versión 1.2.0). Pendiente: prueba en homologación (autorizar `ws_sr_constancia_inscripcion` en WSASS) y confirmar PA-05 con el contador.
+
+### Módulo 5.7: Monitor de Categoría del Monotributo
+**Responsable:** Lucas Kruzolek
+**Plan de diseño detallado:** [`etapa-5-modulo-5.7-monitor-monotributo.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.7-monitor-monotributo.md) (decisiones MM-01 a MM-24, fases M0 a M6) | **Requisitos:** RF-35, IU-16, IU-11 (franja de aviso) y Ajustes (perfil del monotributo y escala de categorías)
+
+* **Objetivo:** que el gerente de un comercio monotributista se entere **antes** de salirse de su categoría o del régimen. Cruza los comprobantes autorizados, los cobros electrónicos, las compras y el catálogo contra la escala vigente del monotributo y la muestra con niveles de alerta, sin bloquear ninguna operación.
+* **Interfaz Visual:** página **Monotributo** (IU-16, solo Gerente) con tarjeta principal, gráfico mensual con la línea del tope, tabla de parámetros y tarjetas de coherencia, precio máximo y compras; franja de aviso en el tablero (IU-11); tarjetas **Monotributo** y **Escala de categorías** en Ajustes; exportación del resumen a PDF.
+* **Lógica y Casos de Uso:** `IMonitorMonotributoService.ObtenerSituacionAsync`, `IEscalaMonotributoService` (escala vigente, copia para editar, historial) y `IConfiguracionComercialService.CambiarPerfilMonotributoAsync`; consultas en SQL (`IMonotributoQueryService`) con las agregaciones por mes.
+* **Dominio:** raíz `EscalaMonotributo` con 11 `CategoriaMonotributo` internas, perfil del monotributo en `ConfiguracionComercial` y `ReglasMonotributo` (categoría que corresponde, parámetro limitante, fechas de recategorización y niveles de alerta). Ningún valor del régimen está en el código.
+* **Persistencia:** migración `MonitorMonotributo` (`ESCALAS_MONOTRIBUTO`, `CATEGORIAS_MONOTRIBUTO` y columnas nuevas en `CONFIGURACION_COMERCIAL`) y semillero de la escala vigente desde el 2026-08-01.
+* **Estado:** ✅ M0 a M6 hechas (2026-12-02), verificación Release completa en verde; PR #94.
 
 ---
 

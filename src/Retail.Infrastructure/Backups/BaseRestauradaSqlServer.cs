@@ -58,7 +58,8 @@ public sealed class BaseRestauradaSqlServer : IBaseRestaurada
 
     public Task AplicarMigracionesPendientesAsync(CancellationToken cancellationToken = default)
     {
-        return _context.Database.MigrateAsync(cancellationToken);
+        // Pasa por EsquemaBaseDatos para que la base restaurada también reciba la escala del monotributo (MM-05).
+        return new EsquemaBaseDatos(_context).AplicarMigracionesPendientesAsync(cancellationToken);
     }
 
     public Task<Usuario?> BuscarUsuarioActivoAsync(string nombreUsuario, CancellationToken cancellationToken = default)

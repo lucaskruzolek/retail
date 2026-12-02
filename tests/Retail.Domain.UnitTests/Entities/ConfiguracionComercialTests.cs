@@ -251,4 +251,68 @@ public class ConfiguracionComercialTests
 
         configuracion.TieneDatosEmisorCompletos.Should().BeTrue();
     }
+
+    [Fact]
+    public void CambiarPerfilMonotributo_ValoresValidos_AsignaElPerfil()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarPerfilMonotributo('D', 85m, 10_000m, 3_816_944.41m);
+
+        configuracion.CategoriaMonotributoDeclarada.Should().Be('D');
+        configuracion.SuperficieAfectadaM2.Should().Be(85m);
+        configuracion.EnergiaAnualKwh.Should().Be(10_000m);
+        configuracion.AlquileresAnuales.Should().Be(3_816_944.41m);
+        configuracion.TienePerfilMonotributo.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TienePerfilMonotributo_SinCargarElPerfil_EsFalso()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.TienePerfilMonotributo.Should().BeFalse();
+        configuracion.CategoriaMonotributoDeclarada.Should().BeNull();
+    }
+
+    [Fact]
+    public void CambiarPerfilMonotributo_LetraMinuscula_LaNormalizaAMayuscula()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarPerfilMonotributo('c', 0m, 0m, 0m);
+
+        configuracion.CategoriaMonotributoDeclarada.Should().Be('C');
+    }
+
+    [Theory]
+    [InlineData('L')]
+    [InlineData('@')]
+    [InlineData('1')]
+    public void CambiarPerfilMonotributo_LetraFueraDeAaK_LanzaDomainExceptionSinCambiar(char letra)
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarPerfilMonotributo(letra, 10m, 10m, 10m);
+
+        accion.Should().Throw<DomainException>();
+        configuracion.TienePerfilMonotributo.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 0)]
+    [InlineData(0, -1, 0)]
+    [InlineData(0, 0, -1)]
+    public void CambiarPerfilMonotributo_ValorNegativo_LanzaDomainExceptionSinCambiar(
+        int superficie,
+        int energia,
+        int alquileres)
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarPerfilMonotributo('A', superficie, energia, alquileres);
+
+        accion.Should().Throw<DomainException>();
+        configuracion.TienePerfilMonotributo.Should().BeFalse();
+    }
 }

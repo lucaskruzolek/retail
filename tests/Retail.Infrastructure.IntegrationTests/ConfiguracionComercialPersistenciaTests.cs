@@ -73,6 +73,7 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
             new Repository<ComprobanteFiscal>(_context),
             new UnitOfWork(_context),
             new CambiarDatosFiscalesValidator(TimeProvider.System),
+            new Retail.Application.Validators.Monotributo.PerfilMonotributoDtoValidator(),
             TimeProvider.System);
 
         // Act
@@ -86,6 +87,7 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
             new Repository<ComprobanteFiscal>(otraTerminal),
             new UnitOfWork(otraTerminal),
             new CambiarDatosFiscalesValidator(TimeProvider.System),
+            new Retail.Application.Validators.Monotributo.PerfilMonotributoDtoValidator(),
             TimeProvider.System);
         var leida = await servicioDeOtraTerminal.ObtenerRedondeoPrecioAsync();
         leida.Should().Be(RedondeoPrecioEnum.MultiploDe10Superior);
@@ -132,6 +134,7 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
             new Repository<ComprobanteFiscal>(_context),
             new UnitOfWork(_context),
             new CambiarDatosFiscalesValidator(TimeProvider.System),
+            new Retail.Application.Validators.Monotributo.PerfilMonotributoDtoValidator(),
             TimeProvider.System);
 
         // Act

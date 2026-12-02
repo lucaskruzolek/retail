@@ -485,6 +485,60 @@ public class PaginasSnapshotTests
     [Theory]
     [InlineData(TemaPrueba.Claro)]
     [InlineData(TemaPrueba.Oscuro)]
+    public void AjustesView_GerenteMonotributo_GeneraCaptura(TemaPrueba tema)
+    {
+        string[]? rutas = null;
+        var (_, error) = Capturar(tema, carpeta =>
+        {
+            // Un Gerente de un comercio Monotributo ve el perfil declarado y la escala de categorías (Módulo 5.7). La escala
+            // vigente es de febrero: tiene más de seis meses y muestra el aviso de MM-17.
+            var preferencias = Substitute.For<IPreferenciasUsuario>();
+            preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+
+            var configuracion = Substitute.For<IConfiguracionComercialService>();
+            configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
+            configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+            {
+                CondicionFiscalEmisor = CondicionFiscalEmisorEnum.Monotributo,
+                CuitEmisor = "20301234567",
+                TopeConsumidorFinalAnonimo = 10_000_000m,
+                PoliticaFacturacion = PoliticaFacturacionEnum.SegunMedioDePago,
+            });
+            configuracion.ObtenerPerfilMonotributoAsync(Arg.Any<CancellationToken>())
+                .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('D', 85m, 9500m, 3200000m));
+
+            var vigente = DatosDeMuestra.EscalaMonotributo(2, new DateOnly(2026, 2, 1));
+            var anterior = DatosDeMuestra.EscalaMonotributo(1, new DateOnly(2025, 8, 1));
+            var escalas = Substitute.For<IEscalaMonotributoService>();
+            escalas.ObtenerVigenteAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(vigente);
+            escalas.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(new List<Retail.Application.DTOs.Monotributo.EscalaMonotributoDto> { vigente, anterior });
+
+            var viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(
+                Substitute.For<IServicioTema>(),
+                preferencias,
+                configuracionComercial: configuracion,
+                session: DatosDeMuestraPaginas.Sesion(1, true),
+                escalasMonotributo: escalas);
+            var vista = new AjustesView(viewModel);
+
+            // Con las secciones del Gerente la página es más alta que un pantallazo: se captura por partes.
+            var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Monotributo");
+            rutas = [.. generadas];
+            return generadas[0];
+        });
+
+        error.Should().BeNull("la vista debe poder renderizarse a PNG sin excepciones");
+        rutas.Should().NotBeNull().And.HaveCountGreaterThan(1, "con las tarjetas del monotributo la página es más larga que un pantallazo");
+        foreach (var parte in rutas!)
+        {
+            VerificarCaptura(parte, null);
+        }
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
     public void CajaView_PorTema_GeneraCaptura(TemaPrueba tema)
     {
         var (ruta, error) = Capturar(tema, carpeta =>
@@ -648,6 +702,61 @@ public class PaginasSnapshotTests
         VerificarCaptura(ruta, error);
     }
 
+    [Theory]
+    [InlineData("Ok", TemaPrueba.Claro)]
+    [InlineData("Ok", TemaPrueba.Oscuro)]
+    [InlineData("Atencion", TemaPrueba.Claro)]
+    [InlineData("Atencion", TemaPrueba.Oscuro)]
+    [InlineData("Riesgo", TemaPrueba.Claro)]
+    [InlineData("Riesgo", TemaPrueba.Oscuro)]
+    public void MonotributoView_PorEscenarioYTema_GeneraCaptura(string escenario, TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var situacion = escenario switch
+            {
+                "Ok" => DatosDeMuestraMonotributo.Ok(),
+                "Atencion" => DatosDeMuestraMonotributo.AtencionConHistoriaIncompleta(),
+                _ => DatosDeMuestraMonotributo.RiesgoExclusionConAlertas()
+            };
+            var servicio = Substitute.For<IMonitorMonotributoService>();
+            servicio.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(situacion);
+            var sesion = Substitute.For<ICurrentUserSession>();
+            sesion.IdUsuario.Returns(1);
+
+            var viewModel = new MonitorMonotributoViewModel(servicio, sesion, Substitute.For<IReporteDialogService>());
+            Task.Run(() => viewModel.CargarAsync()).GetAwaiter().GetResult();
+
+            var vista = new MonotributoView(viewModel);
+            DesactivarAnimacionesDeGraficos(vista);
+
+            // La página es más alta que un pantallazo: se captura por partes (_01, _02, ...)
+            return SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/MonotributoView_" + escenario)[0];
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void DashboardView_ConFranjaDelMonotributo_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var monitor = Substitute.For<IMonitorMonotributoService>();
+            monitor.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(DatosDeMuestraMonotributo.AtencionConHistoriaIncompleta());
+            var viewModel = Task.Run(() => CrearDashboardConTableroAsync(monitor: monitor)).GetAwaiter().GetResult();
+
+            var vista = new DashboardView(viewModel);
+            DesactivarAnimacionesDeGraficos(vista);
+            return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/DashboardView_FranjaMonotributo");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
     // Sin animación: la captura se toma en el primer cuadro y, con la animación de LiveCharts, mostraba las barras y
     // las líneas a mitad de camino (barras cortas con la etiqueta de valor encima, tramo final sin dibujar).
     private static void DesactivarAnimacionesDeGraficos(DependencyObject raiz)
@@ -663,7 +772,9 @@ public class PaginasSnapshotTests
         }
     }
 
-    private static async Task<DashboardViewModel> CrearDashboardConTableroAsync(TipoReporteEnum reporte = TipoReporteEnum.Tablero)
+    private static async Task<DashboardViewModel> CrearDashboardConTableroAsync(
+        TipoReporteEnum reporte = TipoReporteEnum.Tablero,
+        IMonitorMonotributoService? monitor = null)
     {
         var sesion = Substitute.For<ICurrentUserSession>();
         sesion.IdUsuario.Returns(1);
@@ -766,9 +877,12 @@ public class PaginasSnapshotTests
             usuarios,
             sesion,
             Substitute.For<IReporteDialogService>(),
-            TimeProvider.System);
+            TimeProvider.System,
+            monitorMonotributo: monitor,
+            navegacion: monitor is null ? null : Substitute.For<Retail.App.Navegacion.INavegacionSecciones>());
 
         await viewModel.CargarAsync();
+        await viewModel.EsperarAvisoMonotributoAsync();
 
         if (reporte != TipoReporteEnum.Tablero)
         {

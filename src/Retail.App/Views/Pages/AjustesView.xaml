@@ -28,7 +28,7 @@
 
         <!-- Secciones de Ajustes -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-        <StackPanel HorizontalAlignment="Left" MinWidth="400" MaxWidth="560">
+        <StackPanel HorizontalAlignment="Left" MinWidth="400" MaxWidth="720">
             <!-- Apariencia: tema claro u oscuro, se aplica al instante y queda guardado para el próximo inicio -->
             <Border Style="{StaticResource DialogSectionStyle}"
                     Margin="{StaticResource StackLg}">
@@ -375,6 +375,329 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Monotributo (solo Gerente con emisor Monotributo, Módulo 5.7, MM-06): lo que el comercio declara en ARCA y que
+                 ninguna operación del sistema produce. Con esto el monitor calcula qué categoría corresponde. -->
+            <Border Style="{StaticResource DialogSectionStyle}"
+                    Margin="{StaticResource StackLg}"
+                    DataContext="{Binding PerfilMonotributo}"
+                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                <StackPanel>
+                    <TextBlock Text="Monotributo" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
+
+                    <TextBlock Text="Son los datos que declarás en ARCA. Retail los usa para calcular qué categoría te corresponde."
+                               Style="{StaticResource TextBlockCaption}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource StackMd}" />
+
+                    <TextBlock Text="Categoría declarada"
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               Margin="{StaticResource StackSm}" />
+                    <ComboBox ItemsSource="{Binding Categorias}"
+                              SelectedItem="{Binding CategoriaSeleccionada}"
+                              Width="120"
+                              HorizontalAlignment="Left"
+                              Height="{StaticResource ControlHeight}"
+                              Margin="{StaticResource StackMd}"
+                              AutomationProperties.Name="Categoría declarada del monotributo" />
+
+                    <Grid Margin="{StaticResource StackLg}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Superficie afectada (m²)"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding Superficie, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                        TextAlignment="Right"
+                                        FontFamily="{StaticResource FontFamilyNumeric}"
+                                        Typography.NumeralAlignment="Tabular"
+                                        PlaceholderText="0"
+                                        AutomationProperties.Name="Superficie afectada en metros cuadrados" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Energía anual (kWh)"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding Energia, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                        TextAlignment="Right"
+                                        FontFamily="{StaticResource FontFamilyNumeric}"
+                                        Typography.NumeralAlignment="Tabular"
+                                        PlaceholderText="0"
+                                        AutomationProperties.Name="Energía eléctrica anual en kilovatios hora" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Alquileres anuales ($)"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding Alquileres, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                        TextAlignment="Right"
+                                        FontFamily="{StaticResource FontFamilyNumeric}"
+                                        Typography.NumeralAlignment="Tabular"
+                                        PlaceholderText="0,00"
+                                        AutomationProperties.Name="Alquileres anuales" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Button Command="{Binding GuardarCommand}"
+                            Style="{StaticResource PrimaryActionButtonStyle}"
+                            HorizontalAlignment="Left"
+                            Content="Guardar" />
+
+                    <TextBlock Text="{Binding Mensaje}"
+                               TextWrapping="Wrap"
+                               FontSize="{StaticResource FontSizeSm}"
+                               Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MensajeEsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Mensaje}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- Escala de categorías del monotributo (solo Gerente con emisor Monotributo, MM-03 a MM-05, MM-17): los valores
+                 que publica ARCA viven en la base y se editan acá; cada actualización semestral es una escala nueva. -->
+            <Border Style="{StaticResource DialogSectionStyle}"
+                    Margin="{StaticResource StackLg}"
+                    DataContext="{Binding EscalaMonotributo}"
+                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                <StackPanel>
+                    <TextBlock Text="Escala de categorías del monotributo" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
+
+                    <TextBlock Text="{Binding VigenteDesdeTexto}"
+                               Style="{StaticResource TextBlockBody}"
+                               FontWeight="SemiBold"
+                               Margin="{StaticResource StackXs}" />
+                    <TextBox Text="{Binding FuenteVigente, Mode=OneWay}"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             FontSize="{StaticResource FontSizeSm}"
+                             Margin="{StaticResource StackMd}"
+                             AutomationProperties.Name="Fuente de la escala vigente" />
+
+                    <!-- MM-17: ARCA actualiza en febrero y agosto; una escala vieja subestima los topes -->
+                    <Border Background="{DynamicResource WarningBackgroundBrush}"
+                            BorderBrush="{DynamicResource WarningBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="{StaticResource InsetCompact}"
+                            Margin="{StaticResource StackMd}"
+                            Visibility="{Binding EscalaDesactualizada, Converter={StaticResource BoolToVisConverter}}">
+                        <StackPanel Orientation="Horizontal">
+                            <iconPacks:PackIconBoxIcons Kind="RegularAlertTriangle" Width="14" Height="14" Margin="0,2,8,0"
+                                                        VerticalAlignment="Top"
+                                                        Foreground="{DynamicResource WarningForegroundBrush}" />
+                            <TextBlock Text="{Binding AvisoDesactualizada}"
+                                       Foreground="{DynamicResource WarningForegroundBrush}"
+                                       FontSize="{StaticResource FontSizeSm}"
+                                       TextWrapping="Wrap"
+                                       MaxWidth="600" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="Escala a editar"
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               Margin="{StaticResource StackSm}" />
+                    <ComboBox ItemsSource="{Binding Opciones}"
+                              SelectedItem="{Binding EscalaSeleccionada}"
+                              DisplayMemberPath="Texto"
+                              Width="240"
+                              HorizontalAlignment="Left"
+                              Height="{StaticResource ControlHeight}"
+                              Margin="{StaticResource StackMd}"
+                              AutomationProperties.Name="Escala del monotributo a editar" />
+
+                    <!-- Encabezados de la grilla: las mismas columnas que cada fila -->
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="32" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Cat." Style="{StaticResource TextBlockCaptionSecondary}" />
+                        <TextBlock Grid.Column="1" Text="Ingresos brutos anuales ($)" Style="{StaticResource TextBlockCaptionSecondary}"
+                                   TextAlignment="Right" TextWrapping="Wrap" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="2" Text="Superficie (m²)" Style="{StaticResource TextBlockCaptionSecondary}"
+                                   TextAlignment="Right" TextWrapping="Wrap" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="3" Text="Energía (kWh)" Style="{StaticResource TextBlockCaptionSecondary}"
+                                   TextAlignment="Right" TextWrapping="Wrap" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="4" Text="Alquileres anuales ($)" Style="{StaticResource TextBlockCaptionSecondary}"
+                                   TextAlignment="Right" TextWrapping="Wrap" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding Filas}" Focusable="False" Margin="{StaticResource StackMd}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Letra}"
+                                               Style="{StaticResource TextBlockBody}"
+                                               FontWeight="SemiBold"
+                                               VerticalAlignment="Center" />
+                                    <ui:TextBox Grid.Column="1"
+                                                Text="{Binding TopeIngresos, UpdateSourceTrigger=PropertyChanged}"
+                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                                TextAlignment="Right"
+                                                FontFamily="{StaticResource FontFamilyNumeric}"
+                                                Typography.NumeralAlignment="Tabular"
+                                                Margin="0,0,8,0"
+                                                AutomationProperties.Name="Ingresos brutos anuales máximos" />
+                                    <ui:TextBox Grid.Column="2"
+                                                Text="{Binding SuperficieM2, UpdateSourceTrigger=PropertyChanged}"
+                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                                TextAlignment="Right"
+                                                FontFamily="{StaticResource FontFamilyNumeric}"
+                                                Typography.NumeralAlignment="Tabular"
+                                                Margin="0,0,8,0"
+                                                AutomationProperties.Name="Superficie máxima en metros cuadrados" />
+                                    <ui:TextBox Grid.Column="3"
+                                                Text="{Binding EnergiaKwh, UpdateSourceTrigger=PropertyChanged}"
+                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                                TextAlignment="Right"
+                                                FontFamily="{StaticResource FontFamilyNumeric}"
+                                                Typography.NumeralAlignment="Tabular"
+                                                Margin="0,0,8,0"
+                                                AutomationProperties.Name="Energía eléctrica máxima en kilovatios hora" />
+                                    <ui:TextBox Grid.Column="4"
+                                                Text="{Binding Alquileres, UpdateSourceTrigger=PropertyChanged}"
+                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                                TextAlignment="Right"
+                                                FontFamily="{StaticResource FontFamilyNumeric}"
+                                                Typography.NumeralAlignment="Tabular"
+                                                AutomationProperties.Name="Alquileres anuales máximos" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid Margin="{StaticResource StackMd}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Precio unitario máximo ($)"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding PrecioUnitarioMaximo, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                        TextAlignment="Right"
+                                        FontFamily="{StaticResource FontFamilyNumeric}"
+                                        Typography.NumeralAlignment="Tabular"
+                                        PlaceholderText="0,00"
+                                        AutomationProperties.Name="Precio unitario máximo" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Porcentaje de compras para la exclusión (vacío = sin control)"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       TextWrapping="Wrap"
+                                       Margin="{StaticResource StackSm}" />
+                            <ui:TextBox Text="{Binding PorcentajeCompras, UpdateSourceTrigger=PropertyChanged}"
+                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                        TextAlignment="Right"
+                                        FontFamily="{StaticResource FontFamilyNumeric}"
+                                        Typography.NumeralAlignment="Tabular"
+                                        PlaceholderText="Sin control"
+                                        AutomationProperties.Name="Porcentaje de compras para la exclusión" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Fuente"
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               Margin="{StaticResource StackSm}" />
+                    <ui:TextBox Text="{Binding Fuente, UpdateSourceTrigger=PropertyChanged}"
+                                TextWrapping="Wrap"
+                                Margin="{StaticResource StackLg}"
+                                PlaceholderText="Dónde se consultó la escala, por ejemplo la página de ARCA y la fecha"
+                                AutomationProperties.Name="Fuente de la escala" />
+
+                    <WrapPanel>
+                        <Button Command="{Binding GuardarCommand}"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                Margin="0,0,8,0"
+                                Content="Guardar cambios" />
+                        <Button Command="{Binding MostrarNuevaCommand}"
+                                Style="{StaticResource KeycapButtonStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularPlus" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Nueva escala a partir de la vigente" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+
+                    <!-- Escala nueva: pide la fecha desde la que rige y la crea copiando la vigente -->
+                    <StackPanel Orientation="Horizontal"
+                                Margin="0,12,0,0"
+                                Visibility="{Binding CreandoNueva, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBlock Text="Vigente desde"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,8,0" />
+                        <components:SelectorFechaUnica Fecha="{Binding FechaNueva, Mode=TwoWay}"
+                                                       NombreAutomatizacion="Fecha desde la que rige la escala nueva"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,8,0" />
+                        <Button Command="{Binding CrearNuevaCommand}"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                Margin="0,0,8,0"
+                                Content="Crear" />
+                        <Button Command="{Binding CancelarNuevaCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                Content="Cancelar" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Mensaje}"
+                               TextWrapping="Wrap"
+                               FontSize="{StaticResource FontSizeSm}"
+                               Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MensajeEsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Mensaje}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Border>
 

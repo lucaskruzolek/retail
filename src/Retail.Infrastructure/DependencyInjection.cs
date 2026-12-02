@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<IListaQueryService, Retail.Infrastructure.Persistence.Services.ListaQueryService>();
         services.AddScoped<ITurnoQueryService, Retail.Infrastructure.Persistence.Services.TurnoQueryService>();
         services.AddScoped<IReporteQueryService, Retail.Infrastructure.Persistence.Services.ReporteQueryService>();
+        services.AddScoped<IMonotributoQueryService, Retail.Infrastructure.Persistence.Services.MonotributoQueryService>();
         services.AddScoped<IEsquemaBaseDatos, Retail.Infrastructure.Persistence.Services.EsquemaBaseDatos>();
 
         // Sesión única por usuario y aviso de mantenimiento (MT-3, MT-12): estado técnico fuera del modelo de EF Core.
@@ -145,6 +146,9 @@ public static class DependencyInjection
 
         // Exportación de la lista de artículos a PDF (RF-30): sin estado, mismo membrete.
         services.AddSingleton<IExportadorListaPdf, Retail.Infrastructure.Listas.ExportadorListaPdf>();
+
+        // Exportación del monitor del monotributo a PDF (MM-20): sin estado, mismo membrete.
+        services.AddSingleton<IExportadorMonotributoPdf, Retail.Infrastructure.Monotributo.ExportadorMonotributoPdf>();
 
         // 8. Reemplazamos el doble de prueba por la implementación real de CajaService.
         services.AddScoped<Retail.Application.Interfaces.Services.ICajaService, Retail.Application.Services.CajaService>();
