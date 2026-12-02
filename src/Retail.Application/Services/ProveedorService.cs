@@ -519,8 +519,8 @@ public class ProveedorService : IProveedorService
                 Descripcion = catalogo.DescripcionProveedor,
                 CodigoBarras = catalogo.CodigoBarras,
                 PorcentajeGanancia = item.PorcentajeGanancia,
-                StockActual = 0,
-                StockMinimo = 5
+                StockActual = item.StockInicial,
+                StockMinimo = item.StockMinimo
             };
 
             // El origen lo deriva el servidor comparando lo confirmado con lo sugerido (M-34). Sin categoría, el

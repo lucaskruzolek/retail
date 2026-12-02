@@ -23,6 +23,12 @@ public class IncorporarCatalogoArticulosValidator : AbstractValidator<Incorporar
                 item.RuleFor(i => i.PorcentajeGanancia)
                     .GreaterThanOrEqualTo(0m).WithMessage("El porcentaje de ganancia no puede ser negativo.");
 
+                item.RuleFor(i => i.StockInicial)
+                    .GreaterThanOrEqualTo(0).WithMessage("El stock inicial no puede ser negativo.");
+
+                item.RuleFor(i => i.StockMinimo)
+                    .GreaterThanOrEqualTo(0).WithMessage("El stock mínimo no puede ser negativo.");
+
                 item.RuleFor(i => i.IdCategoria)
                     .GreaterThan(0).When(i => i.IdCategoria.HasValue).WithMessage("La categoría seleccionada no es válida.");
 

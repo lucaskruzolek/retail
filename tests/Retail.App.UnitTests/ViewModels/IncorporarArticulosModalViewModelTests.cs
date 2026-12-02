@@ -129,4 +129,44 @@ public class IncorporarArticulosModalViewModelTests : IDisposable
             IdMarca = 7
         });
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ObtenerDto_StockEditadoEnLaFila_LoLlevaConOSinSugerencias(bool sugerirClasificacion)
+    {
+        // Arrange
+        var items = new List<CatalogoProveedorDto>
+        {
+            new() { Id = 5, IdProveedor = 1, CodigoProveedor = "C1", DescripcionProveedor = "Cuaderno", CostoReposicion = 800m }
+        };
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), items);
+        _sut.SugerirClasificacion = sugerirClasificacion;
+        _sut.Items[0].StockInicial = 12;
+        _sut.Items[0].StockMinimo = 3;
+
+        // Act
+        var item = _sut.ObtenerDto().Items.Single();
+
+        // Assert
+        item.StockInicial.Should().Be(12);
+        item.StockMinimo.Should().Be(3);
+    }
+
+    [Fact]
+    public void Inicializar_FilaNueva_StockInicialCeroYMinimoPorDefecto()
+    {
+        // Arrange
+        var items = new List<CatalogoProveedorDto>
+        {
+            new() { Id = 5, IdProveedor = 1, CodigoProveedor = "C1", DescripcionProveedor = "Cuaderno", CostoReposicion = 800m }
+        };
+
+        // Act
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), items);
+
+        // Assert
+        _sut.Items[0].StockInicial.Should().Be(0);
+        _sut.Items[0].StockMinimo.Should().Be(ItemIncorporacionArticuloDto.StockMinimoPorDefecto);
+    }
 }

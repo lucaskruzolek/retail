@@ -5,8 +5,9 @@
                     xmlns:components="clr-namespace:Retail.App.Views.Components"
                     xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
                     xmlns:converters="clr-namespace:Retail.App.Converters"
+                    xmlns:helpers="clr-namespace:Retail.App.Helpers"
                     Title="Confirmar Incorporación de Artículos a Tienda"
-                    Width="1040"
+                    Width="1200"
                     Height="704"
                     MinWidth="900"
                     MinHeight="584"
@@ -597,6 +598,52 @@
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
 
+                                        <!-- Stock inicial: existencias que ya están en el local; lo que llega con factura va por Compras -->
+                                        <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="Stock ini."
+                                                           ToolTip="Unidades que ya tiene en el local. La mercadería que llega con factura se registra en Compras." />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBox Text="{Binding StockInicial, UpdateSourceTrigger=PropertyChanged}"
+                                                             helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                                             AutomationProperties.Name="Stock inicial"
+                                                             FontFamily="{StaticResource FontFamilyNumeric}"
+                                                             Typography.NumeralAlignment="Tabular"
+                                                             FontSize="{StaticResource FontSizeBase}"
+                                                             TextAlignment="Right"
+                                                             Padding="4,2"
+                                                             Height="28"
+                                                             VerticalContentAlignment="Center"
+                                                             Margin="0" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+
+                                        <!-- Stock mínimo: umbral de la alerta de stock bajo -->
+                                        <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                            <DataGridTemplateColumn.Header>
+                                                <TextBlock Text="Stock mín."
+                                                           ToolTip="Por debajo de este valor el artículo aparece en las alertas de stock bajo." />
+                                            </DataGridTemplateColumn.Header>
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBox Text="{Binding StockMinimo, UpdateSourceTrigger=PropertyChanged}"
+                                                             helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                                             AutomationProperties.Name="Stock mínimo"
+                                                             FontFamily="{StaticResource FontFamilyNumeric}"
+                                                             Typography.NumeralAlignment="Tabular"
+                                                             FontSize="{StaticResource FontSizeBase}"
+                                                             TextAlignment="Right"
+                                                             Padding="4,2"
+                                                             Height="28"
+                                                             VerticalContentAlignment="Center"
+                                                             Margin="0" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </Border>
@@ -680,6 +727,52 @@
                                                            HorizontalAlignment="Right"
                                                            VerticalAlignment="Center"
                                                            Margin="12,0" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <!-- Stock inicial: existencias que ya están en el local; lo que llega con factura va por Compras -->
+                                    <DataGridTemplateColumn Width="100" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                        <DataGridTemplateColumn.Header>
+                                            <TextBlock Text="Stock inicial"
+                                                       ToolTip="Unidades que ya tiene en el local. La mercadería que llega con factura se registra en Compras." />
+                                        </DataGridTemplateColumn.Header>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBox Text="{Binding StockInicial, UpdateSourceTrigger=PropertyChanged}"
+                                                         helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                                         AutomationProperties.Name="Stock inicial"
+                                                         FontFamily="{StaticResource FontFamilyNumeric}"
+                                                         Typography.NumeralAlignment="Tabular"
+                                                         FontSize="{StaticResource FontSizeBase}"
+                                                         TextAlignment="Right"
+                                                         Padding="4,2"
+                                                         Height="28"
+                                                         VerticalContentAlignment="Center"
+                                                         Margin="4,0" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <!-- Stock mínimo: umbral de la alerta de stock bajo -->
+                                    <DataGridTemplateColumn Width="100" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                        <DataGridTemplateColumn.Header>
+                                            <TextBlock Text="Stock mínimo"
+                                                       ToolTip="Por debajo de este valor el artículo aparece en las alertas de stock bajo." />
+                                        </DataGridTemplateColumn.Header>
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBox Text="{Binding StockMinimo, UpdateSourceTrigger=PropertyChanged}"
+                                                         helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                                         AutomationProperties.Name="Stock mínimo"
+                                                         FontFamily="{StaticResource FontFamilyNumeric}"
+                                                         Typography.NumeralAlignment="Tabular"
+                                                         FontSize="{StaticResource FontSizeBase}"
+                                                         TextAlignment="Right"
+                                                         Padding="4,2"
+                                                         Height="28"
+                                                         VerticalContentAlignment="Center"
+                                                         Margin="4,0" />
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>

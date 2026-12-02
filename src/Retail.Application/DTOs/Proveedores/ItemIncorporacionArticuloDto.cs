@@ -7,9 +7,25 @@ namespace Retail.Application.DTOs.Proveedores;
 /// </summary>
 public record class ItemIncorporacionArticuloDto
 {
+    /// <summary>
+    /// Stock mínimo con el que nace el artículo si la persona no indica otro.
+    /// </summary>
+    public const int StockMinimoPorDefecto = 5;
+
     public required int IdCatalogo { get; init; }
 
     public required decimal PorcentajeGanancia { get; init; }
+
+    /// <summary>
+    /// Unidades que ya hay en el local al dar de alta el artículo (inventario inicial). La mercadería que llega con
+    /// factura del proveedor no entra por acá: se registra en Compras, que deja trazado el comprobante.
+    /// </summary>
+    public int StockInicial { get; init; }
+
+    /// <summary>
+    /// Umbral de alerta de stock bajo del artículo nuevo.
+    /// </summary>
+    public int StockMinimo { get; init; } = StockMinimoPorDefecto;
 
     /// <summary>
     /// Categoría confirmada; nula si el artículo queda sin clasificar.

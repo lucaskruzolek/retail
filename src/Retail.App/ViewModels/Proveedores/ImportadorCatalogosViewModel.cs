@@ -120,6 +120,25 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
     /// <summary>Ítems marcados en la página actual; la barra de acciones masivas lo muestra.</summary>
     public int CantidadSeleccionados => ItemsCatalogo.Count(i => i.EstaSeleccionado);
 
+    /// <summary>
+    /// Marcados que todavía no son fuente de un artículo: los únicos que "Incorporar a tienda" puede llevar al modal. La
+    /// selección es común a Pedir (vale para cualquier ítem) e Incorporar, así que cada acción filtra con su regla.
+    /// </summary>
+    public int CantidadIncorporables => ItemsCatalogo.Count(i => i.EstaSeleccionado && !i.EstaVinculado);
+
+    public bool PuedeIncorporar => CantidadIncorporables > 0;
+
+    public string TextoIncorporar => PuedeIncorporar
+        ? $"Incorporar a tienda ({CantidadIncorporables})"
+        : "Incorporar a tienda";
+
+    /// <summary>
+    /// Con todo lo marcado ya en la tienda, el botón deshabilitado explica por qué en lugar de dejar adivinar.
+    /// </summary>
+    public string TooltipIncorporar => CantidadSeleccionados > 0 && !PuedeIncorporar
+        ? "Los ítems seleccionados ya están en la tienda"
+        : "Incorporar a la tienda los ítems seleccionados que todavía no están";
+
     public bool PuedeImportar => TieneProveedorActivo && !IsBusy;
 
     /// <summary>Solo el Gerente y el Encargado ven las acciones de pedir (A-14).</summary>
@@ -860,7 +879,27 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         var vinculado = await _dialogService.AbrirSelectorVinculacionArticuloAsync(item);
         if (vinculado)
         {
-            MensajeEstado = $"Artículo vinculado con éxito al código {item.CodigoProveedor}.";
+            _dialogService.MostrarAviso(
+                $"Artículo vinculado con éxito al código {item.CodigoProveedor}.",
+                TipoAvisoFlotanteEnum.Exito);
+            await CargarCatalogoAsync();
+        }
+    }
+
+    /// <summary>
+    /// "+" de una fila sin incorporar: abre el modal de incorporación con ese único ítem (RF-05).
+    /// </summary>
+    [RelayCommand]
+    private async Task IncorporarItemAsync(CatalogoProveedorDto? item)
+    {
+        if (item is null || item.EstaVinculado || ProveedorActivo is null)
+        {
+            return;
+        }
+
+        MensajeError = null;
+        if (await IncorporarAsync([item]))
+        {
             await CargarCatalogoAsync();
         }
     }
@@ -878,14 +917,21 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        // Al modal solo entran los que aún no están en la tienda: no se clasifica ni se pone margen a lo que el servicio
+        // va a omitir. El servicio igual vuelve a verificarlo (defensa en profundidad, H-11).
+        var incorporables = itemsSeleccionados.Where(i => !i.EstaVinculado).ToList();
+        if (incorporables.Count == 0)
+        {
+            MensajeError = "Los ítems seleccionados ya están en la tienda.";
+            return;
+        }
+
         MensajeError = null;
-        var mensaje = await IncorporarAsync(itemsSeleccionados);
-        if (mensaje is null)
+        if (!await IncorporarAsync(incorporables))
         {
             return;
         }
 
-        MensajeEstado = mensaje;
         TieneItemsSeleccionados = false;
         SeleccionarTodos = false;
         await CargarCatalogoAsync();
@@ -893,15 +939,16 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
 
     /// <summary>
     /// Abre el modal de incorporación con los ítems y, si el usuario confirma, los incorpora a la tienda (RF-05). Lo
-    /// comparten "Incorporar seleccionados" y el primer paso de "Pedir" (G5). Devuelve el mensaje de lo incorporado, o
-    /// <c>null</c> si el usuario canceló o falló (el error queda en <see cref="MensajeError"/>).
+    /// comparten "Incorporar seleccionados", el "+" de cada fila y el primer paso de "Pedir" (G5). Lo incorporado se
+    /// confirma con un aviso flotante (y otro con las reglas propuestas, si las hay). Devuelve <c>false</c> si el usuario
+    /// canceló o falló (el error queda en <see cref="MensajeError"/>).
     /// </summary>
     /// <remarks>
     /// Los dos accesos a datos (los diccionarios antes del modal y la incorporación después) esperan su turno en la
     /// fila de la pantalla y corren fuera del Dispatcher: el DbContext es uno solo y no admite dos operaciones a la vez
     /// (Ley 4, H-19). Si se sale de la pantalla, la fila los descarta sin informar error.
     /// </remarks>
-    private async Task<string?> IncorporarAsync(IList<CatalogoProveedorDto> items)
+    private async Task<bool> IncorporarAsync(IList<CatalogoProveedorDto> items)
     {
         (IReadOnlyList<CategoriaDto> Categorias, IReadOnlyList<MarcaDto> Marcas, RedondeoPrecioEnum Redondeo)? diccionarios = null;
         Exception? error = null;
@@ -926,7 +973,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         if (diccionarios is not { } d)
         {
             InformarErrorDeIncorporacion(error);
-            return null;
+            return false;
         }
 
         var modalVm = _incorporarModalViewModel;
@@ -934,11 +981,11 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
 
         if (!_dialogService.MostrarIncorporacion(modalVm))
         {
-            return null;
+            return false;
         }
 
         var dto = modalVm.ObtenerDto();
-        string? mensaje = null;
+        (ResultadoIncorporacionDto Resultado, string? AvisoReglas)? incorporacion = null;
         IsBusy = true;
         try
         {
@@ -952,7 +999,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
                     string? avisoReglas = await modalVm.ObtenerAvisoReglasPropuestasAsync();
                     return (Resultado: resultado, AvisoReglas: avisoReglas);
                 },
-                r => mensaje = DescribirIncorporacion(r.Resultado, r.AvisoReglas),
+                r => incorporacion = r,
                 ex => error = ex);
         }
         finally
@@ -960,21 +1007,27 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
             IsBusy = false;
         }
 
-        if (mensaje is null)
+        if (incorporacion is not { } hecho)
         {
             InformarErrorDeIncorporacion(error);
+            return false;
         }
 
-        return mensaje;
+        // Confirmación y guía no interrumpen: avisos flotantes (los errores siguen en pantalla, más arriba).
+        _dialogService.MostrarAviso(DescribirIncorporacion(hecho.Resultado), TipoAvisoFlotanteEnum.Exito);
+        if (hecho.AvisoReglas is { } avisoReglas)
+        {
+            _dialogService.MostrarAviso(avisoReglas, TipoAvisoFlotanteEnum.Informacion);
+        }
+
+        return true;
     }
 
-    private static string DescribirIncorporacion(ResultadoIncorporacionDto resultado, string? avisoReglas)
+    private static string DescribirIncorporacion(ResultadoIncorporacionDto resultado)
     {
-        string mensaje = resultado.OmitidosYaVinculados > 0
+        return resultado.OmitidosYaVinculados > 0
             ? $"{resultado.Incorporados} artículo(s) incorporados a la tienda. {resultado.OmitidosYaVinculados} omitido(s) porque ya estaban en la tienda."
             : $"{resultado.Incorporados} artículo(s) incorporados a la tienda correctamente.";
-
-        return avisoReglas is null ? mensaje : $"{mensaje} {avisoReglas}";
     }
 
     /// <summary>Sin error, el acceso se descartó al salir de la pantalla: no hay nada que informar.</summary>
@@ -1038,11 +1091,12 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
 
         var resultado = await _flujoPedir.PedirAsync(ids, [], ofrecerIncorporar: true, _cargaCatalogo);
 
-        string? mensajeIncorporacion = null;
+        bool incorporo = false;
         if (resultado.Accion == AccionPedirArticulosEnum.IncorporarPrimero)
         {
+            // La incorporación se confirma con su propio aviso flotante; acá queda solo el resultado del pedido.
             var sinIncorporar = items.Where(i => resultado.IdsSinIncorporar.Contains(i.Id)).ToList();
-            mensajeIncorporacion = await IncorporarAsync(sinIncorporar);
+            incorporo = await IncorporarAsync(sinIncorporar);
 
             // Si la incorporación falló, su error ya está en pantalla y no se sigue. Si se canceló, se pide igual.
             if (MensajeError is not null)
@@ -1054,8 +1108,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         }
 
         MensajeError = resultado.MensajeError;
-        var mensajes = new[] { mensajeIncorporacion, resultado.MensajeEstado }.OfType<string>().ToList();
-        MensajeEstado = mensajes.Count == 0 ? null : string.Join(" ", mensajes);
+        MensajeEstado = resultado.MensajeEstado;
 
         if (resultado.Accion == AccionPedirArticulosEnum.Confirmar)
         {
@@ -1066,7 +1119,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         }
 
         // Lo incorporado cambia el estado de las filas ("En Tienda"), aunque después se cancele el pedido.
-        if (mensajeIncorporacion is not null)
+        if (incorporo)
         {
             await CargarCatalogoAsync();
         }
@@ -1130,7 +1183,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
             item.PropertyChanged -= Item_PropertyChanged;
         }
         ItemsCatalogo.Clear();
-        OnPropertyChanged(nameof(CantidadSeleccionados));
+        NotificarSeleccion();
     }
 
     private void Item_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -1146,7 +1199,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         var total = ItemsCatalogo.Count;
         var seleccionados = CantidadSeleccionados;
         TieneItemsSeleccionados = seleccionados > 0;
-        OnPropertyChanged(nameof(CantidadSeleccionados));
+        NotificarSeleccion();
 
         if (!_isUpdatingSeleccionarTodos)
         {
@@ -1160,6 +1213,15 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
                 _isUpdatingSeleccionarTodos = false;
             }
         }
+    }
+
+    private void NotificarSeleccion()
+    {
+        OnPropertyChanged(nameof(CantidadSeleccionados));
+        OnPropertyChanged(nameof(CantidadIncorporables));
+        OnPropertyChanged(nameof(PuedeIncorporar));
+        OnPropertyChanged(nameof(TextoIncorporar));
+        OnPropertyChanged(nameof(TooltipIncorporar));
     }
 
     /// <summary>

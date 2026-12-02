@@ -325,6 +325,15 @@ public class PaginasSnapshotTests
                 {
                     viewModel.MensajeEstado = "Catálogo clasificado: 312 ítems, 280 con categoría y 251 con marca. 32 quedaron sin categoría.";
                     viewModel.MostrarVerSinCategoria = true;
+
+                    // Selección mixta: un ítem ya en tienda y dos sin incorporar, para que "Incorporar a tienda" muestre
+                    // que cuenta solo los incorporables.
+                    foreach (var item in viewModel.ItemsCatalogo.Where(i => i.EstaVinculado).Take(1)
+                        .Concat(viewModel.ItemsCatalogo.Where(i => !i.EstaVinculado).Take(2)))
+                    {
+                        item.EstaSeleccionado = true;
+                    }
+
                     return false;
                 }
 

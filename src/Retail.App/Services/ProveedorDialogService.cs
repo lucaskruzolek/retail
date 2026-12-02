@@ -13,11 +13,21 @@ public class ProveedorDialogService : IProveedorDialogService
 {
     private readonly IServiceProvider _serviceProvider;
     private readonly INavigationService _navigationService;
+    private readonly IAvisoFlotanteService _avisos;
 
-    public ProveedorDialogService(IServiceProvider serviceProvider, INavigationService navigationService)
+    public ProveedorDialogService(
+        IServiceProvider serviceProvider,
+        INavigationService navigationService,
+        IAvisoFlotanteService avisos)
     {
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _navigationService = navigationService ?? throw new ArgumentNullException(nameof(navigationService));
+        _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
+    }
+
+    public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)
+    {
+        _avisos.Mostrar(mensaje, tipo, duracion);
     }
 
     public async Task<bool> AbrirFormularioNuevoProveedorAsync()

@@ -140,7 +140,7 @@ public class DialogosGrandesSnapshotTests
             using var viewModel = CrearIncorporarArticulosViewModel(PasoIncorporacionEnum.TraducirValores);
             var dialogo = new IncorporarArticulosModalDialog { DataContext = viewModel };
 
-            return SnapshotRenderer.Guardar(dialogo, 1040, 704, carpeta + "/IncorporarArticulosModalDialog_Paso1");
+            return SnapshotRenderer.Guardar(dialogo, 1200, 704, carpeta + "/IncorporarArticulosModalDialog_Paso1");
         });
 
         VerificarCaptura(ruta, error);
@@ -156,7 +156,7 @@ public class DialogosGrandesSnapshotTests
             using var viewModel = CrearIncorporarArticulosViewModel(PasoIncorporacionEnum.TerminosNuevos);
             var dialogo = new IncorporarArticulosModalDialog { DataContext = viewModel };
 
-            return SnapshotRenderer.Guardar(dialogo, 1040, 704, carpeta + "/IncorporarArticulosModalDialog_Paso2");
+            return SnapshotRenderer.Guardar(dialogo, 1200, 704, carpeta + "/IncorporarArticulosModalDialog_Paso2");
         });
 
         VerificarCaptura(ruta, error);
@@ -172,7 +172,7 @@ public class DialogosGrandesSnapshotTests
             using var viewModel = CrearIncorporarArticulosViewModel(PasoIncorporacionEnum.RevisarArticulos);
             var dialogo = new IncorporarArticulosModalDialog { DataContext = viewModel };
 
-            return SnapshotRenderer.Guardar(dialogo, 1040, 704, carpeta + "/IncorporarArticulosModalDialog_Paso3");
+            return SnapshotRenderer.Guardar(dialogo, 1200, 704, carpeta + "/IncorporarArticulosModalDialog_Paso3");
         });
 
         VerificarCaptura(ruta, error);

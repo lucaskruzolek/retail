@@ -495,6 +495,12 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
             return;
         }
 
+        if (Items.Any(i => i.StockInicial < 0 || i.StockMinimo < 0))
+        {
+            MensajeError = "El stock inicial y el stock mínimo no pueden ser negativos.";
+            return;
+        }
+
         MensajeError = null;
         DialogResult = true;
         window.DialogResult = true;
@@ -562,6 +568,8 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         {
             IdCatalogo = item.IdCatalogo,
             PorcentajeGanancia = item.PorcentajeGanancia,
+            StockInicial = item.StockInicial,
+            StockMinimo = item.StockMinimo,
             IdCategoria = CategoriaDelLote?.Id,
             IdMarca = MarcaDelLote?.Id,
             SinMarcaConfirmada = MarcaDelLote == OpcionDiccionario.SinMarca
@@ -575,6 +583,8 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         {
             IdCatalogo = item.IdCatalogo,
             PorcentajeGanancia = item.PorcentajeGanancia,
+            StockInicial = item.StockInicial,
+            StockMinimo = item.StockMinimo,
             IdCategoria = item.CategoriaSeleccionada?.Id,
             IdCategoriaSugerida = item.IdCategoriaSugerida,
             IdMarca = item.MarcaSeleccionada?.Id,
