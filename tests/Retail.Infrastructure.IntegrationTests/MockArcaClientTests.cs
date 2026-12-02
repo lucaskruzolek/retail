@@ -231,7 +231,7 @@ public class MockArcaClientTests
         resultado.Datos.ClaveActiva.Should().Be(claveActiva);
         resultado.Datos.RazonSocialONombre.Should().NotBeNullOrWhiteSpace();
         resultado.Datos.DomicilioFiscal.Should().NotBeNullOrWhiteSpace();
-        resultado.Advertencias.Any().Should().Be(!claveActiva);
+        (resultado.Advertencias.Count > 0).Should().Be(!claveActiva);
     }
 
     [Fact]
