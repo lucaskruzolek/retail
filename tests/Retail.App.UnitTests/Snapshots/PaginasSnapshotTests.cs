@@ -709,7 +709,7 @@ public class PaginasSnapshotTests
     [InlineData("Atencion", TemaPrueba.Oscuro)]
     [InlineData("Riesgo", TemaPrueba.Claro)]
     [InlineData("Riesgo", TemaPrueba.Oscuro)]
-    public void MonotributoView_PorEscenarioYTema_GeneraCaptura(string escenario, TemaPrueba tema)
+    public void DashboardView_ConMonotributo_PorEscenarioYTema_GeneraCaptura(string escenario, TemaPrueba tema)
     {
         var (ruta, error) = Capturar(tema, carpeta =>
         {
@@ -721,17 +721,35 @@ public class PaginasSnapshotTests
             };
             var servicio = Substitute.For<IMonitorMonotributoService>();
             servicio.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(situacion);
-            var sesion = Substitute.For<ICurrentUserSession>();
-            sesion.IdUsuario.Returns(1);
 
-            var viewModel = new MonitorMonotributoViewModel(servicio, sesion, Substitute.For<IReporteDialogService>());
-            Task.Run(() => viewModel.CargarAsync()).GetAwaiter().GetResult();
+            var viewModel = Task.Run(() => CrearDashboardConTableroAsync(TipoReporteEnum.Monotributo, servicio)).GetAwaiter().GetResult();
 
-            var vista = new MonotributoView(viewModel);
+            var vista = new DashboardView(viewModel);
             DesactivarAnimacionesDeGraficos(vista);
 
-            // La página es más alta que un pantallazo: se captura por partes (_01, _02, ...)
-            return SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/MonotributoView_" + escenario)[0];
+            // El panel del monitor es más alto que un pantallazo: se captura por partes (_01, _02, ...) desplazando su ScrollViewer
+            return SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/DashboardView_Monotributo_" + escenario)[0];
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void DashboardView_ConSieteOpcionesEnElSelector_GeneraCaptura(TemaPrueba tema)
+    {
+        // Ancho mínimo de la ventana (960) con el menú expandido (200): a la página le quedan 760. Las siete opciones y
+        // "Exportar" comparten la fila del encabezado y tienen que entrar sin cortarse.
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var servicio = Substitute.For<IMonitorMonotributoService>();
+            servicio.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(DatosDeMuestraMonotributo.Ok());
+            var viewModel = Task.Run(() => CrearDashboardConTableroAsync(monitor: servicio)).GetAwaiter().GetResult();
+
+            var vista = new DashboardView(viewModel);
+            DesactivarAnimacionesDeGraficos(vista);
+            return SnapshotRenderer.Guardar(vista, 760, 768, carpeta + "/DashboardView_SieteOpciones");
         });
 
         VerificarCaptura(ruta, error);
@@ -879,7 +897,9 @@ public class PaginasSnapshotTests
             Substitute.For<IReporteDialogService>(),
             TimeProvider.System,
             monitorMonotributo: monitor,
-            navegacion: monitor is null ? null : Substitute.For<Retail.App.Navegacion.INavegacionSecciones>());
+            monitor: monitor is null
+                ? null
+                : new MonitorMonotributoViewModel(monitor, sesion, Substitute.For<IReporteDialogService>()));
 
         await viewModel.CargarAsync();
         await viewModel.EsperarAvisoMonotributoAsync();

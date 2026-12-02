@@ -160,7 +160,6 @@ public partial class App : System.Windows.Application
         services.AddTransient<Retail.App.ViewModels.Reportes.DashboardViewModel>();
         services.AddTransient<Retail.App.Views.Pages.DashboardView>();
         services.AddTransient<Retail.App.ViewModels.Reportes.MonitorMonotributoViewModel>();
-        services.AddTransient<Retail.App.Views.Pages.MonotributoView>();
 
         // Artículos y Catálogo (Módulo 2.1)
         services.AddScoped<Retail.App.Services.IArticuloDialogService, Retail.App.Services.ArticuloDialogService>();

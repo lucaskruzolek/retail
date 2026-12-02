@@ -162,18 +162,21 @@
             <components:PageHeader.Navegacion>
                 <components:SelectorSegmentado HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton  Content="Resumen" Style="{StaticResource SegmentedRadioButtonStyle}"
+                        <RadioButton  Content="Resumen" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
                                      IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.Tablero}}" />
-                        <RadioButton  Content="Ventas por período" Style="{StaticResource SegmentedRadioButtonStyle}"
+                        <RadioButton  Content="Ventas" ToolTip="Ventas por período" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
                                      IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.VentasPorPeriodo}}" />
-                        <RadioButton  Content="Ranking" Style="{StaticResource SegmentedRadioButtonStyle}"
+                        <RadioButton  Content="Ranking" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
                                      IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.Ranking}}" />
-                        <RadioButton  Content="Rentabilidad" Style="{StaticResource SegmentedRadioButtonStyle}"
+                        <RadioButton  Content="Rentabilidad" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
                                      IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.Rentabilidad}}" />
-                        <RadioButton  Content="Stock crítico" Style="{StaticResource SegmentedRadioButtonStyle}"
+                        <RadioButton  Content="Stock crítico" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
                                      IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.StockCritico}}" />
-                        <RadioButton  Content="Sin movimiento" Style="{StaticResource SegmentedRadioButtonStyle}"
+                        <RadioButton  Content="Sin mov." ToolTip="Artículos sin movimiento" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
                                      IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.SinMovimiento}}" />
+                        <RadioButton  Content="Monotributo" Padding="9,5" Style="{StaticResource SegmentedRadioButtonStyle}"
+                                     Visibility="{Binding MostrarOpcionMonotributo, Converter={StaticResource BoolToVisConverter}}"
+                                     IsChecked="{Binding ReporteSeleccionado, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={x:Static vm:TipoReporteEnum.Monotributo}}" />
                     </StackPanel>
                 </components:SelectorSegmentado>
             </components:PageHeader.Navegacion>
@@ -194,6 +197,8 @@
                     <ContextMenu>
                         <MenuItem Header="Excel (.xlsx)"
                                   FontWeight="Normal"
+                                  ToolTip="{Binding PlacementTarget.DataContext.TooltipExcel, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                  ToolTipService.ShowOnDisabled="True"
                                   Command="{Binding PlacementTarget.DataContext.ExportarExcelCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
                             <MenuItem.Icon>
                                 <iconPacks:PackIconBoxIcons Kind="RegularTable" Width="14" Height="14" />
@@ -218,7 +223,7 @@
                                 Severidad="{Binding SeveridadAvisoMonotributo}"
                                 Texto="{Binding TextoAvisoMonotributo}"
                                 Margin="{StaticResource StackMd}"
-                                Visibility="{Binding MostrarAvisoMonotributo, Converter={StaticResource BoolToVisConverter}}">
+                                Visibility="{Binding MostrarFranjaMonotributo, Converter={StaticResource BoolToVisConverter}}">
             <components:FranjaAviso.Accion>
                 <Button Command="{Binding VerMonitorMonotributoCommand}"
                         Style="{StaticResource KeycapButtonStyle}"
@@ -235,7 +240,8 @@
         <!-- 2. FILTROS, sobre el fondo y sin tarjeta. No hay botón "Consultar": el rango (al aplicarlo) y cada combo (al   -->
         <!--    cambiar) consultan solos. A la derecha, "Limpiar filtros".                                                -->
         <!-- ============================================================= -->
-        <Grid Grid.Row="2" Margin="{StaticResource StackMd}">
+        <Grid Grid.Row="2" Margin="{StaticResource StackMd}"
+              Visibility="{Binding MostrarFiltros, Converter={StaticResource BoolToVisConverter}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -340,16 +346,6 @@
 
             <!-- "Limpiar filtros": se deshabilita sola si todo está en lo predeterminado. La carga se indica en el encabezado -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Command="{Binding VerMonitorMonotributoCommand}"
-                        Style="{StaticResource GhostNeutralButtonStyle}"
-                        VerticalAlignment="Center"
-                        ToolTip="Abrir el monitor de categoría del monotributo"
-                        Visibility="{Binding PuedeIrAlMonitor, Converter={StaticResource BoolToVisConverter}}">
-                    <StackPanel Orientation="Horizontal">
-                        <iconPacks:PackIconBoxIcons Kind="RegularCalculator" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Monotributo" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
                 <Button Command="{Binding LimpiarFiltrosCommand}"
                         Style="{StaticResource GhostNeutralButtonStyle}"
                         VerticalAlignment="Center">
@@ -382,6 +378,13 @@
         <!-- 4. CONTENIDO DEL REPORTE                                      -->
         <!-- ============================================================= -->
         <Grid Grid.Row="4">
+            <!-- ========================================================= -->
+            <!-- 4.0 MONITOR DEL MONOTRIBUTO (IU-16, MM-25): séptimo reporte -->
+            <!-- ========================================================= -->
+            <Grid Visibility="{Binding MostrarMonotributo, Converter={StaticResource BoolToVisConverter}}">
+                <components:MonitorMonotributoPanel DataContext="{Binding Monotributo}" />
+            </Grid>
+
             <!-- Consultado sin datos (D-25) -->
             <TextBlock Text="{Binding MensajeVacio}"
                        Style="{StaticResource TextBlockBody}"

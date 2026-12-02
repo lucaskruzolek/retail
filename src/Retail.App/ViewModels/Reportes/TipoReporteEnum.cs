@@ -22,5 +22,8 @@ public enum TipoReporteEnum
     StockCritico,
 
     /// <summary>Artículos con stock que no se venden hace tiempo (RF-25).</summary>
-    SinMovimiento
+    SinMovimiento,
+
+    /// <summary>Monitor de categoría del monotributo (IU-16, MM-25): no consulta <c>IReporteService</c>, lo carga su ViewModel.</summary>
+    Monotributo
 }

@@ -524,7 +524,7 @@ public class AppSmokeTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
-    public async Task MonotributoView_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(int escenario)
+    public async Task MonitorMonotributoPanel_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(int escenario)
     {
         // Ok, riesgo de exclusión con alertas, emisor que no aplica y sin escala: cada estado resuelve sus recursos.
         var situacion = escenario switch
@@ -542,13 +542,13 @@ public class AppSmokeTests
         await Task.Run(() => viewModel.CargarAsync());
 
         Exception? xamlException = null;
-        MonotributoView? view = null;
+        MonitorMonotributoPanel? view = null;
 
         WpfTestHelper.Run(() =>
         {
             try
             {
-                view = new MonotributoView(viewModel);
+                view = new MonitorMonotributoPanel { DataContext = viewModel };
                 view.Measure(new System.Windows.Size(960, 700));
                 view.Arrange(new System.Windows.Rect(0, 0, 960, 700));
                 view.UpdateLayout();
@@ -559,8 +559,48 @@ public class AppSmokeTests
             }
         });
 
-        xamlException.Should().BeNull("el XAML de MonotributoView debe resolverse sin errores de recursos");
+        xamlException.Should().BeNull("el XAML de MonitorMonotributoPanel debe resolverse sin errores de recursos");
         view.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task DashboardView_ConMonotributoSeleccionado_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(int escenario)
+    {
+        var situacion = escenario switch
+        {
+            0 => Snapshots.DatosDeMuestraMonotributo.Ok(),
+            1 => Snapshots.DatosDeMuestraMonotributo.RiesgoExclusionConAlertas(),
+            2 => Snapshots.DatosDeMuestraMonotributo.NoAplica(),
+            _ => Snapshots.DatosDeMuestraMonotributo.SinEscala()
+        };
+        var monitor = Substitute.For<Retail.Application.Interfaces.Services.IMonitorMonotributoService>();
+        monitor.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(situacion);
+        var viewModel = await CrearDashboardConResultadosAsync(monitor);
+        viewModel.ReporteSeleccionado = TipoReporteEnum.Monotributo;
+        await viewModel.EsperarConsultaAutomaticaAsync();
+
+        Exception? xamlException = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                var view = new DashboardView(viewModel);
+                view.Measure(new System.Windows.Size(960, 700));
+                view.Arrange(new System.Windows.Rect(0, 0, 960, 700));
+                view.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        xamlException.Should().BeNull("el Tablero con el monitor del monotributo debe resolver sus recursos");
     }
 
     [Fact]
@@ -688,7 +728,9 @@ public class AppSmokeTests
             Substitute.For<IReporteDialogService>(),
             TimeProvider.System,
             monitorMonotributo: monitor,
-            navegacion: monitor is null ? null : Substitute.For<Retail.App.Navegacion.INavegacionSecciones>());
+            monitor: monitor is null
+                ? null
+                : new MonitorMonotributoViewModel(monitor, session, Substitute.For<IReporteDialogService>()));
 
         await viewModel.CargarAsync();
         await viewModel.EsperarAvisoMonotributoAsync();

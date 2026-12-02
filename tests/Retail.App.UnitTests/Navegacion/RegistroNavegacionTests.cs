@@ -41,7 +41,7 @@ public class RegistroNavegacionTests
     }
 
     [Theory]
-    [InlineData(RolUsuarioEnum.Gerente, "tablero,monotributo,pos,clientes,caja,ventas-historial,presupuestos,listas,articulos,catalogos,pedidos,ingresos,proveedores,usuarios,copias,restauraciones,fiscal")]
+    [InlineData(RolUsuarioEnum.Gerente, "tablero,pos,clientes,caja,ventas-historial,presupuestos,listas,articulos,catalogos,pedidos,ingresos,proveedores,usuarios,copias,restauraciones,fiscal")]
     [InlineData(RolUsuarioEnum.Encargado, "pos,clientes,caja,ventas-historial,presupuestos,listas,articulos,catalogos,pedidos,ingresos,proveedores")]
     [InlineData(RolUsuarioEnum.Cajero, "pos,clientes,caja,ventas-historial,presupuestos,listas,articulos,catalogos,ingresos,proveedores")]
     [InlineData(RolUsuarioEnum.Administrador, "usuarios,copias,restauraciones")]
@@ -52,6 +52,12 @@ public class RegistroNavegacionTests
             .Select(p => p.Id);
 
         visibles.Should().Equal(esperadas.Split(','));
+    }
+
+    [Fact]
+    public void Buscar_PaginaMonotributo_NoExisteElMonitorEsUnaOpcionDelTablero()
+    {
+        RegistroNavegacion.Buscar("monotributo").Should().BeNull("el monitor es el séptimo reporte del Tablero (MM-25)");
     }
 
     [Fact]
