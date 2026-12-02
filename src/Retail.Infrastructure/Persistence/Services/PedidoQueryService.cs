@@ -342,6 +342,51 @@ public class PedidoQueryService : IPedidoQueryService
         };
     }
 
+    public async Task<PedidoParaEnvioDto?> ObtenerParaEnvioAsync(int idPedido, CancellationToken cancellationToken = default)
+    {
+        // Mismos criterios que el detalle: los filtros globales se ignoran porque tampoco deben ocultarse los renglones
+        // de artículos dados de baja (F4), y el borrado lógico del pedido y de sus renglones se aplica a mano.
+        var cabecera = await _context.Pedidos
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(p => p.Id == idPedido && p.DeletedAt == null)
+            .Select(p => new
+            {
+                p.Id,
+                RazonSocialProveedor = p.Proveedor!.RazonSocial,
+                TelefonoProveedor = p.Proveedor!.Telefono,
+                p.Estado
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (cabecera is null)
+        {
+            return null;
+        }
+
+        var renglones = await _context.Set<DetallePedido>()
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Where(d => d.IdPedido == idPedido && d.DeletedAt == null)
+            .OrderBy(d => d.Id)
+            .Select(d => new RenglonPedidoParaEnvioDto
+            {
+                CodigoProveedor = d.CodigoProveedor,
+                Descripcion = d.Descripcion,
+                Cantidad = d.Cantidad
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PedidoParaEnvioDto
+        {
+            IdPedido = cabecera.Id,
+            RazonSocialProveedor = cabecera.RazonSocialProveedor,
+            TelefonoProveedor = cabecera.TelefonoProveedor,
+            Estado = cabecera.Estado,
+            Renglones = renglones
+        };
+    }
+
     public Task<IReadOnlyList<PedidoEmitidoDto>> ListarEmitidosAsync(CancellationToken cancellationToken = default)
     {
         return ListarEmitidosAsync(_context.Pedidos.AsNoTracking(), cancellationToken);

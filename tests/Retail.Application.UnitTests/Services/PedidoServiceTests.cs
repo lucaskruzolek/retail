@@ -5,6 +5,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.Exceptions;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Services;
 using Retail.Application.Validators.Pedidos;
@@ -26,6 +27,7 @@ public class PedidoServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IPedidoQueryService _consultas = Substitute.For<IPedidoQueryService>();
     private readonly ICatalogoProveedorQueryService _catalogo = Substitute.For<ICatalogoProveedorQueryService>();
+    private readonly IGeneradorImagenPedido _generadorImagen = Substitute.For<IGeneradorImagenPedido>();
     private readonly PedidoService _service;
 
     public PedidoServiceTests()
@@ -38,7 +40,8 @@ public class PedidoServiceTests
             new AgregarVariosAlPedidoValidator(),
             new CambiarCantidadesPedidoValidator(),
             new CancelarPedidoValidator(),
-            new ConsultaPedidosValidator());
+            new ConsultaPedidosValidator(),
+            _generadorImagen);
     }
 
     private static CatalogoProveedor CrearItem(int id = IdCatalogo, int idProveedor = IdProveedor)
@@ -513,5 +516,47 @@ public class PedidoServiceTests
 
         await act.Should().ThrowAsync<ValidationException>();
         await _consultas.DidNotReceive().ListarAsync(Arg.Any<ConsultaPedidosDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ObtenerParaEnvioAsync_PedidoExistente_DelegaEnLaConsulta()
+    {
+        var esperado = new PedidoParaEnvioDto { IdPedido = 15, RazonSocialProveedor = "Distribuidora Sur" };
+        _consultas.ObtenerParaEnvioAsync(15, Arg.Any<CancellationToken>()).Returns(esperado);
+
+        var resultado = await _service.ObtenerParaEnvioAsync(15);
+
+        resultado.Should().BeSameAs(esperado);
+    }
+
+    [Fact]
+    public async Task ObtenerParaEnvioAsync_PedidoInexistente_DevuelveNull()
+    {
+        _consultas.ObtenerParaEnvioAsync(99, Arg.Any<CancellationToken>()).Returns((PedidoParaEnvioDto?)null);
+
+        var resultado = await _service.ObtenerParaEnvioAsync(99);
+
+        resultado.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GenerarImagenesAsync_PedidoValido_DelegaEnElGenerador()
+    {
+        var pedido = new PedidoParaEnvioDto { IdPedido = 15 };
+        IReadOnlyList<byte[]> imagenes = [new byte[] { 1, 2, 3 }];
+        _generadorImagen.GenerarAsync(pedido, Arg.Any<CancellationToken>()).Returns(imagenes);
+
+        var resultado = await _service.GenerarImagenesAsync(pedido);
+
+        resultado.Should().BeSameAs(imagenes);
+    }
+
+    [Fact]
+    public async Task GenerarImagenesAsync_PedidoNulo_LanzaArgumentNullException()
+    {
+        var act = () => _service.GenerarImagenesAsync(null!);
+
+        await act.Should().ThrowAsync<ArgumentNullException>();
+        await _generadorImagen.DidNotReceive().GenerarAsync(Arg.Any<PedidoParaEnvioDto>(), Arg.Any<CancellationToken>());
     }
 }

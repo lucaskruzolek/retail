@@ -40,6 +40,12 @@ public interface IPedidoQueryService
     Task<PedidoDetalleDto?> ObtenerDetalleAsync(int idPedido, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// El pedido reducido a lo que se manda al proveedor (código, descripción y cantidad, sin precios; EP-04), en el
+    /// mismo orden que el detalle. <c>null</c> si no existe.
+    /// </summary>
+    Task<PedidoParaEnvioDto?> ObtenerParaEnvioAsync(int idPedido, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Los pedidos <c>Emitido</c> de todos los proveedores, ordenados por fecha de emisión descendente (§5.2).
     /// </summary>
     Task<IReadOnlyList<PedidoEmitidoDto>> ListarEmitidosAsync(CancellationToken cancellationToken = default);

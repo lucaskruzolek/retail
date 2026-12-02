@@ -93,6 +93,28 @@ public static partial class ReglasContacto
         return normalizado;
     }
 
+    /// <summary>
+    /// Dígitos del teléfono en formato internacional, sin el "+", listos para un enlace <c>wa.me</c>; <c>null</c> si el
+    /// teléfono está vacío, es inválido o no empieza con "+" (EP-03). No se convierten números locales ("011 15 …") a
+    /// internacionales: exige conocer códigos de área de largo variable y el prefijo 15, una heurística frágil. Nunca
+    /// lanza.
+    /// </summary>
+    public static string? TelefonoInternacionalParaWhatsApp(string? telefono)
+    {
+        if (string.IsNullOrWhiteSpace(telefono))
+        {
+            return null;
+        }
+
+        var normalizado = NormalizarTelefono(telefono);
+        if (!normalizado.StartsWith('+') || !EsFormaCanonicaDeTelefonoValida(normalizado))
+        {
+            return null;
+        }
+
+        return normalizado[1..];
+    }
+
     // Los EsFormaCanonica* validan un texto que YA está normalizado. Los usan tanto los EsValido públicos como los
     // Exigir, para que cada valor se normalice una sola vez por llamada.
     private static bool EsFormaCanonicaDeEmailValida(string normalizado)

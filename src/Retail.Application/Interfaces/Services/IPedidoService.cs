@@ -43,6 +43,15 @@ public interface IPedidoService
 
     Task<PedidoDetalleDto?> ObtenerDetalleAsync(int idPedido, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// El pedido reducido a lo que se manda al proveedor (sin precios, EP-04), o <c>null</c> si no existe. Es lo que el
+    /// texto, la imagen y el enlace de WhatsApp leen de la base: no lo que hay en pantalla.
+    /// </summary>
+    Task<PedidoParaEnvioDto?> ObtenerParaEnvioAsync(int idPedido, CancellationToken cancellationToken = default);
+
+    /// <summary>Dibuja el pedido como una o más PNG de hasta 35 renglones cada una (EP-07), sin precios.</summary>
+    Task<IReadOnlyList<byte[]>> GenerarImagenesAsync(PedidoParaEnvioDto pedido, CancellationToken cancellationToken = default);
+
     /// <summary>Cambia las cantidades de varios renglones del borrador: todas o ninguna, en una transacción.</summary>
     Task CambiarCantidadesAsync(CambiarCantidadesPedidoDto dto, CancellationToken cancellationToken = default);
 

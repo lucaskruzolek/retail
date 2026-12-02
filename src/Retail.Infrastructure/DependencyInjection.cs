@@ -141,6 +141,9 @@ public static class DependencyInjection
         // TicketPrinterSettings, que ya está registrado como opciones.
         services.AddSingleton<IExportadorPresupuestoPdf, Retail.Infrastructure.Presupuestos.ExportadorPresupuestoPdf>();
 
+        // Imagen del pedido para mandarlo al proveedor (Track 4.3, EP-09): sin estado, mismo membrete.
+        services.AddSingleton<IGeneradorImagenPedido, Retail.Infrastructure.Pedidos.GeneradorImagenPedido>();
+
         // Factura en PDF de un comprobante autorizado (VF-16): sin estado; el emisor viaja en el DTO, no en el membrete.
         services.AddSingleton<IExportadorFacturaPdf, Retail.Infrastructure.Facturas.ExportadorFacturaPdf>();
 

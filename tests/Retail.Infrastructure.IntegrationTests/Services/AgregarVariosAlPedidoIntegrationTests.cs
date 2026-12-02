@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using Retail.Application.DTOs.Pedidos;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Services;
 using Retail.Application.Validators.Pedidos;
 using Retail.Domain.Entities;
@@ -35,7 +37,8 @@ public class AgregarVariosAlPedidoIntegrationTests : PedidosPruebaBase
             new AgregarVariosAlPedidoValidator(),
             new CambiarCantidadesPedidoValidator(),
             new CancelarPedidoValidator(),
-            new ConsultaPedidosValidator());
+            new ConsultaPedidosValidator(),
+            Substitute.For<IGeneradorImagenPedido>());
     }
 
     private static AgregarVariosAlPedidoDto CrearLote(int idUsuario, params (int IdCatalogo, int Cantidad)[] renglones)

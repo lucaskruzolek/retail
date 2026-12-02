@@ -1,3 +1,4 @@
+using System.IO;
 using FluentAssertions;
 using FluentValidation;
 using FluentValidation.Results;
@@ -12,6 +13,7 @@ using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
+using Retail.Application.Services;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 using Xunit;
@@ -636,5 +638,376 @@ public class PedidosViewModelTests : IDisposable
         _sut.PedidoSeleccionado.Should().NotBeNull();
         _sut.PedidoSeleccionado!.IdPedido.Should().Be(IdPedido);
         await EsperarAsync(() => _sut.Detalle?.Estado == EstadoPedidoEnum.Emitido);
+    }
+
+    // ------------------------------------------------------------------ //
+    // Enviar al proveedor (Track 4.3)                                     //
+    // ------------------------------------------------------------------ //
+
+    private static readonly byte[] PngDePrueba = [137, 80, 78, 71, 1, 2, 3];
+
+    private PedidoParaEnvioDto PrepararEnvio(
+        EstadoPedidoEnum estado = EstadoPedidoEnum.Emitido,
+        string? telefono = "+54 9 11 4321-9876",
+        int imagenes = 1,
+        int renglones = 2)
+    {
+        var dto = new PedidoParaEnvioDto
+        {
+            IdPedido = IdPedido,
+            RazonSocialProveedor = "Alfa Distribuidora",
+            TelefonoProveedor = telefono,
+            Estado = estado,
+            Renglones = Enumerable.Range(0, renglones)
+                .Select(i => new RenglonPedidoParaEnvioDto { CodigoProveedor = $"COD-{i}", Descripcion = $"Cuaderno {i}", Cantidad = 2 })
+                .ToList()
+        };
+        _pedidoService.ObtenerParaEnvioAsync(IdPedido, Arg.Any<CancellationToken>()).Returns(dto);
+        _pedidoService.GenerarImagenesAsync(Arg.Any<PedidoParaEnvioDto>(), Arg.Any<CancellationToken>())
+            .Returns(Enumerable.Range(0, imagenes).Select(i => PngDePrueba.Append((byte)i).ToArray()).ToList());
+        _dialogService.CopiarTexto(Arg.Any<string>()).Returns(true);
+        _dialogService.CopiarImagen(Arg.Any<byte[]>()).Returns(true);
+        _dialogService.AbrirEnlace(Arg.Any<Uri>()).Returns(true);
+        return dto;
+    }
+
+    private async Task SeleccionarParaEnviarAsync(EstadoPedidoEnum estado, int renglones = 1)
+    {
+        PrepararListado(estado);
+        PrepararDetalle(estado, renglones);
+        await InicializarYSeleccionarAsync();
+    }
+
+    [Theory]
+    [InlineData(EstadoPedidoEnum.Borrador, true)]
+    [InlineData(EstadoPedidoEnum.Emitido, true)]
+    [InlineData(EstadoPedidoEnum.Recibido, false)]
+    [InlineData(EstadoPedidoEnum.Cancelado, false)]
+    public async Task EnviarCommands_SegunEstado_SeHabilitanSoloEnBorradorYEmitido(EstadoPedidoEnum estado, bool esperado)
+    {
+        await SeleccionarParaEnviarAsync(estado);
+
+        _sut.PuedeEnviarseAlProveedor.Should().Be(esperado);
+        _sut.CopiarTextoCommand.CanExecute(null).Should().Be(esperado);
+        _sut.GuardarImagenCommand.CanExecute(null).Should().Be(esperado);
+        _sut.CopiarImagenCommand.CanExecute(null).Should().Be(esperado);
+        _sut.EnviarTextoPorWhatsAppCommand.CanExecute(null).Should().Be(esperado);
+        _sut.EnviarImagenPorWhatsAppCommand.CanExecute(null).Should().Be(esperado);
+    }
+
+    [Fact]
+    public async Task EnviarCommands_SinRenglones_EstanDeshabilitados()
+    {
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador, renglones: 0);
+
+        _sut.CopiarTextoCommand.CanExecute(null).Should().BeFalse();
+        _sut.EnviarImagenPorWhatsAppCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task EnviarCommands_ConCantidadesSinGuardar_EstanDeshabilitadosYSeRehabilitanAlRevertir()
+    {
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador);
+
+        _sut.Renglones[0].Cantidad = 9;
+        _sut.CopiarTextoCommand.CanExecute(null).Should().BeFalse();
+        _sut.EnviarTextoPorWhatsAppCommand.CanExecute(null).Should().BeFalse();
+
+        _sut.Renglones[0].Cantidad = 2;
+        _sut.CopiarTextoCommand.CanExecute(null).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CopiarTextoCommand_Emitido_CopiaElTextoComponidoYAvisa()
+    {
+        var dto = PrepararEnvio();
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.CopiarTextoCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).CopiarTexto(TextoEnvioPedido.Componer(dto));
+        _dialogService.Received(1).MostrarAviso(
+            "Texto del pedido copiado: pegalo donde quieras enviarlo.", TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task CopiarTextoCommand_PortapapelesBloqueado_MuestraAlertaYNoPreguntaEmitir()
+    {
+        PrepararEnvio(EstadoPedidoEnum.Borrador);
+        _dialogService.CopiarTexto(Arg.Any<string>()).Returns(false);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador);
+
+        await _sut.CopiarTextoCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarAlerta("No se pudo copiar", Arg.Is<string>(m => m.Contains("portapapeles")));
+        _dialogService.DidNotReceive().MostrarAviso(Arg.Any<string>(), Arg.Any<TipoAvisoFlotanteEnum>(), Arg.Any<TimeSpan?>());
+        _dialogService.DidNotReceive().Confirmar("Marcar como emitido", Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task CopiarTextoCommand_PedidoInexistente_MuestraAlerta()
+    {
+        PrepararEnvio();
+        _pedidoService.ObtenerParaEnvioAsync(IdPedido, Arg.Any<CancellationToken>()).Returns((PedidoParaEnvioDto?)null);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.CopiarTextoCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarAlerta("Pedido no encontrado", Arg.Any<string>());
+        _dialogService.DidNotReceive().CopiarTexto(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task CopiarTextoCommand_ErrorInesperado_MuestraErrorYNoCopia()
+    {
+        PrepararEnvio();
+        _pedidoService.ObtenerParaEnvioAsync(IdPedido, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.CopiarTextoCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarError("Error inesperado", Arg.Any<string>());
+        _dialogService.DidNotReceive().MostrarAlerta("Pedido no encontrado", Arg.Any<string>());
+        _dialogService.DidNotReceive().CopiarTexto(Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task GuardarImagenCommand_UsuarioCancelaElDialogo_NoGeneraNiGuardaNada()
+    {
+        PrepararEnvio();
+        _dialogService.ElegirRutaImagen(Arg.Any<string>()).Returns((string?)null);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.GuardarImagenCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).ElegirRutaImagen($"Pedido-{IdPedido}.png");
+        await _pedidoService.DidNotReceive().GenerarImagenesAsync(Arg.Any<PedidoParaEnvioDto>(), Arg.Any<CancellationToken>());
+        _dialogService.DidNotReceive().MostrarAviso(Arg.Any<string>(), Arg.Any<TipoAvisoFlotanteEnum>(), Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task GuardarImagenCommand_UnaImagen_LaEscribeEnLaRutaElegida()
+    {
+        PrepararEnvio(imagenes: 1);
+        var carpeta = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            var ruta = Path.Combine(carpeta, "Pedido-12.png");
+            _dialogService.ElegirRutaImagen(Arg.Any<string>()).Returns(ruta);
+            await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+            await _sut.GuardarImagenCommand.ExecuteAsync(null);
+
+            Directory.GetFiles(carpeta).Should().Equal(ruta);
+            (await File.ReadAllBytesAsync(ruta)).Should().Equal(PngDePrueba.Append((byte)0));
+            _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains(ruta)), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+        }
+        finally
+        {
+            Directory.Delete(carpeta, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task GuardarImagenCommand_VariasImagenes_LasEscribeConSufijoNumerado()
+    {
+        PrepararEnvio(imagenes: 3);
+        var carpeta = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            _dialogService.ElegirRutaImagen(Arg.Any<string>()).Returns(Path.Combine(carpeta, "Pedido-12.png"));
+            await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+            await _sut.GuardarImagenCommand.ExecuteAsync(null);
+
+            Directory.GetFiles(carpeta).Select(Path.GetFileName).Order().Should()
+                .Equal("Pedido-12-1.png", "Pedido-12-2.png", "Pedido-12-3.png");
+            _dialogService.Received(1).MostrarAviso(Arg.Is<string>(m => m.Contains("3 imágenes")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+        }
+        finally
+        {
+            Directory.Delete(carpeta, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task GuardarImagenCommand_CarpetaInexistente_MuestraAlertaYNoPreguntaEmitir()
+    {
+        PrepararEnvio(EstadoPedidoEnum.Borrador);
+        var ruta = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "no-existe", "Pedido-12.png");
+        _dialogService.ElegirRutaImagen(Arg.Any<string>()).Returns(ruta);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador);
+
+        await _sut.GuardarImagenCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarAlerta("No se pudo guardar la imagen", Arg.Any<string>());
+        _dialogService.DidNotReceive().Confirmar("Marcar como emitido", Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task CopiarImagenCommand_UnaImagen_CopiaYAvisaConExito()
+    {
+        PrepararEnvio(imagenes: 1);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.CopiarImagenCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).CopiarImagen(Arg.Is<byte[]>(b => b.SequenceEqual(PngDePrueba.Append((byte)0))));
+        _dialogService.Received(1).MostrarAviso(
+            "Imagen del pedido copiada: pegala con Ctrl+V.", TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task CopiarImagenCommand_VariasImagenes_CopiaLaPrimeraYAdvierte()
+    {
+        PrepararEnvio(imagenes: 3);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.CopiarImagenCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).CopiarImagen(Arg.Is<byte[]>(b => b.SequenceEqual(PngDePrueba.Append((byte)0))));
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.Contains("3 imágenes") && m.Contains("se copió la primera")),
+            TipoAvisoFlotanteEnum.Advertencia,
+            Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task EnviarTextoPorWhatsAppCommand_ConTelefonoInternacional_AbreElChatConElTexto()
+    {
+        var dto = PrepararEnvio(telefono: "+54 9 11 4321-9876");
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.EnviarTextoPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).AbrirEnlace(Arg.Is<Uri>(u =>
+            u.AbsoluteUri.StartsWith("https://wa.me/5491143219876?text=", StringComparison.Ordinal) &&
+            u.AbsoluteUri.Contains(Uri.EscapeDataString("Cuaderno 0"))));
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => !m.Contains("Elegí el contacto")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+        dto.IdPedido.Should().Be(IdPedido);
+    }
+
+    [Fact]
+    public async Task EnviarTextoPorWhatsAppCommand_SinTelefonoInternacional_AbreElSelectorDeContactosYExplica()
+    {
+        PrepararEnvio(telefono: "011 4321-9876");
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.EnviarTextoPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).AbrirEnlace(Arg.Is<Uri>(u => u.AbsoluteUri.StartsWith("https://wa.me/?text=", StringComparison.Ordinal)));
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.Contains("Elegí el contacto") && m.Contains("+54 9")), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task EnviarTextoPorWhatsAppCommand_TextoDemasiadoLargo_CopiaElTextoYAbreElChatSinTexto()
+    {
+        var dto = PrepararEnvio(renglones: 400);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.EnviarTextoPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).CopiarTexto(TextoEnvioPedido.Componer(dto));
+        _dialogService.Received(1).AbrirEnlace(Arg.Is<Uri>(u => u.AbsoluteUri == "https://wa.me/5491143219876"));
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.StartsWith("El pedido es largo para el enlace: se copió el texto, pegalo en el chat con Ctrl+V.")),
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task EnviarTextoPorWhatsAppCommand_NoSePuedeAbrirElEnlace_MuestraAlertaYNoPreguntaEmitir()
+    {
+        PrepararEnvio(EstadoPedidoEnum.Borrador);
+        _dialogService.AbrirEnlace(Arg.Any<Uri>()).Returns(false);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador);
+
+        await _sut.EnviarTextoPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarAlerta("No se pudo abrir WhatsApp", Arg.Any<string>());
+        _dialogService.DidNotReceive().MostrarAviso(Arg.Any<string>(), Arg.Any<TipoAvisoFlotanteEnum>(), Arg.Any<TimeSpan?>());
+        _dialogService.DidNotReceive().Confirmar("Marcar como emitido", Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task EnviarImagenPorWhatsAppCommand_CopiaLaPrimeraImagenYAbreElChatSinTexto()
+    {
+        PrepararEnvio(imagenes: 1);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.EnviarImagenPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).CopiarImagen(Arg.Is<byte[]>(b => b.SequenceEqual(PngDePrueba.Append((byte)0))));
+        _dialogService.Received(1).AbrirEnlace(Arg.Is<Uri>(u => u.AbsoluteUri == "https://wa.me/5491143219876"));
+        _dialogService.Received(1).MostrarAviso(
+            "Imagen copiada: pegala en el chat con Ctrl+V.", TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task EnviarImagenPorWhatsAppCommand_VariasImagenes_AvisaConAdvertencia()
+    {
+        PrepararEnvio(imagenes: 2);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.EnviarImagenPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.Contains("2 imágenes")), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task EnviarImagenPorWhatsAppCommand_PortapapelesBloqueado_NoAbreWhatsApp()
+    {
+        PrepararEnvio();
+        _dialogService.CopiarImagen(Arg.Any<byte[]>()).Returns(false);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.EnviarImagenPorWhatsAppCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).MostrarAlerta("No se pudo copiar", Arg.Any<string>());
+        _dialogService.DidNotReceive().AbrirEnlace(Arg.Any<Uri>());
+    }
+
+    [Fact]
+    public async Task EnviarCommands_Borrador_PreguntanSiMarcarComoEmitidoYEmitenSiConfirma()
+    {
+        PrepararEnvio(EstadoPedidoEnum.Borrador);
+        _dialogService.Confirmar("Marcar como emitido", Arg.Any<string>()).Returns(true);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador);
+
+        await _sut.CopiarTextoCommand.ExecuteAsync(null);
+
+        _dialogService.Received(1).Confirmar(
+            "Marcar como emitido",
+            $"¿Ya le enviaste el pedido #{IdPedido} a Alfa Distribuidora? Si lo marcás como emitido, sus renglones ya no se pueden modificar.");
+        await _pedidoService.Received(1).EmitirAsync(IdPedido, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnviarCommands_BorradorYUsuarioNoConfirma_NoEmite()
+    {
+        PrepararEnvio(EstadoPedidoEnum.Borrador);
+        _dialogService.Confirmar("Marcar como emitido", Arg.Any<string>()).Returns(false);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Borrador);
+
+        await _sut.CopiarImagenCommand.ExecuteAsync(null);
+
+        await _pedidoService.DidNotReceive().EmitirAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnviarCommands_Emitido_NoPreguntanSiMarcarComoEmitido()
+    {
+        PrepararEnvio(EstadoPedidoEnum.Emitido);
+        await SeleccionarParaEnviarAsync(EstadoPedidoEnum.Emitido);
+
+        await _sut.CopiarTextoCommand.ExecuteAsync(null);
+
+        _dialogService.DidNotReceive().Confirmar("Marcar como emitido", Arg.Any<string>());
+        await _pedidoService.DidNotReceive().EmitirAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 }

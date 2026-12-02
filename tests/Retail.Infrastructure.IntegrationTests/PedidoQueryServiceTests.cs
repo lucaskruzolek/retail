@@ -589,4 +589,60 @@ public class PedidoQueryServiceTests : PedidosPruebaBase
         await Contexto.SaveChangesAsync();
         return pedido;
     }
+
+    [Fact]
+    public async Task ObtenerParaEnvio_PedidoEmitidoConTelefono_DevuelveTelefonoYRenglonesSinPrecios()
+    {
+        // Arrange
+        var proveedor = Proveedor.Crear("Distribuidora Sur", "30-11111111-8", telefono: "+54 9 11 4321-9876");
+        Contexto.Proveedores.Add(proveedor);
+        await Contexto.SaveChangesAsync();
+        var primero = await SembrarItemAsync(proveedor);
+        var segundo = await SembrarItemAsync(proveedor);
+        var pedido = await SembrarBorradorAsync(proveedor, (primero.Articulo!, primero.Catalogo), (segundo.Articulo!, segundo.Catalogo));
+        pedido.Emitir();
+        await Contexto.SaveChangesAsync();
+        var servicio = new PedidoQueryService(NuevoContexto());
+
+        // Act
+        var envio = await servicio.ObtenerParaEnvioAsync(pedido.Id);
+
+        // Assert
+        envio.Should().NotBeNull();
+        envio!.IdPedido.Should().Be(pedido.Id);
+        envio.RazonSocialProveedor.Should().Be("Distribuidora Sur");
+        envio.TelefonoProveedor.Should().Be("+5491143219876");
+        envio.Estado.Should().Be(EstadoPedidoEnum.Emitido);
+        envio.Renglones.Select(r => r.CodigoProveedor).Should().Equal(primero.Catalogo.CodigoProveedor, segundo.Catalogo.CodigoProveedor);
+        envio.Renglones.Select(r => r.Descripcion).Should().Equal(primero.Catalogo.DescripcionProveedor, segundo.Catalogo.DescripcionProveedor);
+        envio.Renglones.Should().OnlyContain(r => r.Cantidad == 2);
+    }
+
+    [Fact]
+    public async Task ObtenerParaEnvio_ProveedorSinTelefono_DevuelveTelefonoNulo()
+    {
+        // Arrange
+        var proveedor = await SembrarProveedorAsync();
+        var item = await SembrarItemAsync(proveedor);
+        var pedido = await SembrarBorradorAsync(proveedor, (item.Articulo!, item.Catalogo));
+        var servicio = new PedidoQueryService(NuevoContexto());
+
+        // Act
+        var envio = await servicio.ObtenerParaEnvioAsync(pedido.Id);
+
+        // Assert
+        envio.Should().NotBeNull();
+        envio!.Estado.Should().Be(EstadoPedidoEnum.Borrador);
+        envio.TelefonoProveedor.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ObtenerParaEnvio_PedidoInexistente_DevuelveNull()
+    {
+        var servicio = new PedidoQueryService(NuevoContexto());
+
+        var envio = await servicio.ObtenerParaEnvioAsync(987654);
+
+        envio.Should().BeNull();
+    }
 }

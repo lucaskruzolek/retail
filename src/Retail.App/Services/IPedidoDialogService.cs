@@ -24,4 +24,22 @@ public interface IPedidoDialogService
         VistaPreviaPedidoDto vistaPrevia,
         IReadOnlyList<string> avisosPrevios,
         bool ofrecerIncorporar);
+
+    /// <summary>
+    /// Aviso flotante que se oculta solo (<see cref="IAvisoFlotanteService"/>): confirma una operación o da una guía sin
+    /// interrumpir. Los errores y las reglas rechazadas siguen usando los diálogos modales.
+    /// </summary>
+    void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null);
+
+    /// <summary>Copia texto al portapapeles. Devuelve <c>false</c> si otra aplicación lo mantuvo bloqueado.</summary>
+    bool CopiarTexto(string texto);
+
+    /// <summary>Copia una imagen PNG al portapapeles. Devuelve <c>false</c> si otra aplicación lo mantuvo bloqueado.</summary>
+    bool CopiarImagen(byte[] png);
+
+    /// <summary>Pide dónde guardar la imagen del pedido. Devuelve la ruta elegida, o <c>null</c> si se cancela.</summary>
+    string? ElegirRutaImagen(string nombreSugerido);
+
+    /// <summary>Abre un enlace con el programa predeterminado del sistema (WhatsApp, navegador). Devuelve <c>false</c> si no se pudo abrir.</summary>
+    bool AbrirEnlace(Uri enlace);
 }
