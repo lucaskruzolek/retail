@@ -3,6 +3,7 @@ using NSubstitute;
 using Retail.Application.DTOs.Monotributo;
 using Retail.Application.DTOs.Monotributo.Consultas;
 using Retail.Application.DTOs.Reportes;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Services;
 using Retail.Application.UnitTests.TestData;
@@ -30,6 +31,7 @@ public class MonitorMonotributoServiceTests
     private readonly IMonotributoQueryService _consultas = Substitute.For<IMonotributoQueryService>();
     private readonly IRepository<ConfiguracionComercial> _configuraciones = Substitute.For<IRepository<ConfiguracionComercial>>();
     private readonly IRepository<Usuario> _usuarios = Substitute.For<IRepository<Usuario>>();
+    private readonly IExportadorMonotributoPdf _exportadorPdf = Substitute.For<IExportadorMonotributoPdf>();
     private readonly MonitorMonotributoService _sut;
 
     public MonitorMonotributoServiceTests()
@@ -37,7 +39,7 @@ public class MonitorMonotributoServiceTests
         RegistrarUsuario(IdGerente, RolUsuarioEnum.Gerente);
         RegistrarUsuario(IdCajero, RolUsuarioEnum.Cajero);
 
-        _sut = new MonitorMonotributoService(_consultas, _configuraciones, _usuarios, RelojDePrueba.EnQuinceDeOctubre());
+        _sut = new MonitorMonotributoService(_consultas, _configuraciones, _usuarios, RelojDePrueba.EnQuinceDeOctubre(), _exportadorPdf);
     }
 
     private void RegistrarUsuario(int id, RolUsuarioEnum rol)
@@ -536,5 +538,28 @@ public class MonitorMonotributoServiceTests
 
         situacion.HistoriaIncompleta.Should().Be(incompleta);
         situacion.PrimerMesConDatosFiscales.Should().Be(new DateOnly(anio, mes, 1));
+    }
+
+    [Fact]
+    public async Task ExportarPdfAsync_PorUnGerente_DelegaEnElExportadorConLaSituacionRecibida()
+    {
+        var situacion = new SituacionMonotributoDto { Hoy = Hoy, Aplica = true };
+        using var destino = new MemoryStream();
+
+        await _sut.ExportarPdfAsync(IdGerente, situacion, destino);
+
+        await _exportadorPdf.Received(1).ExportarAsync(situacion, destino, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ExportarPdfAsync_PorUnNoGerente_LanzaOperacionNoAutorizadaSinExportar()
+    {
+        var situacion = new SituacionMonotributoDto { Hoy = Hoy, Aplica = true };
+        using var destino = new MemoryStream();
+
+        var accion = () => _sut.ExportarPdfAsync(IdCajero, situacion, destino);
+
+        await accion.Should().ThrowAsync<OperacionNoAutorizadaException>();
+        await _exportadorPdf.DidNotReceive().ExportarAsync(Arg.Any<SituacionMonotributoDto>(), Arg.Any<Stream>(), Arg.Any<CancellationToken>());
     }
 }

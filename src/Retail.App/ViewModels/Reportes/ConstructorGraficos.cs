@@ -199,6 +199,79 @@ public static class ConstructorGraficos
         return new GraficoPantalla([serie], [CrearEjeValores(datos, colores, esBarra: true)], [ejeCategorias]);
     }
 
+    /// <summary>
+    /// Barras verticales de una magnitud por período (los ingresos facturados de cada mes) con, opcionalmente, una línea
+    /// horizontal punteada de referencia (el tope mensual equivalente). Una sola serie de barras en carmín, como el resto
+    /// de los gráficos; la referencia va en el gris de los textos para no competir con los datos. El eje de valores
+    /// arranca en cero e incluye la línea, de modo que nunca queda fuera del gráfico. Con a lo sumo
+    /// <paramref name="maximoEtiquetas"/> etiquetas en el eje horizontal; las barras conservan todos los períodos.
+    /// </summary>
+    public static GraficoPantalla BarrasConReferencia(
+        string nombreSerie,
+        IReadOnlyList<string> etiquetas,
+        IReadOnlyList<decimal> valores,
+        decimal? referencia,
+        string nombreReferencia,
+        int maximoEtiquetas = 12)
+    {
+        ArgumentNullException.ThrowIfNull(etiquetas);
+        ArgumentNullException.ThrowIfNull(valores);
+
+        if (valores.Count == 0)
+        {
+            return GraficoPantalla.Vacio;
+        }
+
+        var colores = LeerColores();
+        var datos = valores.Select(v => (double)v).ToArray();
+
+        var series = new List<ISeries>
+        {
+            new ColumnSeries<double>
+            {
+                Name = nombreSerie,
+                Values = datos,
+                Fill = new SolidColorPaint(colores.Marca),
+                Rx = 3,
+                Ry = 3,
+                MaxBarWidth = 28,
+                YToolTipLabelFormatter = punto => FormatoReporte.MonedaSinCentavos((decimal)punto.Model)
+            }
+        };
+
+        var escala = datos.AsEnumerable();
+        if (referencia is > 0)
+        {
+            var linea = (double)referencia.Value;
+            series.Add(new LineSeries<double>
+            {
+                Name = nombreReferencia,
+                Values = Enumerable.Repeat(linea, datos.Length).ToArray(),
+                Stroke = new SolidColorPaint(colores.Texto, 2) { PathEffect = new DashEffect([6f, 4f]) },
+                GeometrySize = 0,
+                GeometryStroke = null,
+                GeometryFill = null,
+                LineSmoothness = 0,
+                Fill = null,
+                ZIndex = 1,
+                YToolTipLabelFormatter = punto => FormatoReporte.MonedaSinCentavos((decimal)punto.Model)
+            });
+            escala = escala.Append(linea);
+        }
+
+        var ejeMeses = new Axis
+        {
+            Labels = EtiquetasEspaciadas(etiquetas, maximoEtiquetas),
+            LabelsPaint = new SolidColorPaint(colores.Texto),
+            TextSize = TamanoTexto,
+            LabelsRotation = 0,
+            MinStep = 1,
+            ForceStepToMin = true
+        };
+
+        return new GraficoPantalla(series.ToArray(), [ejeMeses], [CrearEjeValores(escala.ToArray(), colores, esBarra: false)]);
+    }
+
     /// <summary>Deja una etiqueta de cada <see cref="PasoEtiquetas"/> y vacía las demás, sin cambiar la cantidad de puntos.</summary>
     public static string[] EtiquetasEspaciadas(IReadOnlyList<string> etiquetas, int maximoEtiquetas = MaximoEtiquetasLinea)
     {

@@ -702,6 +702,61 @@ public class PaginasSnapshotTests
         VerificarCaptura(ruta, error);
     }
 
+    [Theory]
+    [InlineData("Ok", TemaPrueba.Claro)]
+    [InlineData("Ok", TemaPrueba.Oscuro)]
+    [InlineData("Atencion", TemaPrueba.Claro)]
+    [InlineData("Atencion", TemaPrueba.Oscuro)]
+    [InlineData("Riesgo", TemaPrueba.Claro)]
+    [InlineData("Riesgo", TemaPrueba.Oscuro)]
+    public void MonotributoView_PorEscenarioYTema_GeneraCaptura(string escenario, TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var situacion = escenario switch
+            {
+                "Ok" => DatosDeMuestraMonotributo.Ok(),
+                "Atencion" => DatosDeMuestraMonotributo.AtencionConHistoriaIncompleta(),
+                _ => DatosDeMuestraMonotributo.RiesgoExclusionConAlertas()
+            };
+            var servicio = Substitute.For<IMonitorMonotributoService>();
+            servicio.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(situacion);
+            var sesion = Substitute.For<ICurrentUserSession>();
+            sesion.IdUsuario.Returns(1);
+
+            var viewModel = new MonitorMonotributoViewModel(servicio, sesion, Substitute.For<IReporteDialogService>());
+            Task.Run(() => viewModel.CargarAsync()).GetAwaiter().GetResult();
+
+            var vista = new MonotributoView(viewModel);
+            DesactivarAnimacionesDeGraficos(vista);
+
+            // La página es más alta que un pantallazo: se captura por partes (_01, _02, ...)
+            return SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/MonotributoView_" + escenario)[0];
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void DashboardView_ConFranjaDelMonotributo_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var monitor = Substitute.For<IMonitorMonotributoService>();
+            monitor.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(DatosDeMuestraMonotributo.AtencionConHistoriaIncompleta());
+            var viewModel = Task.Run(() => CrearDashboardConTableroAsync(monitor: monitor)).GetAwaiter().GetResult();
+
+            var vista = new DashboardView(viewModel);
+            DesactivarAnimacionesDeGraficos(vista);
+            return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/DashboardView_FranjaMonotributo");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
     // Sin animación: la captura se toma en el primer cuadro y, con la animación de LiveCharts, mostraba las barras y
     // las líneas a mitad de camino (barras cortas con la etiqueta de valor encima, tramo final sin dibujar).
     private static void DesactivarAnimacionesDeGraficos(DependencyObject raiz)
@@ -717,7 +772,9 @@ public class PaginasSnapshotTests
         }
     }
 
-    private static async Task<DashboardViewModel> CrearDashboardConTableroAsync(TipoReporteEnum reporte = TipoReporteEnum.Tablero)
+    private static async Task<DashboardViewModel> CrearDashboardConTableroAsync(
+        TipoReporteEnum reporte = TipoReporteEnum.Tablero,
+        IMonitorMonotributoService? monitor = null)
     {
         var sesion = Substitute.For<ICurrentUserSession>();
         sesion.IdUsuario.Returns(1);
@@ -820,9 +877,12 @@ public class PaginasSnapshotTests
             usuarios,
             sesion,
             Substitute.For<IReporteDialogService>(),
-            TimeProvider.System);
+            TimeProvider.System,
+            monitorMonotributo: monitor,
+            navegacion: monitor is null ? null : Substitute.For<Retail.App.Navegacion.INavegacionSecciones>());
 
         await viewModel.CargarAsync();
+        await viewModel.EsperarAvisoMonotributoAsync();
 
         if (reporte != TipoReporteEnum.Tablero)
         {

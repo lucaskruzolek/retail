@@ -7,10 +7,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Retail.App.Converters;
 using Retail.App.Helpers;
+using Retail.App.Navegacion;
 using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
+using Retail.Application.DTOs.Monotributo;
 using Retail.Application.DTOs.Reportes;
 using Retail.Application.Interfaces.Services;
+using Retail.Application.Services.Monotributo;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
@@ -51,11 +54,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly ICurrentUserSession _session;
     private readonly IReporteDialogService _dialogService;
     private readonly TimeProvider _reloj;
+    private readonly IMonitorMonotributoService? _monitorMonotributo;
+    private readonly INavegacionSecciones? _navegacion;
     private readonly ILogger<DashboardViewModel> _logger;
 
     private bool _listasCargadas;
     private bool _restableciendo;
     private Task _consultaAutomatica = Task.CompletedTask;
+    private Task _consultaAvisoMonotributo = Task.CompletedTask;
 
     public DashboardViewModel(
         IReporteService reporteService,
@@ -65,7 +71,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         ICurrentUserSession session,
         IReporteDialogService dialogService,
         TimeProvider reloj,
-        ILogger<DashboardViewModel>? logger = null)
+        ILogger<DashboardViewModel>? logger = null,
+        IMonitorMonotributoService? monitorMonotributo = null,
+        INavegacionSecciones? navegacion = null)
     {
         _reporteService = reporteService ?? throw new ArgumentNullException(nameof(reporteService));
         _exportacionService = exportacionService ?? throw new ArgumentNullException(nameof(exportacionService));
@@ -75,6 +83,8 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _logger = logger ?? NullLogger<DashboardViewModel>.Instance;
+        _monitorMonotributo = monitorMonotributo;
+        _navegacion = navegacion;
 
         // El período exige los dos extremos y no admite fechas futuras (los reportes tampoco)
         FiltroPeriodo = new FiltroFechaColumnaViewModel("Período", _reloj, exigeRangoCompleto: true)
@@ -353,6 +363,77 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     public bool TieneResumen => Resumen.Count > 0;
 
+    // ---------------------------------------------------------------- Aviso del monotributo (IU-11, MM-19)
+
+    /// <summary>Hay que mostrar la franja del tablero: el nivel es Atención o peor, o la escala está desactualizada.</summary>
+    [ObservableProperty]
+    private bool _mostrarAvisoMonotributo;
+
+    [ObservableProperty]
+    private string _textoAvisoMonotributo = string.Empty;
+
+    [ObservableProperty]
+    private SeveridadAvisoEnum _severidadAvisoMonotributo = SeveridadAvisoEnum.Advertencia;
+
+    /// <summary>Lleva a la página Monotributo desde el botón "Ver monitor" de la franja.</summary>
+    [RelayCommand]
+    public void VerMonitorMonotributo() => _navegacion?.IrA("monotributo");
+
+    /// <summary>
+    /// Espera la consulta del aviso del monotributo, que corre aparte de la carga del tablero. Las pruebas la usan; la
+    /// pantalla no.
+    /// </summary>
+    public Task EsperarAvisoMonotributoAsync() => _consultaAvisoMonotributo;
+
+    /// <summary>Se ofrece el acceso al monitor desde el tablero: hay servicio del monitor y navegación.</summary>
+    public bool PuedeIrAlMonitor => _monitorMonotributo is not null && _navegacion is not null;
+
+    /// <summary>
+    /// Consulta el nivel del monitor sin demorar ni romper el tablero: se encola DESPUÉS de la consulta del tablero (las
+    /// dos comparten el DbContext de la pantalla), y un fallo solo se registra en el log y deja la franja oculta. El
+    /// servicio devuelve "no aplica" si el emisor no es Monotributo, así que ahí la franja no aparece.
+    /// </summary>
+    private async Task ConsultarAvisoMonotributoAsync()
+    {
+        if (_monitorMonotributo is null)
+        {
+            return;
+        }
+
+        var idActor = IdActor;
+
+        await _carga.EjecutarOperacionAsync(
+            token => Task.Run(() => _monitorMonotributo.ObtenerSituacionAsync(idActor, token), token),
+            PresentarAvisoMonotributo,
+            ex => _logger.LogWarning(ex, "No se pudo consultar el monitor del monotributo para el tablero: {Mensaje}", ex.Message));
+    }
+
+    private void PresentarAvisoMonotributo(SituacionMonotributoDto situacion)
+    {
+        var requiereAtencion = situacion is { Aplica: true, HayEscala: true }
+            && (situacion.Nivel >= NivelAlertaMonotributoEnum.Atencion || situacion.EscalaDesactualizada);
+
+        if (!requiereAtencion)
+        {
+            MostrarAvisoMonotributo = false;
+            TextoAvisoMonotributo = string.Empty;
+            return;
+        }
+
+        if (situacion.Nivel >= NivelAlertaMonotributoEnum.Atencion)
+        {
+            TextoAvisoMonotributo = $"Monotributo: {TextosMonotributo.TituloNivel(situacion.Nivel)}. {TextosMonotributo.ExplicacionNivel(situacion.Nivel)}";
+            SeveridadAvisoMonotributo = PresentacionMonotributo.Severidad(situacion.Nivel);
+        }
+        else
+        {
+            TextoAvisoMonotributo = $"Monotributo: la escala cargada rige desde hace {situacion.MesesDeAntiguedadEscala} meses. Verificá los valores en ARCA.";
+            SeveridadAvisoMonotributo = SeveridadAvisoEnum.Advertencia;
+        }
+
+        MostrarAvisoMonotributo = true;
+    }
+
     // ---------------------------------------------------------------- Consulta
 
     private DateOnly Hoy => DateOnly.FromDateTime(_reloj.GetLocalNow().DateTime);
@@ -382,6 +463,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         // Antes del tablero: el calendario y la consulta necesitan conocer el límite inferior (D-32).
         await CargarFechaMinimaAsync();
         await ConsultarReporteAsync(TipoReporteEnum.Tablero);
+
+        // Aparte del tablero: no se espera, así que no demora su carga (MM-19).
+        _consultaAvisoMonotributo = ConsultarAvisoMonotributoAsync();
     }
 
     /// <summary>

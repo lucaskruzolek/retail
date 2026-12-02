@@ -147,6 +147,9 @@ public static class DependencyInjection
         // Exportación de la lista de artículos a PDF (RF-30): sin estado, mismo membrete.
         services.AddSingleton<IExportadorListaPdf, Retail.Infrastructure.Listas.ExportadorListaPdf>();
 
+        // Exportación del monitor del monotributo a PDF (MM-20): sin estado, mismo membrete.
+        services.AddSingleton<IExportadorMonotributoPdf, Retail.Infrastructure.Monotributo.ExportadorMonotributoPdf>();
+
         // 8. Reemplazamos el doble de prueba por la implementación real de CajaService.
         services.AddScoped<Retail.Application.Interfaces.Services.ICajaService, Retail.Application.Services.CajaService>();
         return services;

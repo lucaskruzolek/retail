@@ -184,6 +184,7 @@ public class DependencyInjectionTests
         proveedor.GetService<IExportadorPresupuestoPdf>().Should().BeOfType<ExportadorPresupuestoPdf>();
         alcance.ServiceProvider.GetService<IListaQueryService>().Should().BeOfType<ListaQueryService>();
         proveedor.GetService<IExportadorListaPdf>().Should().BeOfType<ExportadorListaPdf>();
+        proveedor.GetService<IExportadorMonotributoPdf>().Should().BeOfType<Retail.Infrastructure.Monotributo.ExportadorMonotributoPdf>();
         alcance.ServiceProvider.GetService<IComprobanteFiscalQueryService>().Should().BeOfType<ComprobanteFiscalQueryService>();
         alcance.ServiceProvider.GetService<IVentaQueryService>().Should().BeOfType<VentaQueryService>();
         alcance.ServiceProvider.GetService<IVentaConsultaService>().Should().NotBeNull();

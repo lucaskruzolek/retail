@@ -1,0 +1,442 @@
+<UserControl x:Class="Retail.App.Views.Pages.MonotributoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+             xmlns:components="clr-namespace:Retail.App.Views.Components"
+             xmlns:vm="clr-namespace:Retail.App.ViewModels.Reportes"
+             xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+             mc:Ignorable="d"
+             d:DesignHeight="900" d:DesignWidth="1100"
+             Background="{DynamicResource SurfaceBackgroundBrush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+
+        <!-- Rótulo de un dato dentro de una tarjeta -->
+        <Style x:Key="EtiquetaDatoStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockBodySecondary}">
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+
+        <!-- Importe o cifra de una tarjeta: DM Sans numérica alineada, en tinta plena (el carmín no comunica magnitud) -->
+        <Style x:Key="CifraTarjetaStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockCurrencyLarge}">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+
+        <!-- Letra de categoría: grande, numérica y sin carmín -->
+        <Style x:Key="LetraCategoriaStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockDisplayCurrency}">
+            <Setter Property="TextAlignment" Value="Left" />
+        </Style>
+
+        <!-- Texto de una fila de datos de una tarjeta de control -->
+        <Style x:Key="ValorFilaStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockNumericCell}">
+            <Setter Property="TextAlignment" Value="Right" />
+        </Style>
+
+        <Style x:Key="ColumnaTablaStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockTextCell}">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <!-- Fila de la tabla de parámetros: el limitante va resaltado con fondo de selección y letra SemiBold -->
+        <DataTemplate x:Key="FilaParametroTemplate">
+            <Border x:Name="Fila" Padding="12,8" CornerRadius="{StaticResource RadiusMd}" Background="Transparent">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ColValor" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="ColExige" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <TextBlock Text="{Binding Nombre}" Style="{StaticResource ColumnaTablaStyle}" />
+                        <Border x:Name="MarcaLimitante"
+                                Style="{StaticResource BadgeNeutralStyle}"
+                                Margin="8,0,0,0"
+                                Visibility="Collapsed">
+                            <TextBlock Text="Limitante" Style="{StaticResource BadgeNeutralTextStyle}" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Valor}" Style="{StaticResource ValorFilaStyle}" Margin="24,0,0,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding CategoriaExigida}" Style="{StaticResource ValorFilaStyle}" Margin="32,0,0,0" MinWidth="64" />
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding EsLimitante}" Value="True">
+                    <Setter TargetName="Fila" Property="Background" Value="{DynamicResource SurfaceSelectedBrush}" />
+                    <Setter TargetName="MarcaLimitante" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="FilaArticuloTemplate">
+            <Grid Margin="12,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Codigo}" Style="{StaticResource TextBlockMonospaceCell}" />
+                <TextBlock Grid.Column="1" Text="{Binding Descripcion}" Style="{StaticResource ColumnaTablaStyle}" Margin="12,0" />
+                <TextBlock Grid.Column="2" Text="{Binding Precio}" Style="{StaticResource ValorFilaStyle}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid Margin="{StaticResource PageMargin}">
+        <Grid.RowDefinitions>
+            <!-- Encabezado -->
+            <RowDefinition Height="Auto" />
+            <!-- Leyenda permanente (MM-24) -->
+            <RowDefinition Height="Auto" />
+            <!-- Contenido con desplazamiento -->
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ============================================================= -->
+        <!-- 1. ENCABEZADO: pestañas de la sección, Actualizar y Exportar     -->
+        <!-- ============================================================= -->
+        <components:PageHeader Grid.Row="0"
+                               Margin="{StaticResource SectionSpacing}"
+                               Titulo="Monotributo"
+                               EstaCargando="{Binding EstaCargando}"
+                               Descripcion="Monotributo · En qué categoría deberías estar según lo que facturaste en los últimos 12 meses, cuánto te falta para el tope y qué controles complementarios están en alerta (IU-16).">
+            <components:PageHeader.Navegacion>
+                <components:NavegadorSeccion SeccionId="tablero" />
+            </components:PageHeader.Navegacion>
+
+            <StackPanel Orientation="Horizontal">
+                <Button Command="{Binding ActualizarCommand}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        Margin="{StaticResource InlineSm}"
+                        AutomationProperties.Name="Actualizar">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Actualizar" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding ExportarPdfCommand}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        AutomationProperties.Name="Exportar PDF">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularFile" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Exportar PDF" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </components:PageHeader>
+
+        <!-- Leyenda permanente: es una advertencia de alcance, no una descripción, así que va visible (R11) -->
+        <TextBlock Grid.Row="1"
+                   Text="Estimación basada en los datos de Retail. Verificá los valores de la escala en ARCA."
+                   Style="{StaticResource TextBlockCaption}"
+                   Margin="{StaticResource StackMd}" />
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <!-- ===================================================== -->
+                <!-- 2. ERROR Y ESTADOS ESPECIALES                          -->
+                <!-- ===================================================== -->
+                <components:FranjaAviso Severidad="Peligro"
+                                        Texto="{Binding MensajeError}"
+                                        Margin="{StaticResource StackMd}"
+                                        Visibility="{Binding TieneError, Converter={StaticResource BoolToVisConverter}}" />
+
+                <components:FranjaAviso Severidad="Informacion"
+                                        Texto="{x:Static vm:MonitorMonotributoViewModel.TextoNoAplica}"
+                                        Margin="{StaticResource StackMd}"
+                                        Visibility="{Binding MostrarNoAplica, Converter={StaticResource BoolToVisConverter}}">
+                    <components:FranjaAviso.Accion>
+                        <Button Command="{Binding IrAAjustesCommand}" Style="{StaticResource KeycapButtonStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularCog" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Ir a Ajustes" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </components:FranjaAviso.Accion>
+                </components:FranjaAviso>
+
+                <components:FranjaAviso Severidad="Advertencia"
+                                        Texto="{x:Static vm:MonitorMonotributoViewModel.TextoSinEscala}"
+                                        Margin="{StaticResource StackMd}"
+                                        Visibility="{Binding MostrarSinEscala, Converter={StaticResource BoolToVisConverter}}">
+                    <components:FranjaAviso.Accion>
+                        <Button Command="{Binding IrAAjustesCommand}" Style="{StaticResource KeycapButtonStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularCog" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Ir a Ajustes" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </components:FranjaAviso.Accion>
+                </components:FranjaAviso>
+
+                <!-- ===================================================== -->
+                <!-- 3. CONTENIDO DEL MONITOR                               -->
+                <!-- ===================================================== -->
+                <StackPanel Visibility="{Binding MostrarContenido, Converter={StaticResource BoolToVisConverter}}">
+                    <components:FranjaAviso Severidad="Advertencia"
+                                            Texto="{Binding TextoEscalaDesactualizada}"
+                                            Margin="{StaticResource StackMd}"
+                                            Visibility="{Binding MostrarEscalaDesactualizada, Converter={StaticResource BoolToVisConverter}}" />
+
+                    <components:FranjaAviso Severidad="Informacion"
+                                            Texto="{x:Static vm:MonitorMonotributoViewModel.TextoSinPerfil}"
+                                            Margin="{StaticResource StackMd}"
+                                            Visibility="{Binding MostrarSinPerfil, Converter={StaticResource BoolToVisConverter}}" />
+
+                    <components:FranjaAviso Severidad="Informacion"
+                                            Texto="{Binding TextoHistoriaIncompleta}"
+                                            Margin="{StaticResource StackMd}"
+                                            Visibility="{Binding MostrarHistoriaIncompleta, Converter={StaticResource BoolToVisConverter}}" />
+
+                    <!-- Tarjeta principal y próxima recategorización -->
+                    <Grid Margin="{StaticResource StackMd}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="{StaticResource ColumnGap}" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource DialogSectionStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Tu categoría" Style="{StaticResource TextBlockHeader2}" Margin="{StaticResource StackLg}" />
+
+                                <Grid Margin="{StaticResource StackLg}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Declarada" Style="{StaticResource EtiquetaDatoStyle}" />
+                                        <TextBlock Text="{Binding CategoriaDeclaradaTexto}" Style="{StaticResource LetraCategoriaStyle}" />
+                                    </StackPanel>
+                                    <iconPacks:PackIconBoxIcons Grid.Column="1"
+                                                                Kind="RegularChevronRight"
+                                                                Width="20"
+                                                                Height="20"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Bottom"
+                                                                Margin="0,0,0,8"
+                                                                Foreground="{DynamicResource TextSubtleBrush}" />
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Corresponde" Style="{StaticResource EtiquetaDatoStyle}" />
+                                        <TextBlock Text="{Binding CategoriaCorrespondienteTexto}" Style="{StaticResource LetraCategoriaStyle}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="3"
+                                               Text="{Binding ParametroLimitanteTexto}"
+                                               Style="{StaticResource TextBlockBodySecondary}"
+                                               TextWrapping="Wrap"
+                                               Margin="24,0,0,6"
+                                               VerticalAlignment="Bottom" />
+                                </Grid>
+
+                                <components:FranjaAviso Severidad="{Binding NivelSeveridad}"
+                                                        Texto="{Binding NivelMensaje}"
+                                                        Margin="{StaticResource StackLg}" />
+
+                                <TextBlock Text="Ingresos de los últimos 12 meses" Style="{StaticResource EtiquetaDatoStyle}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <TextBlock Text="{Binding Ingresos12MesesTexto}" Style="{StaticResource CifraTarjetaStyle}" />
+                                    <TextBlock Text="{Binding TopeDeclaradaTexto, StringFormat='de {0}'}"
+                                               Style="{StaticResource TextBlockNumericCell}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="8,0,0,2"
+                                               VerticalAlignment="Bottom" />
+                                </StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ProgressBar Grid.Column="0"
+                                                 Minimum="0"
+                                                 Maximum="100"
+                                                 Value="{Binding PorcentajeBarra, Mode=OneWay}"
+                                                 Height="8"
+                                                 VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding PorcentajeTexto}"
+                                               Style="{StaticResource TextBlockNumericCell}"
+                                               Margin="12,0,0,0" />
+                                </Grid>
+                                <TextBlock Text="{Binding VentanaTexto}" Style="{StaticResource TextBlockCaption}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource DialogSectionStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Próxima recategorización" Style="{StaticResource TextBlockHeader2}" Margin="{StaticResource StackLg}" />
+
+                                <TextBlock Text="Período evaluado" Style="{StaticResource EtiquetaDatoStyle}" />
+                                <TextBlock Text="{Binding PeriodoTexto}" Style="{StaticResource TextBlockNumericCell}" Margin="{StaticResource StackMd}" />
+
+                                <TextBlock Text="Cierre del semestre" Style="{StaticResource EtiquetaDatoStyle}" />
+                                <TextBlock Text="{Binding CierreSemestreTexto}" Style="{StaticResource TextBlockNumericCell}" Margin="{StaticResource StackMd}" />
+
+                                <TextBlock Text="Vencimiento del trámite" Style="{StaticResource EtiquetaDatoStyle}" />
+                                <TextBlock Text="{Binding VencimientoTexto}" Style="{StaticResource TextBlockTextCell}" TextWrapping="Wrap" Margin="{StaticResource StackMd}" />
+
+                                <TextBlock Text="Facturado en el período" Style="{StaticResource EtiquetaDatoStyle}" />
+                                <TextBlock Text="{Binding AcumuladoTexto}" Style="{StaticResource TextBlockNumericCell}" Margin="{StaticResource StackMd}" />
+
+                                <TextBlock Text="Proyección al cierre (estimación)" Style="{StaticResource EtiquetaDatoStyle}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding ProyeccionTexto}" Style="{StaticResource TextBlockNumericCell}" />
+                                    <TextBlock Text="{Binding CategoriaProyectadaTexto, StringFormat='categoría {0}'}"
+                                               Style="{StaticResource TextBlockBodySecondary}"
+                                               Margin="8,0,0,0"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Gráfico de los 24 meses -->
+                    <Border Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}">
+                        <StackPanel>
+                            <TextBlock Text="Ingresos facturados por mes" Style="{StaticResource TextBlockHeader2}" Margin="0,0,0,4" />
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <Border Width="10" Height="10" CornerRadius="{StaticResource RadiusSm}" Background="{DynamicResource PrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="Facturado en el mes" Style="{StaticResource TextBlockCaption}" Margin="6,0,16,0" />
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding HayTopeMensual, Converter={StaticResource BoolToVisConverter}}">
+                                    <Line X1="0" X2="16" Y1="0" Y2="0" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="2" StrokeDashArray="3 2" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding TopeMensualTexto}" Style="{StaticResource TextBlockCaption}" Margin="6,0,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                            <lvc:CartesianChart Series="{Binding Grafico.Series}"
+                                                XAxes="{Binding Grafico.EjesX}"
+                                                YAxes="{Binding Grafico.EjesY}"
+                                                Background="Transparent"
+                                                LegendPosition="Hidden"
+                                                Height="240" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Parámetros del régimen -->
+                    <Border Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}">
+                        <StackPanel Grid.IsSharedSizeScope="True">
+                            <TextBlock Text="Parámetros del régimen" Style="{StaticResource TextBlockHeader2}" Margin="{StaticResource StackMd}" />
+                            <Grid Margin="12,0,12,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ColValor" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="ColExige" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Parámetro" Style="{StaticResource TextBlockCaption}" />
+                                <TextBlock Grid.Column="1" Text="Valor" Style="{StaticResource TextBlockCaption}" TextAlignment="Right" Margin="24,0,0,0" />
+                                <TextBlock Grid.Column="2" Text="Categoría que exige" Style="{StaticResource TextBlockCaption}" TextAlignment="Right" Margin="32,0,0,0" MinWidth="64" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Parametros}" ItemTemplate="{StaticResource FilaParametroTemplate}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Controles complementarios: coherencia y compras -->
+                    <Grid Margin="{StaticResource StackMd}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="{StaticResource ColumnGap}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border>
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource DialogSectionStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MostrarCompras}" Value="False">
+                                            <Setter Property="Grid.ColumnSpan" Value="3" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel>
+                                <TextBlock Text="Coherencia con los cobros" Style="{StaticResource TextBlockHeader2}" Margin="{StaticResource StackMd}" />
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Cobros electrónicos (12 meses)" Style="{StaticResource TextBlockBodySecondary}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding CobrosElectronicosTexto}" Style="{StaticResource ValorFilaStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Facturado (12 meses)" Style="{StaticResource TextBlockBodySecondary}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding FacturadoTexto}" Style="{StaticResource ValorFilaStyle}" />
+                                </Grid>
+                                <Grid Margin="{StaticResource StackMd}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Vendido sin facturar" Style="{StaticResource TextBlockBodySecondary}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding VendidoSinFacturarTexto}" Style="{StaticResource ValorFilaStyle}" />
+                                </Grid>
+                                <components:FranjaAviso Severidad="Advertencia"
+                                                        Texto="{x:Static vm:MonitorMonotributoViewModel.NotaCobros}"
+                                                        Visibility="{Binding AlertaCoherencia, Converter={StaticResource BoolToVisConverter}}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource DialogSectionStyle}"
+                                Visibility="{Binding MostrarCompras, Converter={StaticResource BoolToVisConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="Compras" Style="{StaticResource TextBlockHeader2}" Margin="{StaticResource StackMd}" />
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Compras (12 meses)" Style="{StaticResource TextBlockBodySecondary}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ComprasTexto}" Style="{StaticResource ValorFilaStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Límite" Style="{StaticResource TextBlockBodySecondary}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding LimiteComprasTexto}" Style="{StaticResource ValorFilaStyle}" />
+                                </Grid>
+                                <TextBlock Text="Compras registradas en Retail (no incluye gastos)"
+                                           Style="{StaticResource TextBlockCaption}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,2" />
+                                <TextBlock Text="{x:Static vm:MonitorMonotributoViewModel.NotaCompras}"
+                                           Style="{StaticResource TextBlockCaption}"
+                                           TextWrapping="Wrap"
+                                           Margin="{StaticResource StackMd}" />
+                                <components:FranjaAviso Severidad="Advertencia"
+                                                        Texto="Las compras alcanzaron el límite de la causal de exclusión."
+                                                        Visibility="{Binding AlertaCompras, Converter={StaticResource BoolToVisConverter}}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Precio unitario máximo -->
+                    <Border Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}">
+                        <StackPanel>
+                            <Grid Margin="{StaticResource StackMd}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Precio unitario máximo" Style="{StaticResource TextBlockHeader2}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding PrecioMaximoTexto}" Style="{StaticResource CifraTarjetaStyle}" />
+                            </Grid>
+                            <TextBlock Text="{Binding CantidadSobrePrecioTexto}" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackSm}" />
+                            <ScrollViewer MaxHeight="240"
+                                          VerticalScrollBarVisibility="Auto"
+                                          Visibility="{Binding HaySobrePrecio, Converter={StaticResource BoolToVisConverter}}">
+                                <ItemsControl ItemsSource="{Binding ArticulosSobrePrecio}" ItemTemplate="{StaticResource FilaArticuloTemplate}" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

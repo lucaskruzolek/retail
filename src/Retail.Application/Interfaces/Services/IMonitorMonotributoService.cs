@@ -15,4 +15,11 @@ public interface IMonitorMonotributoService
     /// </summary>
     /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
     Task<SituacionMonotributoDto> ObtenerSituacionAsync(int idActor, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Exporta a PDF EXACTAMENTE la situación recibida (lo que se ve en pantalla), sin volver a consultar la base (MM-20).
+    /// No cierra el <paramref name="destino"/>.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
+    Task ExportarPdfAsync(int idActor, SituacionMonotributoDto situacion, Stream destino, CancellationToken cancellationToken = default);
 }

@@ -1,5 +1,6 @@
 using Retail.Application.DTOs.Monotributo;
 using Retail.Application.DTOs.Monotributo.Consultas;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
 using Retail.Application.Services.Monotributo;
@@ -48,18 +49,22 @@ public class MonitorMonotributoService : IMonitorMonotributoService
     private readonly IRepository<ConfiguracionComercial> _configuraciones;
     private readonly IRepository<Usuario> _usuarios;
     private readonly TimeProvider _reloj;
+    private readonly IExportadorMonotributoPdf _exportadorPdf;
 
     public MonitorMonotributoService(
         IMonotributoQueryService consultas,
         IRepository<ConfiguracionComercial> configuraciones,
         IRepository<Usuario> usuarios,
-        TimeProvider reloj)
+        TimeProvider reloj,
+        IExportadorMonotributoPdf exportadorPdf)
     {
         _consultas = consultas ?? throw new ArgumentNullException(nameof(consultas));
         _configuraciones = configuraciones ?? throw new ArgumentNullException(nameof(configuraciones));
         _usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
+        _exportadorPdf = exportadorPdf ?? throw new ArgumentNullException(nameof(exportadorPdf));
     }
+
 
     public async Task<SituacionMonotributoDto> ObtenerSituacionAsync(int idActor, CancellationToken cancellationToken = default)
     {
@@ -99,6 +104,24 @@ public class MonitorMonotributoService : IMonitorMonotributoService
         }
 
         return await CalcularAsync(hoy, configuracion, escala, cancellationToken);
+    }
+
+    public async Task ExportarPdfAsync(
+        int idActor,
+        SituacionMonotributoDto situacion,
+        Stream destino,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(situacion);
+        ArgumentNullException.ThrowIfNull(destino);
+
+        _ = await AutorizacionGerente.ExigirAsync(
+            _usuarios,
+            idActor,
+            "Solo un Gerente puede exportar el monitor del monotributo.",
+            cancellationToken);
+
+        await _exportadorPdf.ExportarAsync(situacion, destino, cancellationToken);
     }
 
     private async Task<SituacionMonotributoDto> CalcularAsync(
