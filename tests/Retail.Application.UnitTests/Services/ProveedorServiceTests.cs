@@ -418,6 +418,44 @@ public class ProveedorServiceTests
     }
 
     [Fact]
+    public async Task ImportarPlanillaProveedorAsync_Exitosa_RecuerdaElFormatoEnElProveedor()
+    {
+        // Arrange (FP-4)
+        PrepararImportacion(new List<ItemCatalogoImportadoDto> { Fila("NUEVO") });
+        Proveedor? guardado = null;
+        await _proveedorRepoMock.UpdateAsync(Arg.Do<Proveedor>(p => guardado = p), Arg.Any<CancellationToken>());
+        var mapeo = Mapeo() with { ColumnaCodigoBarras = "EAN", ColumnaMarca = " Marca ", FilaEncabezado = 4 };
+
+        // Act
+        await _service.ImportarPlanillaProveedorAsync(new MemoryStream(), mapeo);
+
+        // Assert
+        var formato = guardado.Should().NotBeNull().And.Subject.As<Proveedor>().FormatoPlanilla;
+        formato.Should().NotBeNull();
+        (formato!.ColumnaCodigo, formato.ColumnaDescripcion, formato.ColumnaPrecioCosto).Should().Be(("A", "B", "C"));
+        (formato.ColumnaCodigoBarras, formato.ColumnaRubro, formato.ColumnaCategoria, formato.ColumnaMarca)
+            .Should().Be(("EAN", null, null, "Marca"));
+        formato.FilaEncabezado.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task ImportarPlanillaProveedorAsync_ParserFalla_NoGuardaNada()
+    {
+        // Arrange (FP-4): solo se recuerda un formato que funcionó.
+        _proveedorRepoMock.GetByIdAsync(1, false, Arg.Any<CancellationToken>())
+            .Returns(ProveedoresDePrueba.ConId(1, Proveedor.Crear("Distribuidora Mayorista", "30712345671")));
+        _excelParserMock.ParsearCatalogoAsync(Arg.Any<Stream>(), Arg.Any<MapeoColumnasDto>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DomainException("No se encontró la columna."));
+
+        // Act
+        var act = () => _service.ImportarPlanillaProveedorAsync(new MemoryStream(), Mapeo());
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>();
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task ImportarPlanillaProveedorAsync_ConClasificacionDelProveedor_LaGuardaEnElItemNuevoYEnElExistente()
     {
         // Arrange (Track 6.6, M-12)

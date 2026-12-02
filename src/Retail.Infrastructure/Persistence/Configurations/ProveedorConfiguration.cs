@@ -49,6 +49,21 @@ public class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
             .HasDefaultValue(false)
             .IsRequired();
 
+        // Formato de la última planilla importada (FP-1): objeto de valor opcional en columnas de PROVEEDORES. Las tres
+        // columnas obligatorias y la fila de encabezado son IsRequired para que EF distinga "sin formato" (todas NULL)
+        // de "con formato"; los nombres opcionales quedan nulables.
+        builder.OwnsOne(p => p.FormatoPlanilla, formato =>
+        {
+            formato.Property(f => f.ColumnaCodigo).HasColumnName("formato_columna_codigo").HasMaxLength(100).IsRequired();
+            formato.Property(f => f.ColumnaDescripcion).HasColumnName("formato_columna_descripcion").HasMaxLength(100).IsRequired();
+            formato.Property(f => f.ColumnaPrecioCosto).HasColumnName("formato_columna_precio_costo").HasMaxLength(100).IsRequired();
+            formato.Property(f => f.ColumnaCodigoBarras).HasColumnName("formato_columna_codigo_barras").HasMaxLength(100);
+            formato.Property(f => f.ColumnaRubro).HasColumnName("formato_columna_rubro").HasMaxLength(100);
+            formato.Property(f => f.ColumnaCategoria).HasColumnName("formato_columna_categoria").HasMaxLength(100);
+            formato.Property(f => f.ColumnaMarca).HasColumnName("formato_columna_marca").HasMaxLength(100);
+            formato.Property(f => f.FilaEncabezado).HasColumnName("formato_fila_encabezado").IsRequired();
+        });
+
         builder.Property(p => p.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Retail.Domain.Entities;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 using Xunit;
 
 namespace Retail.Domain.UnitTests.Entities;
@@ -128,5 +129,36 @@ public class ProveedorDomainTests
 
         proveedor.ConfigurarClasificacionDelCatalogo(false);
         proveedor.ClasificaCatalogo.Should().BeFalse();
+    }
+
+    [Fact]
+    public void RecordarFormatoPlanilla_ProveedorNuevo_NoTieneFormatoHastaRecordarlo()
+    {
+        var proveedor = Proveedor.Crear("Distribuidora Valida", "20-11111111-2");
+
+        proveedor.FormatoPlanilla.Should().BeNull();
+    }
+
+    [Fact]
+    public void RecordarFormatoPlanilla_FormatoNuevo_ReemplazaAlAnteriorPorCompleto()
+    {
+        var proveedor = Proveedor.Crear("Distribuidora Valida", "20-11111111-2");
+        proveedor.RecordarFormatoPlanilla(FormatoPlanilla.Crear("A", "B", "C", "D", "E", "F", "G", 1));
+        var nuevo = FormatoPlanilla.Crear("COD", "DESC", "COSTO", null, null, null, null, 2);
+
+        proveedor.RecordarFormatoPlanilla(nuevo);
+
+        proveedor.FormatoPlanilla.Should().BeSameAs(nuevo);
+        proveedor.FormatoPlanilla!.ColumnaCodigoBarras.Should().BeNull();
+    }
+
+    [Fact]
+    public void RecordarFormatoPlanilla_FormatoNulo_LanzaArgumentNullException()
+    {
+        var proveedor = Proveedor.Crear("Distribuidora Valida", "20-11111111-2");
+
+        var act = () => proveedor.RecordarFormatoPlanilla(null!);
+
+        act.Should().Throw<ArgumentNullException>();
     }
 }

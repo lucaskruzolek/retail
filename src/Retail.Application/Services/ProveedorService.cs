@@ -10,6 +10,7 @@ using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Application.Services;
 
@@ -76,7 +77,8 @@ public class ProveedorService : IProveedorService
                 Cuit = p.Cuit,
                 Telefono = p.Telefono,
                 Email = p.Email,
-                ClasificaCatalogo = p.ClasificaCatalogo
+                ClasificaCatalogo = p.ClasificaCatalogo,
+                FormatoPlanilla = FormatoPlanillaDto.Desde(p.FormatoPlanilla)
             })
             .ToList();
     }
@@ -93,7 +95,8 @@ public class ProveedorService : IProveedorService
             Cuit = proveedor.Cuit,
             Telefono = proveedor.Telefono,
             Email = proveedor.Email,
-            ClasificaCatalogo = proveedor.ClasificaCatalogo
+            ClasificaCatalogo = proveedor.ClasificaCatalogo,
+            FormatoPlanilla = FormatoPlanillaDto.Desde(proveedor.FormatoPlanilla)
         };
     }
 
@@ -204,6 +207,17 @@ public class ProveedorService : IProveedorService
 
         // La preferencia viaja con la importación y se guarda en la misma unidad de trabajo que las filas (M-75).
         proveedor.ConfigurarClasificacionDelCatalogo(mapeo.ClasificarCatalogo);
+
+        // El formato de la planilla se recuerda en la misma unidad de trabajo: si el parseo falla, no se guarda (FP-4).
+        proveedor.RecordarFormatoPlanilla(FormatoPlanilla.Crear(
+            mapeo.ColumnaCodigo,
+            mapeo.ColumnaDescripcion,
+            mapeo.ColumnaPrecioCosto,
+            mapeo.ColumnaCodigoBarras,
+            mapeo.ColumnaRubro,
+            mapeo.ColumnaCategoria,
+            mapeo.ColumnaMarca,
+            mapeo.FilaEncabezado));
         await _proveedorRepository.UpdateAsync(proveedor, cancellationToken);
 
         var cronometro = Stopwatch.StartNew();
