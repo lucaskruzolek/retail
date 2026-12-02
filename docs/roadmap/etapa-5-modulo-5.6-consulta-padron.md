@@ -18,7 +18,7 @@
 | N2 | Aplicación: `IPadronService`, `PadronService`, DTOs y nuevo método de `IArcaClient` | ✅ Hecha (2026-12-01) |
 | N3 | Infraestructura: `ArcaClient.ConsultarPadronAsync`, traductor de la respuesta y `MockArcaClient` | ✅ Hecha (2026-12-01) |
 | N4 | UI: botón **Consultar en ARCA** en `ClienteFormDialog` y estado de la consulta | ✅ Hecha (2026-12-01) |
-| N5 | Cierre: verificación selectiva, capturas, mapa y PR | ⏳ Pendiente |
+| N5 | Cierre: verificación selectiva, capturas, mapa y PR | ✅ Hecha (2026-12-01): auditoría XAML, Release 0 advertencias, Dominio 1163, Aplicación 1482, App 2147, Integración 836 (sin Backups ni Rendimiento), format limpio; PR a pedido del estudiante |
 
 N2 y N3 se entregan **juntas** por la misma razón que FE-32: N2 agrega un método a `IArcaClient`, y sin N3 la solución no compila.
 
