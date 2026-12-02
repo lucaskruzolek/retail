@@ -402,11 +402,10 @@
                                             ElementStyle="{StaticResource TextBlockTextCell}"
                                             Width="240" />
 
-                        <!-- Acciones de la fila, solo íconos y sin título; 3 posiciones fijas = 36 x 3 + 8 x 2 de ancho.
+                        <!-- Acciones de la fila, solo íconos y sin título, alineadas a la derecha y juntas: un botón oculto no
+                             deja hueco, y eliminar (el último) cae siempre en el mismo borde derecho.
                              Sin incorporar: + (incorporar, RF-05) · vincular (RF-05) · eliminar.
-                             En tienda:      pedir (A-17, G4) · (vacío) · eliminar (deshabilitado).
-                             Cada posición conserva su ancho aunque quede vacía, así eliminar cae en la misma columna en
-                             todas las filas y para todos los roles. -->
+                             En tienda:      pedir (A-17, G4) · eliminar (deshabilitado). -->
                         <DataGridTemplateColumn Width="124"
                                                 CanUserResize="False"
                                                 CanUserSort="False"
@@ -418,17 +417,10 @@
                             </DataGridTemplateColumn.CellStyle>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Grid VerticalAlignment="Center">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" MinWidth="{StaticResource ControlHeightSm}" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="Auto" MinWidth="{StaticResource ControlHeightSm}" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="Auto" MinWidth="{StaticResource ControlHeightSm}" />
-                                        </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
 
-                                        <!-- Posición 1, sin incorporar: + abre el modal de incorporación con este ítem -->
-                                        <Button Grid.Column="0"
+                                        <!-- Sin incorporar: + abre el modal de incorporación con este ítem -->
+                                        <Button
                                                 Command="{Binding DataContext.IncorporarItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 ToolTip="Agregar a la tienda"
@@ -445,9 +437,9 @@
                                             <iconPacks:PackIconBoxIcons Kind="RegularPlus" Width="16" Height="16" />
                                         </Button>
 
-                                        <!-- Posición 1, en tienda: pedir, solo para Encargado y Gerente (A-14). Un ítem sin incorporar
+                                        <!-- En tienda: pedir, solo para Encargado y Gerente (A-14). Un ítem sin incorporar
                                              no se pide desde la fila: primero se agrega a la tienda con +. -->
-                                        <Button Grid.Column="0"
+                                        <Button
                                                 Command="{Binding DataContext.PedirItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 ToolTip="Agregar este ítem al borrador de pedido del proveedor"
@@ -469,9 +461,9 @@
                                             <iconPacks:PackIconBoxIcons Kind="RegularCart" Width="16" Height="16" />
                                         </Button>
 
-                                        <!-- Posición 2: vincular, solo sin incorporar. Un ítem "En Tienda" ya es fuente de un artículo
+                                        <!-- Vincular, solo sin incorporar. Un ítem "En Tienda" ya es fuente de un artículo
                                              y se administra desde el artículo. -->
-                                        <Button Grid.Column="2"
+                                        <Button Margin="8,0,0,0"
                                                 Command="{Binding DataContext.VincularArticuloCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 ToolTip="Vincular a artículo en tienda (RF-05)"
@@ -488,9 +480,9 @@
                                             <iconPacks:PackIconBoxIcons Kind="RegularLink" Width="16" Height="16" />
                                         </Button>
 
-                                        <!-- Posición 3: eliminar, deshabilitado (no oculto) si el ítem es fuente de un artículo; el
+                                        <!-- Eliminar, deshabilitado (no oculto) si el ítem es fuente de un artículo; el
                                              tooltip cambia con el estado y se muestra también deshabilitado -->
-                                        <Button Grid.Column="4"
+                                        <Button Margin="8,0,0,0"
                                                 Command="{Binding DataContext.EliminarItemCatalogoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 ToolTipService.ShowOnDisabled="True"
@@ -507,7 +499,7 @@
                                             </Button.Style>
                                             <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="16" Height="16" />
                                         </Button>
-                                    </Grid>
+                                    </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
