@@ -15,9 +15,8 @@ public static class RegistroNavegacion
     [
         new("tablero", "Tablero", PackIconBoxIconsKind.RegularBarChart,
         [
-            new("tablero", "Tablero", typeof(DashboardView), AccesoPagina.Gerente),
-            // Monitor del monotributo (Módulo 5.7, IU-16). Sin atajo global: F1 a F12 ya están asignadas
-            new("monotributo", "Monotributo", typeof(MonotributoView), AccesoPagina.Gerente)
+            // El monitor del monotributo (Módulo 5.7, IU-16) es una opción del selector de reportes del Tablero (MM-25)
+            new("tablero", "Tablero", typeof(DashboardView), AccesoPagina.Gerente)
         ]),
 
         new("pos", "Punto de venta", PackIconBoxIconsKind.RegularCart,

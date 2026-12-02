@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Retail.App.Converters;
 using Retail.App.Helpers;
-using Retail.App.Navegacion;
 using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
 using Retail.Application.DTOs.Monotributo;
@@ -55,11 +54,11 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly IReporteDialogService _dialogService;
     private readonly TimeProvider _reloj;
     private readonly IMonitorMonotributoService? _monitorMonotributo;
-    private readonly INavegacionSecciones? _navegacion;
     private readonly ILogger<DashboardViewModel> _logger;
 
     private bool _listasCargadas;
     private bool _restableciendo;
+    private bool _emisorSinMonotributo;
     private Task _consultaAutomatica = Task.CompletedTask;
     private Task _consultaAvisoMonotributo = Task.CompletedTask;
 
@@ -73,7 +72,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         TimeProvider reloj,
         ILogger<DashboardViewModel>? logger = null,
         IMonitorMonotributoService? monitorMonotributo = null,
-        INavegacionSecciones? navegacion = null)
+        MonitorMonotributoViewModel? monitor = null)
     {
         _reporteService = reporteService ?? throw new ArgumentNullException(nameof(reporteService));
         _exportacionService = exportacionService ?? throw new ArgumentNullException(nameof(exportacionService));
@@ -84,7 +83,16 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _logger = logger ?? NullLogger<DashboardViewModel>.Instance;
         _monitorMonotributo = monitorMonotributo;
-        _navegacion = navegacion;
+        Monotributo = monitor;
+
+        if (monitor is not null)
+        {
+            // El monitor comparte el DbContext de la pantalla: sus consultas esperan su turno en la misma fila (H-19). Y lo
+            // que cambia su capacidad de exportar (cargar, exportar, llegar la situación) cambia la del menú Exportar.
+            monitor.UsarFila(_carga);
+            monitor.PropertyChanged += AlCambiarElMonitor;
+            monitor.ExportarPdfCommand.CanExecuteChanged += (_, _) => NotificarExportacion();
+        }
 
         // El período exige los dos extremos y no admite fechas futuras (los reportes tampoco)
         FiltroPeriodo = new FiltroFechaColumnaViewModel("Período", _reloj, exigeRangoCompleto: true)
@@ -115,9 +123,30 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(MostrarRankingFiltros))]
     [NotifyPropertyChangedFor(nameof(MostrarAgruparPor))]
     [NotifyPropertyChangedFor(nameof(MostrarDias))]
+    [NotifyPropertyChangedFor(nameof(MostrarFiltros))]
+    [NotifyPropertyChangedFor(nameof(MostrarMonotributo))]
+    [NotifyPropertyChangedFor(nameof(MostrarFranjaMonotributo))]
     [NotifyPropertyChangedFor(nameof(HayFiltrosActivos))]
     [NotifyCanExecuteChangedFor(nameof(LimpiarFiltrosCommand))]
     private TipoReporteEnum _reporteSeleccionado = TipoReporteEnum.Tablero;
+
+    /// <summary>
+    /// Monitor del monotributo (IU-16), el contenido del reporte <see cref="TipoReporteEnum.Monotributo"/>; <c>null</c> si
+    /// no está disponible. Lo carga este ViewModel al seleccionar la opción.
+    /// </summary>
+    public MonitorMonotributoViewModel? Monotributo { get; }
+
+    /// <summary>Se muestra el monitor del monotributo en lugar de un reporte con filtros (MM-25).</summary>
+    public bool MostrarMonotributo => ReporteSeleccionado == TipoReporteEnum.Monotributo;
+
+    /// <summary>La fila de filtros se oculta entera con el monitor: el monotributo no tiene filtros (MM-25).</summary>
+    public bool MostrarFiltros => !MostrarMonotributo;
+
+    /// <summary>
+    /// La opción "Monotributo" del selector se ofrece: hay monitor, salvo que ya se sepa que el emisor no es Monotributo.
+    /// Si la consulta del aviso falla o todavía no terminó, la opción se muestra (MM-25).
+    /// </summary>
+    public bool MostrarOpcionMonotributo => Monotributo is not null && !_emisorSinMonotributo;
 
     /// <summary>
     /// Período de los reportes con fechas: el rango aplicado en el selector. Aplicarlo consulta el reporte visible. Los dos
@@ -269,9 +298,11 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     public bool PuedeExportarResultado => ResultadoActual is not null && !EstaVacio;
 
     /// <summary>El botón "Exportar" del encabezado se habilita: hay datos y no hay una consulta ni otra exportación en curso.</summary>
-    public bool PuedeExportarAhora => PuedeExportar();
+    public bool PuedeExportarAhora => PuedeExportarPdf();
 
-    public string? TooltipExportar => PuedeExportarResultado ? null : "No hay datos para exportar";
+    public string? TooltipExportar => (MostrarMonotributo ? PuedeExportarMonitor() : PuedeExportarResultado)
+        ? null
+        : "No hay datos para exportar";
 
     // ---------------------------------------------------------------- Tablero
 
@@ -367,7 +398,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     /// <summary>Hay que mostrar la franja del tablero: el nivel es Atención o peor, o la escala está desactualizada.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MostrarFranjaMonotributo))]
     private bool _mostrarAvisoMonotributo;
+
+    /// <summary>
+    /// La franja se ve en los reportes con aviso; con el monitor a la vista se oculta, porque el panel ya muestra el nivel
+    /// (MM-19, modificada por MM-25).
+    /// </summary>
+    public bool MostrarFranjaMonotributo => MostrarAvisoMonotributo && !MostrarMonotributo;
 
     [ObservableProperty]
     private string _textoAvisoMonotributo = string.Empty;
@@ -375,18 +413,15 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private SeveridadAvisoEnum _severidadAvisoMonotributo = SeveridadAvisoEnum.Advertencia;
 
-    /// <summary>Lleva a la página Monotributo desde el botón "Ver monitor" de la franja.</summary>
+    /// <summary>Cambia a la opción Monotributo del selector desde el botón "Ver monitor" de la franja.</summary>
     [RelayCommand]
-    public void VerMonitorMonotributo() => _navegacion?.IrA("monotributo");
+    public void VerMonitorMonotributo() => ReporteSeleccionado = TipoReporteEnum.Monotributo;
 
     /// <summary>
     /// Espera la consulta del aviso del monotributo, que corre aparte de la carga del tablero. Las pruebas la usan; la
     /// pantalla no.
     /// </summary>
     public Task EsperarAvisoMonotributoAsync() => _consultaAvisoMonotributo;
-
-    /// <summary>Se ofrece el acceso al monitor desde el tablero: hay servicio del monitor y navegación.</summary>
-    public bool PuedeIrAlMonitor => _monitorMonotributo is not null && _navegacion is not null;
 
     /// <summary>
     /// Consulta el nivel del monitor sin demorar ni romper el tablero: se encola DESPUÉS de la consulta del tablero (las
@@ -408,8 +443,39 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
             ex => _logger.LogWarning(ex, "No se pudo consultar el monitor del monotributo para el tablero: {Mensaje}", ex.Message));
     }
 
+    private void OcultarOpcionMonotributoSiNoAplica()
+    {
+        OnPropertyChanged(nameof(MostrarOpcionMonotributo));
+
+        if (_emisorSinMonotributo && ReporteSeleccionado == TipoReporteEnum.Monotributo)
+        {
+            ReporteSeleccionado = TipoReporteEnum.Tablero;
+        }
+    }
+
+    /// <summary>Un cambio del monitor que altera lo exportable (cargando, exportando) se refleja en el menú Exportar.</summary>
+    private void AlCambiarElMonitor(object? remitente, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MonitorMonotributoViewModel.EstaCargando)
+            or nameof(MonitorMonotributoViewModel.EstaExportando)
+            or nameof(MonitorMonotributoViewModel.TieneSituacion))
+        {
+            NotificarExportacion();
+        }
+
+        // El encabezado del Tablero gira también mientras el monitor consulta
+        if (e.PropertyName == nameof(MonitorMonotributoViewModel.EstaCargando) && Monotributo is not null)
+        {
+            EstaCargando = Monotributo.EstaCargando || _carga.EnCurso;
+        }
+    }
+
     private void PresentarAvisoMonotributo(SituacionMonotributoDto situacion)
     {
+        // Un emisor que no es Monotributo no tiene monitor: la opción del selector se oculta (MM-25).
+        _emisorSinMonotributo = !situacion.Aplica;
+        OcultarOpcionMonotributoSiNoAplica();
+
         var requiereAtencion = situacion is { Aplica: true, HayEscala: true }
             && (situacion.Nivel >= NivelAlertaMonotributoEnum.Atencion || situacion.EscalaDesactualizada);
 
@@ -515,6 +581,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Monotributo?.Dispose();
         _carga.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -523,6 +590,14 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     {
         MensajeError = null;
         ActualizarPresentacion();
+
+        // El monitor no consulta IReporteService: lo carga (o actualiza) su ViewModel, en la misma fila de accesos a datos.
+        // No espera a la carga inicial: el monitor es independiente de los combos y del tablero.
+        if (value == TipoReporteEnum.Monotributo)
+        {
+            _consultaAutomatica = Monotributo is null ? Task.CompletedTask : Monotributo.ActualizarAsync();
+            return;
+        }
 
         // Una pestaña que nunca se consultó se consulta sola la primera vez; una ya consultada muestra su último resultado.
         // Antes de la carga inicial no se consulta: CargarAsync ya consulta el tablero.
@@ -581,6 +656,12 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         foreach (var tipo in _resultados.Keys.Where(t => t != visible).ToList())
         {
             _resultados.Remove(tipo);
+        }
+
+        // El monitor no tiene filtros ni resultado guardado: no hay nada que consultar.
+        if (visible == TipoReporteEnum.Monotributo)
+        {
+            return;
         }
 
         _consultaAutomatica = ConsultarReporteAsync(visible);
@@ -790,13 +871,42 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- Exportación
 
-    [RelayCommand(CanExecute = nameof(PuedeExportar))]
+    [RelayCommand(CanExecute = nameof(PuedeExportarExcel))]
     public Task ExportarExcelAsync() => ExportarAsync(FormatoExportacionEnum.Excel);
 
-    [RelayCommand(CanExecute = nameof(PuedeExportar))]
-    public Task ExportarPdfAsync() => ExportarAsync(FormatoExportacionEnum.Pdf);
+    /// <summary>
+    /// Con el monitor del monotributo a la vista, el PDF es el del monitor: su ViewModel ya pide la ruta, genera el
+    /// documento y muestra el resultado (MM-20, MM-25).
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(PuedeExportarPdf))]
+    public Task ExportarPdfAsync()
+    {
+        return MostrarMonotributo && Monotributo is not null
+            ? Monotributo.ExportarPdfAsync()
+            : ExportarAsync(FormatoExportacionEnum.Pdf);
+    }
 
     private bool PuedeExportar() => PuedeExportarResultado && !EstaCargando && !EstaExportando;
+
+    // El monitor solo se exporta a PDF (MM-20): con él a la vista, Excel queda deshabilitado.
+    private bool PuedeExportarExcel() => !MostrarMonotributo && PuedeExportar();
+
+    private bool PuedeExportarPdf() => MostrarMonotributo ? PuedeExportarMonitor() : PuedeExportar();
+
+    private bool PuedeExportarMonitor() =>
+        Monotributo is not null && !EstaExportando && Monotributo.ExportarPdfCommand.CanExecute(null);
+
+    /// <summary>Explica por qué "Excel" está deshabilitado con el monitor a la vista; <c>null</c> en los demás reportes.</summary>
+    public string? TooltipExcel => MostrarMonotributo ? "El monitor del monotributo se exporta solo a PDF" : null;
+
+    private void NotificarExportacion()
+    {
+        OnPropertyChanged(nameof(PuedeExportarAhora));
+        OnPropertyChanged(nameof(TooltipExportar));
+        OnPropertyChanged(nameof(TooltipExcel));
+        ExportarExcelCommand.NotifyCanExecuteChanged();
+        ExportarPdfCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>
     /// Exporta el último resultado consultado del reporte visible, que es lo que el Gerente está viendo. Si cambió los
@@ -976,10 +1086,7 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         Resumen = resumen;
 
         OnPropertyChanged(nameof(PuedeExportarResultado));
-        OnPropertyChanged(nameof(PuedeExportarAhora));
-        OnPropertyChanged(nameof(TooltipExportar));
-        ExportarExcelCommand.NotifyCanExecuteChanged();
-        ExportarPdfCommand.NotifyCanExecuteChanged();
+        NotificarExportacion();
     }
 
     private void PresentarTablero(TableroDto? tablero)

@@ -18,7 +18,7 @@ using Retail.Domain.Exceptions;
 namespace Retail.App.ViewModels.Reportes;
 
 /// <summary>
-/// ViewModel de la página Monotributo (IU-16, RF-35): consulta la situación del comercio con
+/// ViewModel del monitor del monotributo (IU-16, RF-35), el séptimo reporte del Tablero (MM-25): consulta la situación del comercio con
 /// <see cref="IMonitorMonotributoService"/> en segundo plano (Ley 4) y la presenta en bloques ya formateados en es-AR:
 /// categoría y nivel, próxima recategorización, gráfico, parámetros y controles complementarios. Cubre los estados
 /// especiales (emisor no monotributista, sin escala, sin perfil) y exporta el resumen a PDF (MM-20).
@@ -43,7 +43,8 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     public const string NotaCobros =
         "ARCA ve las acreditaciones bancarias: si cobrás más de lo que facturás, puede pedirte explicaciones.";
 
-    private readonly CargaSerializada _carga = new();
+    private CargaSerializada _carga = new();
+    private bool _filaPropia = true;
     private readonly IMonitorMonotributoService _servicio;
     private readonly ICurrentUserSession _sesion;
     private readonly IReporteDialogService _dialogos;
@@ -261,13 +262,33 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
         MensajeError = null;
         EstaCargando = true;
 
+        // Operación y no carga reemplazable: con la fila compartida del Tablero, una consulta de otro reporte no debe
+        // cancelar esta (ni al revés), solo esperar su turno sobre el DbContext.
         var idActor = IdActor;
-        await _carga.EjecutarAsync(
+        await _carga.EjecutarOperacionAsync(
             token => Task.Run(() => _servicio.ObtenerSituacionAsync(idActor, token), token),
             Presentar,
             InformarError);
 
-        EstaCargando = _carga.EnCurso;
+        EstaCargando = false;
+    }
+
+    /// <summary>
+    /// Pasa a usar la fila de accesos a datos de la pantalla que lo aloja (el Tablero): el monitor y los reportes comparten
+    /// su DbContext y no pueden consultar al mismo tiempo (H-19). La fila propia se descarta; la ajena no es de este
+    /// ViewModel, así que <see cref="Dispose"/> no la cierra.
+    /// </summary>
+    public void UsarFila(CargaSerializada carga)
+    {
+        ArgumentNullException.ThrowIfNull(carga);
+
+        if (_filaPropia)
+        {
+            _carga.Dispose();
+            _filaPropia = false;
+        }
+
+        _carga = carga;
     }
 
     /// <summary>Lleva al Gerente a Ajustes, donde se cargan el perfil y la escala (estados especiales de la página).</summary>
@@ -276,7 +297,11 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _carga.Dispose();
+        if (_filaPropia)
+        {
+            _carga.Dispose();
+        }
+
         GC.SuppressFinalize(this);
     }
 

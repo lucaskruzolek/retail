@@ -3,7 +3,7 @@
 ### Proyecto: Retail (Sistema ERP & Punto de Venta para Librería)
 **Etapa:** 5 (Presupuestos y ARCA) | **Responsable:** Lucas Kruzolek | **Rama propuesta:** `feat/monitor-monotributo`, que sale de `main` después del merge del PR #89
 **Depende de:** Módulo 5.2 (comprobantes autorizados, `ConfiguracionComercial`), Módulo 5.5 (ventas facturadas y no facturadas), Track 6.4 (patrón de reportes y gráficos)
-**Decisiones:** MM-01 a MM-24 | **Fases:** M0 a M6
+**Decisiones:** MM-01 a MM-25 | **Fases:** M0 a M6
 **Requisitos nuevos (propuestos):** RF-35, IU-16 (RF-34 queda reservado para la consulta del padrón, módulo 5.6) | **Requisitos modificados:** IU-11 (aviso en el tablero), IU de Ajustes
 
 > **Estado del documento:** decisiones MM-01 a MM-24 **aprobadas por el estudiante el 2026-12-01**. La verificación normativa de M0 (escala vigente, calendario, causal de compras, criterio de ingresos) está en la sección 13; donde contradice o matiza una decisión, la fila remite a la resolución de la sección 13.R. El criterio de ingresos (MM-09) sigue pendiente de una consulta única con un contador.
@@ -92,13 +92,14 @@ Los clientes objetivo de Retail son **comercios monotributistas**. Para ellos, e
 | :--- | :--- | :---: | :--- |
 | MM-16 | **Solo lectura y solo Gerente.** Las agregaciones se resuelven en SQL (`GROUP BY` año y mes, `SumAsync`, `AsNoTracking`); `ReglasMonotributo` se aplica en Aplicación sobre esos totales (12 filas, no miles) | Cerrada (2026-12-01) | Ley 8: la base suma y el dominio decide. El servicio de aplicación orquesta: lee los totales y la escala y aplica las reglas |
 | MM-17 | **Aviso de escala desactualizada**: si la escala vigente tiene más de 6 meses, el monitor lo dice y ofrece ir a Ajustes | Cerrada (2026-12-01) | ARCA actualiza en febrero y agosto: una escala vieja subestima los topes y genera falsas alarmas |
-| MM-18 | **Página propia "Monotributo"** (IU-16) en la sección del Tablero, solo Gerente, con: tarjeta principal (categoría declarada, categoría que corresponde, nivel), gráfico de barras de ingresos mensuales con la línea del tope, tabla de parámetros con el limitante resaltado, y tarjetas de coherencia, precio máximo y compras | Cerrada (2026-12-01) | Reutiliza el patrón visual y LiveCharts del Track 6.4 (sin dependencias nuevas) |
-| MM-19 | **Aviso en el tablero (IU-11)**: si el nivel es Atención o peor, una franja con el mensaje y el enlace al monitor | Cerrada (2026-12-01) | El gerente abre el tablero todos los días; el monitor, no |
+| MM-18 | **Página propia "Monotributo"** (IU-16) en la sección del Tablero (modificada por MM-25: hoy es una opción del selector de reportes del Tablero), solo Gerente, con: tarjeta principal (categoría declarada, categoría que corresponde, nivel), gráfico de barras de ingresos mensuales con la línea del tope, tabla de parámetros con el limitante resaltado, y tarjetas de coherencia, precio máximo y compras | Cerrada (2026-12-01) | Reutiliza el patrón visual y LiveCharts del Track 6.4 (sin dependencias nuevas) |
+| MM-19 | **Aviso en el tablero (IU-11)**: si el nivel es Atención o peor, una franja con el mensaje y el enlace al monitor (modificada por MM-25: "Ver monitor" cambia a la opción Monotributo del selector y la franja se oculta mientras esa opción está a la vista) | Cerrada (2026-12-01) | El gerente abre el tablero todos los días; el monitor, no |
 | MM-20 | **Exportar el resumen a PDF** con los totales mensuales, los parámetros y la escala usada | Cerrada (2026-12-01), opcional (última tarea de M5) | Es lo que el gerente lleva a la recategorización en el portal de ARCA o le muestra al contador. Se reutiliza QuestPDF (5.5) |
 | MM-21 | **Las notas de crédito restarán ingresos** cuando existan: la consulta suma por **clase** de comprobante con signo | Cerrada (2026-12-01) | Evita rehacer el monitor cuando llegue el módulo de notas de crédito |
 | MM-22 | **Las ventas no facturadas no cuentan como ingresos** del monitor, pero se muestran aparte ("vendido sin facturar") | Cerrada (2026-12-01) | El monitor mide lo que ARCA ve. Mostrar la diferencia hace visible el riesgo que MM-12 controla |
 | MM-23 | El sistema **no hace la recategorización** ni se conecta con el portal de ARCA: la prepara | Cerrada (2026-12-01) | No existe un servicio web público para recategorizarse, y el trámite debe hacerlo el contribuyente |
 | MM-24 | **Leyenda permanente** en la página: "Estimación basada en los datos de Retail. Verificá los valores de la escala en ARCA." | Cerrada (2026-12-01) | Honestidad del producto: Retail no ve los ingresos que el comercio tenga fuera del sistema |
+| MM-25 | **El monitor se muestra como séptimo reporte del Tablero** (opción **Monotributo** del selector), no como página aparte; la franja del tablero cambia de pestaña. Con la opción a la vista se ocultan los filtros, "Excel" queda deshabilitado (el monitor se exporta solo a PDF, MM-20) y "PDF" exporta el monitor. La opción se oculta si el emisor no es Monotributo; si la consulta falla o no terminó, se muestra. Decisión del estudiante, 2026-12-02 | Cerrada (2026-12-02) | Un solo lugar para los indicadores gerenciales; se elimina la página y la ruta `monotributo` de la navegación. Las siete opciones entran a 760 px con "Ventas" y "Sin mov." (tooltip con el nombre completo) |
 
 ---
 
@@ -234,7 +235,7 @@ Antes de maquetar: [`SISTEMA_DE_DISENO.md`](file:///c:/Users/lucas/Proyectos/ret
 - Pruebas de ViewModel, humo STA y capturas Light/Dark.
 
 ### M5 — UI del monitor y aviso en el tablero
-- Página `MonotributoView` + `MonitorMonotributoViewModel` (IU-16), registrada en `RegistroNavegacion` solo para Gerente.
+- Panel `MonitorMonotributoPanel` + `MonitorMonotributoViewModel` (IU-16), séptimo reporte del Tablero (MM-25; la página `MonotributoView` original se eliminó).
 - Gráfico de barras de ingresos mensuales (LiveCharts) con la línea del tope de la categoría declarada; antes de hacerlo, leer la guía `dataviz`.
 - Franja en `DashboardView` (MM-19).
 - Opcional: exportación a PDF (MM-20).
