@@ -132,4 +132,28 @@ public class ReglasContactoTests
 
         ReglasContacto.NormalizarTelefono(una).Should().Be(una);
     }
+
+    [Theory]
+    [InlineData("+54 9 11 4321-9876", "5491143219876")]
+    [InlineData("  +54 (9) 11.4321.9876 ", "5491143219876")]
+    [InlineData("+12025550123", "12025550123")]
+    public void TelefonoInternacionalParaWhatsApp_ConPrefijoMas_DevuelveDigitosSinMas(string entrada, string esperado)
+    {
+        ReglasContacto.TelefonoInternacionalParaWhatsApp(entrada).Should().Be(esperado);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("011 4555-1234")]
+    [InlineData("011 15 4555-1234")]
+    [InlineData("llamar a la tarde")]
+    [InlineData("+123")]
+    [InlineData("+1234567890123456")]
+    [InlineData("+54 9 11 abcd")]
+    public void TelefonoInternacionalParaWhatsApp_SinFormaInternacionalValida_DevuelveNull(string? entrada)
+    {
+        ReglasContacto.TelefonoInternacionalParaWhatsApp(entrada).Should().BeNull();
+    }
 }

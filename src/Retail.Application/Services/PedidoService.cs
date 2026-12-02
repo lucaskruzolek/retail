@@ -1,6 +1,7 @@
 using FluentValidation;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.Exceptions;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Entities;
@@ -25,6 +26,7 @@ public class PedidoService : IPedidoService
     private readonly IValidator<CambiarCantidadesPedidoDto> _cambiarCantidadesValidator;
     private readonly IValidator<CancelarPedidoDto> _cancelarValidator;
     private readonly IValidator<ConsultaPedidosDto> _consultaValidator;
+    private readonly IGeneradorImagenPedido _generadorImagen;
 
     public PedidoService(
         IRepository<Pedido> pedidos,
@@ -34,7 +36,8 @@ public class PedidoService : IPedidoService
         IValidator<AgregarVariosAlPedidoDto> agregarValidator,
         IValidator<CambiarCantidadesPedidoDto> cambiarCantidadesValidator,
         IValidator<CancelarPedidoDto> cancelarValidator,
-        IValidator<ConsultaPedidosDto> consultaValidator)
+        IValidator<ConsultaPedidosDto> consultaValidator,
+        IGeneradorImagenPedido generadorImagen)
     {
         _pedidos = pedidos ?? throw new ArgumentNullException(nameof(pedidos));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
@@ -44,6 +47,7 @@ public class PedidoService : IPedidoService
         _cambiarCantidadesValidator = cambiarCantidadesValidator ?? throw new ArgumentNullException(nameof(cambiarCantidadesValidator));
         _cancelarValidator = cancelarValidator ?? throw new ArgumentNullException(nameof(cancelarValidator));
         _consultaValidator = consultaValidator ?? throw new ArgumentNullException(nameof(consultaValidator));
+        _generadorImagen = generadorImagen ?? throw new ArgumentNullException(nameof(generadorImagen));
     }
 
     public async Task<ResultadoAgregarAlPedidoDto> AgregarVariosAlPedidoAsync(AgregarVariosAlPedidoDto dto, CancellationToken cancellationToken = default)
@@ -125,6 +129,17 @@ public class PedidoService : IPedidoService
     public Task<PedidoDetalleDto?> ObtenerDetalleAsync(int idPedido, CancellationToken cancellationToken = default)
     {
         return _consultas.ObtenerDetalleAsync(idPedido, cancellationToken);
+    }
+
+    public Task<PedidoParaEnvioDto?> ObtenerParaEnvioAsync(int idPedido, CancellationToken cancellationToken = default)
+    {
+        return _consultas.ObtenerParaEnvioAsync(idPedido, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<byte[]>> GenerarImagenesAsync(PedidoParaEnvioDto pedido, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pedido);
+        return _generadorImagen.GenerarAsync(pedido, cancellationToken);
     }
 
     public Task<IReadOnlyList<PedidoEmitidoDto>> ListarEmitidosAsync(CancellationToken cancellationToken = default)
