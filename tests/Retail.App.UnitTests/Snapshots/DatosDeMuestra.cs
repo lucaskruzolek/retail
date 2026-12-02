@@ -590,4 +590,34 @@ internal static class DatosDeMuestra
 
         return viewModel;
     }
+
+    /// <summary>
+    /// Escala del monotributo de muestra con los valores de ARCA vigentes desde el 01/08/2026 (§13.1 del plan 5.7), para la
+    /// tarjeta de escala de Ajustes. La fecha de vigencia se elige según se quiera mostrar o no el aviso de antigüedad.
+    /// </summary>
+    public static Retail.Application.DTOs.Monotributo.EscalaMonotributoDto EscalaMonotributo(int id, DateOnly vigenteDesde)
+    {
+        return new Retail.Application.DTOs.Monotributo.EscalaMonotributoDto
+        {
+            Id = id,
+            VigenteDesde = vigenteDesde,
+            Fuente = "ARCA, valores de aplicación desde el 1/08/2026 (arca.gob.ar/monotributo/categorias.asp), consultada el 01/12/2026",
+            PrecioUnitarioMaximo = 716840.77m,
+            PorcentajeComprasExclusion = 80m,
+            Categorias =
+            [
+                new('A', 12009410.45m, 30m, 3330m, 2792886.15m),
+                new('B', 17595182.74m, 45m, 5000m, 2792886.15m),
+                new('C', 24670494.31m, 60m, 6700m, 3816944.41m),
+                new('D', 30628651.43m, 85m, 10000m, 3816944.41m),
+                new('E', 36028231.33m, 110m, 13000m, 4841002.66m),
+                new('F', 45151659.41m, 150m, 16500m, 4841002.66m),
+                new('G', 53995798.87m, 200m, 20000m, 5771964.69m),
+                new('H', 81924660.37m, 200m, 20000m, 8378658.45m),
+                new('I', 91699761.90m, 200m, 20000m, 8378658.45m),
+                new('J', 105012519.20m, 200m, 20000m, 8378658.45m),
+                new('K', 126610838.75m, 200m, 20000m, 8378658.45m),
+            ],
+        };
+    }
 }

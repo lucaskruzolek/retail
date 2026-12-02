@@ -3584,6 +3584,60 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void AjustesView_ConEmisorMonotributo_ResuelveLasTarjetasDelMonotributo()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        AjustesView? vista = null;
+
+        var configuracion = Substitute.For<Retail.Application.Interfaces.Services.IConfiguracionComercialService>();
+        configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new Retail.Application.DTOs.Fiscal.DatosFiscalesComercioDto
+        {
+            CondicionFiscalEmisor = Retail.Domain.Enums.CondicionFiscalEmisorEnum.Monotributo,
+            TopeConsumidorFinalAnonimo = 417288m,
+        });
+        configuracion.ObtenerPerfilMonotributoAsync(Arg.Any<CancellationToken>())
+            .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('B', 40m, 4000m, 0m));
+        var escala = Retail.App.UnitTests.Snapshots.DatosDeMuestra.EscalaMonotributo(1, new DateOnly(2026, 8, 1));
+        var escalas = Substitute.For<Retail.Application.Interfaces.Services.IEscalaMonotributoService>();
+        escalas.ObtenerVigenteAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(escala);
+        escalas.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([escala]);
+        var sesion = Substitute.For<Retail.App.Services.ICurrentUserSession>();
+        sesion.EsGerente.Returns(true);
+        sesion.IdUsuario.Returns(1);
+
+        Retail.App.ViewModels.Ajustes.AjustesViewModel? viewModel = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(
+                    Substitute.For<IServicioTema>(),
+                    Substitute.For<IPreferenciasUsuario>(),
+                    configuracionComercial: configuracion,
+                    session: sesion,
+                    escalasMonotributo: escalas);
+                viewModel.CargarAsync().GetAwaiter().GetResult();
+                vista = new AjustesView(viewModel);
+                vista.Measure(new System.Windows.Size(1100, 700));
+                vista.Arrange(new System.Windows.Rect(0, 0, 1100, 700));
+                vista.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de las tarjetas del monotributo debe resolver sus recursos y plantillas");
+        viewModel!.PerfilMonotributo!.Visible.Should().BeTrue();
+        viewModel.EscalaMonotributo!.Filas.Should().HaveCount(11);
+        vista.Should().NotBeNull();
+    }
+
+    [Fact]
     public void AyudaDialog_AlInstanciarse_ResuelveRecursosYLayout()
     {
         // Arrange

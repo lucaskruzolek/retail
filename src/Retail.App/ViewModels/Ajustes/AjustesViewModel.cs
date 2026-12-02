@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Retail.App.Services;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Common;
+using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
 namespace Retail.App.ViewModels.Ajustes;
@@ -35,6 +36,7 @@ public partial class AjustesViewModel : ObservableObject
         IConfiguracionComercialService? configuracionComercial = null,
         ICurrentUserSession? session = null,
         ITerminalService? terminales = null,
+        IEscalaMonotributoService? escalasMonotributo = null,
         ILogger<AjustesViewModel>? logger = null)
     {
         _servicioTema = servicioTema ?? throw new ArgumentNullException(nameof(servicioTema));
@@ -48,7 +50,20 @@ public partial class AjustesViewModel : ObservableObject
         if (configuracionComercial is not null && session is not null)
         {
             DatosFiscales = new DatosFiscalesViewModel(configuracionComercial, session, _logger);
-            DatosFiscales.DatosGuardados += (_, activa) => PuntosVenta?.InformarFacturacion(activa);
+            DatosFiscales.DatosGuardados += async (_, activa) =>
+            {
+                PuntosVenta?.InformarFacturacion(activa);
+
+                // Si el Gerente acaba de pasar el comercio a Monotributo, las tarjetas aparecen sin reiniciar.
+                await ActualizarEmisorMonotributoAsync();
+            };
+
+            // Módulo 5.7: el perfil del monotributo declarado (MM-06) y la escala de categorías (MM-03).
+            PerfilMonotributo = new PerfilMonotributoViewModel(configuracionComercial, session, _logger);
+            if (escalasMonotributo is not null)
+            {
+                EscalaMonotributo = new EscalaMonotributoViewModel(escalasMonotributo, session, _logger);
+            }
         }
 
         if (terminales is not null && session is not null)
@@ -151,6 +166,12 @@ public partial class AjustesViewModel : ObservableObject
     /// <summary>Puntos de venta por terminal. Nulo si no hay servicio de terminales o sesión.</summary>
     public TerminalPuntoVentaViewModel? PuntosVenta { get; }
 
+    /// <summary>Perfil declarado del monotributo (MM-06). Nulo si no hay servicio o sesión; visible solo con emisor Monotributo.</summary>
+    public PerfilMonotributoViewModel? PerfilMonotributo { get; }
+
+    /// <summary>Escala de categorías del monotributo (MM-03). Nulo si no hay servicio; visible solo con emisor Monotributo.</summary>
+    public EscalaMonotributoViewModel? EscalaMonotributo { get; }
+
     public bool MostrarFacturacion => DatosFiscales?.Visible == true;
 
     public bool MostrarPuntosVenta => PuntosVenta?.Visible == true;
@@ -165,12 +186,42 @@ public partial class AjustesViewModel : ObservableObject
         {
             await DatosFiscales.CargarAsync();
             PuntosVenta?.InformarFacturacion(DatosFiscales.FacturacionActiva);
+            await ActualizarEmisorMonotributoAsync();
         }
 
         if (PuntosVenta is not null)
         {
             await PuntosVenta.CargarAsync();
             PuntosVenta.InformarFacturacion(DatosFiscales?.FacturacionActiva ?? false);
+        }
+    }
+
+    /// <summary>
+    /// Muestra u oculta las tarjetas del monotributo según la condición fiscal guardada y las carga cuando pasan a verse
+    /// (así no se pisa lo que el Gerente está editando si el emisor no cambió).
+    /// </summary>
+    private async Task ActualizarEmisorMonotributoAsync()
+    {
+        var esMonotributo = DatosFiscales?.CondicionSeleccionada?.Valor == CondicionFiscalEmisorEnum.Monotributo;
+
+        if (PerfilMonotributo is not null)
+        {
+            var cambio = PerfilMonotributo.EsMonotributo != esMonotributo;
+            PerfilMonotributo.EsMonotributo = esMonotributo;
+            if (cambio)
+            {
+                await PerfilMonotributo.CargarAsync();
+            }
+        }
+
+        if (EscalaMonotributo is not null)
+        {
+            var cambio = EscalaMonotributo.EsMonotributo != esMonotributo;
+            EscalaMonotributo.EsMonotributo = esMonotributo;
+            if (cambio)
+            {
+                await EscalaMonotributo.CargarAsync();
+            }
         }
     }
 

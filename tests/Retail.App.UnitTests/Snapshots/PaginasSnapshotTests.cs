@@ -485,6 +485,60 @@ public class PaginasSnapshotTests
     [Theory]
     [InlineData(TemaPrueba.Claro)]
     [InlineData(TemaPrueba.Oscuro)]
+    public void AjustesView_GerenteMonotributo_GeneraCaptura(TemaPrueba tema)
+    {
+        string[]? rutas = null;
+        var (_, error) = Capturar(tema, carpeta =>
+        {
+            // Un Gerente de un comercio Monotributo ve el perfil declarado y la escala de categorías (Módulo 5.7). La escala
+            // vigente es de febrero: tiene más de seis meses y muestra el aviso de MM-17.
+            var preferencias = Substitute.For<IPreferenciasUsuario>();
+            preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+
+            var configuracion = Substitute.For<IConfiguracionComercialService>();
+            configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
+            configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
+            {
+                CondicionFiscalEmisor = CondicionFiscalEmisorEnum.Monotributo,
+                CuitEmisor = "20301234567",
+                TopeConsumidorFinalAnonimo = 10_000_000m,
+                PoliticaFacturacion = PoliticaFacturacionEnum.SegunMedioDePago,
+            });
+            configuracion.ObtenerPerfilMonotributoAsync(Arg.Any<CancellationToken>())
+                .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('D', 85m, 9500m, 3200000m));
+
+            var vigente = DatosDeMuestra.EscalaMonotributo(2, new DateOnly(2026, 2, 1));
+            var anterior = DatosDeMuestra.EscalaMonotributo(1, new DateOnly(2025, 8, 1));
+            var escalas = Substitute.For<IEscalaMonotributoService>();
+            escalas.ObtenerVigenteAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(vigente);
+            escalas.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(new List<Retail.Application.DTOs.Monotributo.EscalaMonotributoDto> { vigente, anterior });
+
+            var viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(
+                Substitute.For<IServicioTema>(),
+                preferencias,
+                configuracionComercial: configuracion,
+                session: DatosDeMuestraPaginas.Sesion(1, true),
+                escalasMonotributo: escalas);
+            var vista = new AjustesView(viewModel);
+
+            // Con las secciones del Gerente la página es más alta que un pantallazo: se captura por partes.
+            var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Monotributo");
+            rutas = [.. generadas];
+            return generadas[0];
+        });
+
+        error.Should().BeNull("la vista debe poder renderizarse a PNG sin excepciones");
+        rutas.Should().NotBeNull().And.HaveCountGreaterThan(1, "con las tarjetas del monotributo la página es más larga que un pantallazo");
+        foreach (var parte in rutas!)
+        {
+            VerificarCaptura(parte, null);
+        }
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
     public void CajaView_PorTema_GeneraCaptura(TemaPrueba tema)
     {
         var (ruta, error) = Capturar(tema, carpeta =>
