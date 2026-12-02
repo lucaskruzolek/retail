@@ -33,6 +33,7 @@ public class ImportadorCatalogosViewModelTests : IDisposable
     // 2026-10-28 12:00 UTC = 09:00 en Argentina.
     private readonly RelojDePrueba _reloj = new(new DateTimeOffset(2026, 10, 28, 12, 0, 0, TimeSpan.Zero));
 
+    private readonly ITerminoClasificacionService _terminoService = Substitute.For<ITerminoClasificacionService>();
     private readonly ImportadorCatalogosViewModel _sut;
 
     public ImportadorCatalogosViewModelTests()
@@ -83,7 +84,7 @@ public class ImportadorCatalogosViewModelTests : IDisposable
             _navigationService,
             new IncorporarArticulosModalViewModel(
                 Substitute.For<IClasificacionService>(),
-                Substitute.For<ITerminoClasificacionService>(),
+                _terminoService,
                 Substitute.For<IEquivalenciaClasificacionService>(),
                 Substitute.For<IRubroService>(),
                 Substitute.For<ICurrentUserSession>(),
@@ -174,7 +175,11 @@ public class ImportadorCatalogosViewModelTests : IDisposable
 
         // Assert
         await _dialogService.Received(1).AbrirSelectorVinculacionArticuloAsync(item);
-        _sut.MensajeEstado.Should().Contain("vinculado con éxito");
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.Contains("vinculado con éxito")),
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
+        _sut.TieneMensajeEstado.Should().BeFalse();
     }
 
     private static CatalogoProveedorDto ItemDeCatalogo(bool vinculado = false)
@@ -320,7 +325,11 @@ public class ImportadorCatalogosViewModelTests : IDisposable
         await _proveedorService.Received(1).IncorporarArticulosATiendaAsync(
             Arg.Is<IncorporarCatalogoArticulosDto>(d => d.Items.Count == 1),
             Arg.Any<CancellationToken>());
-        _sut.MensajeEstado.Should().StartWith("1 artículo(s) incorporados");
+        _dialogService.Received(1).MostrarAviso(
+            "1 artículo(s) incorporados a la tienda correctamente.",
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
+        _sut.TieneMensajeEstado.Should().BeFalse();
     }
 
     [Fact]
@@ -397,6 +406,133 @@ public class ImportadorCatalogosViewModelTests : IDisposable
         _sut.MensajeError.Should().Be("El código de barras ya existe en la tienda.");
         _sut.TieneMensajeEstado.Should().BeFalse();
         _sut.IsBusy.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task IncorporarSeleccionadosCommand_ConItemsYaVinculados_AlModalSoloEntranLosSinIncorporar()
+    {
+        // Arrange
+        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Prov 1", Cuit = "30-11111111-1" };
+        var yaEnTienda = CrearItemSinIncorporar(41) with { EstaVinculado = true };
+        _dialogService.MostrarIncorporacion(Arg.Any<IncorporarArticulosModalViewModel>()).Returns(false);
+
+        // Act
+        await _sut.IncorporarSeleccionadosCommand.ExecuteAsync(
+            new List<CatalogoProveedorDto> { CrearItemSinIncorporar(40), yaEnTienda });
+
+        // Assert
+        _dialogService.Received(1).MostrarIncorporacion(
+            Arg.Is<IncorporarArticulosModalViewModel>(m => m.Items.Count == 1 && m.Items[0].IdCatalogo == 40));
+    }
+
+    [Fact]
+    public async Task IncorporarSeleccionadosCommand_TodosYaVinculados_InformaYNoAbreElModal()
+    {
+        // Arrange
+        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Prov 1", Cuit = "30-11111111-1" };
+
+        // Act
+        await _sut.IncorporarSeleccionadosCommand.ExecuteAsync(
+            new List<CatalogoProveedorDto> { CrearItemSinIncorporar(40) with { EstaVinculado = true } });
+
+        // Assert
+        _dialogService.DidNotReceive().MostrarIncorporacion(Arg.Any<IncorporarArticulosModalViewModel>());
+        _sut.MensajeError.Should().Be("Los ítems seleccionados ya están en la tienda.");
+    }
+
+    [Fact]
+    public async Task IncorporarItemCommand_ItemSinIncorporar_AbreElModalConEseItemYConfirmaConAviso()
+    {
+        // Arrange
+        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Prov 1", Cuit = "30-11111111-1" };
+        _dialogService.MostrarIncorporacion(Arg.Any<IncorporarArticulosModalViewModel>()).Returns(true);
+        _proveedorService.IncorporarArticulosATiendaAsync(Arg.Any<IncorporarCatalogoArticulosDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ResultadoIncorporacionDto { Incorporados = 1, OmitidosYaVinculados = 0 });
+
+        // Act
+        await _sut.IncorporarItemCommand.ExecuteAsync(CrearItemSinIncorporar(40));
+
+        // Assert
+        _dialogService.Received(1).MostrarIncorporacion(
+            Arg.Is<IncorporarArticulosModalViewModel>(m => m.Items.Count == 1 && m.Items[0].IdCatalogo == 40));
+        _dialogService.Received(1).MostrarAviso(
+            "1 artículo(s) incorporados a la tienda correctamente.",
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task IncorporarItemCommand_ItemYaEnTienda_NoAbreElModal()
+    {
+        // Arrange
+        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Prov 1", Cuit = "30-11111111-1" };
+
+        // Act
+        await _sut.IncorporarItemCommand.ExecuteAsync(CrearItemSinIncorporar(40) with { EstaVinculado = true });
+
+        // Assert
+        _dialogService.DidNotReceive().MostrarIncorporacion(Arg.Any<IncorporarArticulosModalViewModel>());
+    }
+
+    [Fact]
+    public async Task IncorporarSeleccionadosCommand_ConReglasPropuestas_LasAvisaAparteComoInformacion()
+    {
+        // Arrange
+        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Prov 1", Cuit = "30-11111111-1" };
+        _dialogService.MostrarIncorporacion(Arg.Any<IncorporarArticulosModalViewModel>()).Returns(true);
+        _proveedorService.IncorporarArticulosATiendaAsync(Arg.Any<IncorporarCatalogoArticulosDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ResultadoIncorporacionDto { Incorporados = 1, OmitidosYaVinculados = 0 });
+        _terminoService.ListarParesPropuestosAsync(null)
+            .Returns(new List<ParPropuestoDto>
+            {
+                new()
+                {
+                    IdTermino = 1,
+                    Termino = "cuaderno",
+                    SegundaPalabra = "tapa",
+                    IdCategoria = 10,
+                    NombreCategoria = "Cuadernos",
+                    Coincidencias = 3,
+                    Total = 3,
+                    Ejemplos = ["Cuaderno tapa dura"]
+                }
+            });
+
+        // Act
+        await _sut.IncorporarSeleccionadosCommand.ExecuteAsync(new List<CatalogoProveedorDto> { CrearItemSinIncorporar(40) });
+
+        // Assert
+        _dialogService.Received(1).MostrarAviso(
+            Arg.Is<string>(m => m.StartsWith("Hay 1 par propuesto")),
+            TipoAvisoFlotanteEnum.Informacion,
+            Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public void TextoIncorporar_SeleccionMixta_CuentaSoloLosQueNoEstanEnTienda()
+    {
+        // Arrange
+        _sut.ItemsCatalogo.Add(CrearItemSinIncorporar(40) with { EstaSeleccionado = true });
+        _sut.ItemsCatalogo.Add(CrearItemSinIncorporar(41) with { EstaSeleccionado = true, EstaVinculado = true });
+        _sut.ItemsCatalogo.Add(CrearItemSinIncorporar(42));
+
+        // Act & Assert
+        _sut.CantidadSeleccionados.Should().Be(2);
+        _sut.CantidadIncorporables.Should().Be(1);
+        _sut.PuedeIncorporar.Should().BeTrue();
+        _sut.TextoIncorporar.Should().Be("Incorporar a tienda (1)");
+    }
+
+    [Fact]
+    public void TooltipIncorporar_SoloSeleccionadosYaEnTienda_ExplicaPorQueEstaDeshabilitado()
+    {
+        // Arrange
+        _sut.ItemsCatalogo.Add(CrearItemSinIncorporar(41) with { EstaSeleccionado = true, EstaVinculado = true });
+
+        // Act & Assert
+        _sut.PuedeIncorporar.Should().BeFalse();
+        _sut.TextoIncorporar.Should().Be("Incorporar a tienda");
+        _sut.TooltipIncorporar.Should().Be("Los ítems seleccionados ya están en la tienda");
     }
 
     private static CatalogoProveedorDto CrearItemSinIncorporar(int id)
@@ -1104,7 +1240,12 @@ public class ImportadorCatalogosViewModelTests : IDisposable
         await _pedidoService.Received(1).AgregarVariosAlPedidoAsync(
             Arg.Is<AgregarVariosAlPedidoDto>(d => d.Renglones.Count == 2),
             Arg.Any<CancellationToken>());
-        _sut.MensajeEstado.Should().Be("1 artículo(s) incorporados a la tienda correctamente. Se agregó al borrador #12 (Prov 1).");
+        // La incorporación se confirma con su aviso flotante; el aviso de la página queda solo para el pedido.
+        _dialogService.Received(1).MostrarAviso(
+            "1 artículo(s) incorporados a la tienda correctamente.",
+            TipoAvisoFlotanteEnum.Exito,
+            Arg.Any<TimeSpan?>());
+        _sut.MensajeEstado.Should().Be("Se agregó al borrador #12 (Prov 1).");
     }
 
     [Fact]

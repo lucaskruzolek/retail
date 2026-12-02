@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Retail.App.Converters;
 using Retail.App.Services;
 using Retail.Application.DTOs.Clasificacion;
+using Retail.Application.DTOs.Proveedores;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 
@@ -38,6 +39,15 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
 
     [ObservableProperty]
     private decimal _precioVenta;
+
+    /// <summary>
+    /// Unidades que ya hay en el local (inventario inicial); la mercadería que llega con factura va por Compras.
+    /// </summary>
+    [ObservableProperty]
+    private int _stockInicial;
+
+    [ObservableProperty]
+    private int _stockMinimo = ItemIncorporacionArticuloDto.StockMinimoPorDefecto;
 
     /// <summary>
     /// Categoría elegida para el ítem; la sugerencia precarga este valor y la persona puede corregirlo. Empieza en

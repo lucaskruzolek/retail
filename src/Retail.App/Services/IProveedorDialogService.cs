@@ -52,4 +52,10 @@ public interface IProveedorDialogService
     /// incorporación la guarda quien lo abre, con <see cref="IncorporarArticulosModalViewModel.ObtenerDto"/>.
     /// </summary>
     bool MostrarIncorporacion(IncorporarArticulosModalViewModel modal);
+
+    /// <summary>
+    /// Aviso flotante que se oculta solo (<see cref="IAvisoFlotanteService"/>): para confirmar una operación o dar una guía sin
+    /// interrumpir. Los errores y las reglas de negocio rechazadas siguen usando los diálogos modales.
+    /// </summary>
+    void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null);
 }

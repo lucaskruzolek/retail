@@ -73,6 +73,25 @@ public class IncorporarCatalogoArticulosValidatorTests
         _validator.Validate(dto).IsValid.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(-1, 5)]
+    [InlineData(0, -1)]
+    public void Validar_StockNegativo_EsInvalido(int stockInicial, int stockMinimo)
+    {
+        var dto = Dto(new ItemIncorporacionArticuloDto
+        {
+            IdCatalogo = 1,
+            PorcentajeGanancia = 40m,
+            StockInicial = stockInicial,
+            StockMinimo = stockMinimo
+        });
+
+        var resultado = _validator.Validate(dto);
+
+        resultado.IsValid.Should().BeFalse();
+        resultado.Errors.Should().ContainSingle().Which.ErrorMessage.Should().Contain("no puede ser negativo");
+    }
+
     private static IncorporarCatalogoArticulosDto Dto(params ItemIncorporacionArticuloDto[] items)
     {
         return new IncorporarCatalogoArticulosDto { Items = items };

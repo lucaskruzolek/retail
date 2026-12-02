@@ -3,13 +3,13 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Retail.App.ViewModels.Proveedores;
-using Retail.Application.DTOs.Proveedores;
 
 namespace Retail.App.Views.Pages;
 
 /// <summary>
 /// Code-behind de la vista del Catálogo de Proveedores e Importación Masiva (Etapa 2.2).
-/// Conecta el ViewModel por inyección de dependencias, gestiona la selección interactiva de DataGrid y atajos de teclado.
+/// Conecta el ViewModel por inyección de dependencias, evita que el clic en una fila la seleccione (la selección es por
+/// casilla, enlazada al ViewModel) y conecta los atajos de teclado.
 /// </summary>
 public partial class ImportadorCatalogosView : UserControl
 {
@@ -35,41 +35,6 @@ public partial class ImportadorCatalogosView : UserControl
             {
                 binding.Command = ViewModel.ImportarPlanillaCommand;
             }
-        }
-    }
-
-    /// <summary>
-    /// Notifica reactivamente al ViewModel si existen elementos seleccionados para habilitar/deshabilitar el botón de incorporación.
-    /// </summary>
-    private void GrillaCatalogo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (DataContext is ImportadorCatalogosViewModel vm)
-        {
-            vm.TieneItemsSeleccionados = vm.ItemsCatalogo.Any(i => i.EstaSeleccionado) || GrillaCatalogo.SelectedItems.Count > 0;
-        }
-    }
-
-    /// <summary>
-    /// Reenvía los ítems seleccionados en la grilla al comando IncorporarSeleccionadosCommand del ViewModel.
-    /// Prioriza los elementos tildados en las casillas de verificación (checklists) y, si no hay ninguno marcado,
-    /// toma los registros seleccionados en la fila del DataGrid.
-    /// </summary>
-    private void BtnIncorporar_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is ImportadorCatalogosViewModel vm)
-        {
-            var seleccionados = vm.ItemsCatalogo
-                .Where(i => i.EstaSeleccionado)
-                .ToList();
-
-            if (seleccionados.Count == 0)
-            {
-                seleccionados = GrillaCatalogo.SelectedItems
-                    .Cast<CatalogoProveedorDto>()
-                    .ToList();
-            }
-
-            vm.IncorporarSeleccionadosCommand.Execute(seleccionados);
         }
     }
 

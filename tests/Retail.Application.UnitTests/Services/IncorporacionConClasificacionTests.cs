@@ -126,6 +126,32 @@ public class IncorporacionConClasificacionTests
         sinClasificar.OrigenMarca.Should().BeNull();
     }
 
+    [Fact]
+    public async Task Incorporar_ConStockInicialYMinimo_ElArticuloNaceConEsasExistencias()
+    {
+        await IncorporarAsync(new ItemIncorporacionArticuloDto
+        {
+            IdCatalogo = 1,
+            PorcentajeGanancia = 40m,
+            StockInicial = 12,
+            StockMinimo = 3
+        });
+
+        var articulo = _agregados.Single();
+        articulo.StockActual.Should().Be(12);
+        articulo.StockMinimo.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Incorporar_SinIndicarStock_ConservaLosValoresPorDefecto()
+    {
+        await IncorporarAsync(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m });
+
+        var articulo = _agregados.Single();
+        articulo.StockActual.Should().Be(0);
+        articulo.StockMinimo.Should().Be(ItemIncorporacionArticuloDto.StockMinimoPorDefecto);
+    }
+
     private Task<ResultadoIncorporacionDto> IncorporarAsync(params ItemIncorporacionArticuloDto[] items)
     {
         return _servicio.IncorporarArticulosATiendaAsync(new IncorporarCatalogoArticulosDto { Items = items });

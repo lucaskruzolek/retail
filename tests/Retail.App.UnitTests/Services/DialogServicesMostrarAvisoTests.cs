@@ -27,6 +27,9 @@ public class DialogServicesMostrarAvisoTests
             new ClienteDialogService(avisos: avisos).MostrarAviso("texto", tipo, Duracion));
         yield return Caso("Usuario", (avisos, tipo) =>
             new UsuarioDialogService(avisos: avisos).MostrarAviso("texto", tipo, Duracion));
+        yield return Caso("Proveedor", (avisos, tipo) =>
+            new ProveedorDialogService(Substitute.For<IServiceProvider>(), Substitute.For<INavigationService>(), avisos)
+                .MostrarAviso("texto", tipo, Duracion));
         yield return Caso("Lista", (avisos, tipo) =>
             new ListaDialogService(
                 Substitute.For<IListaService>(),
