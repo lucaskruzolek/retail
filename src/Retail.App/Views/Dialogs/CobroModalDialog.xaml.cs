@@ -58,14 +58,6 @@ public partial class CobroModalDialog : FluentWindow
         }
     }
 
-    /// <summary>
-    /// Al entrar al monto (con Enter, Tab o un clic) se selecciona el número: lo que se tipea lo reemplaza.
-    /// </summary>
-    private void OnTxtMontoGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        TxtMonto.SelectAll();
-    }
-
     private void OnTxtMontoPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)

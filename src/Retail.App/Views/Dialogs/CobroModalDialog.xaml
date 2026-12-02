@@ -221,7 +221,6 @@
                                         FontWeight="SemiBold"
                                         MinHeight="{StaticResource ControlHeightLg}"
                                         ToolTip="[Enter] confirma el pago"
-                                        GotKeyboardFocus="OnTxtMontoGotKeyboardFocus"
                                         PreviewKeyDown="OnTxtMontoPreviewKeyDown" />
                         </StackPanel>
 

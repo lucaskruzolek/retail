@@ -43,12 +43,8 @@ public partial class SelectorCantidad : UserControl
 
         Cuadro.TextChanged += AlCambiarTexto;
         Cuadro.PreviewKeyDown += AlPresionarTecla;
-        Cuadro.GotKeyboardFocus += (_, _) =>
-        {
-            _valorAlEntrar = Valor;
-            Cuadro.SelectAll();
-        };
-        Cuadro.PreviewMouseLeftButtonDown += AlPresionarConElMouse;
+        // Seleccionar todo al entrar (teclado o clic) lo hace SeleccionTextoHelper para todos los cuadros.
+        Cuadro.GotKeyboardFocus += (_, _) => _valorAlEntrar = Valor;
         Cuadro.LostKeyboardFocus += (_, _) => EscribirCuadro();
         Cuadro.IsKeyboardFocusedChanged += (_, _) => ActualizarBordeDeFoco();
 
@@ -172,15 +168,6 @@ public partial class SelectorCantidad : UserControl
     /// El primer clic en el número le da el foco y selecciona todo (se escribe encima). Sin esto, dentro de una grilla el
     /// clic lo toma la fila y el número queda sin foco o con el cursor en medio.
     /// </summary>
-    private void AlPresionarConElMouse(object sender, MouseButtonEventArgs e)
-    {
-        if (!Cuadro.IsKeyboardFocusWithin)
-        {
-            Cuadro.Focus();
-            e.Handled = true;
-        }
-    }
-
     /// <summary>
     /// Cada edición llega al valor en el momento: un número fuera de rango se recorta (y el cuadro lo refleja) y un cuadro
     /// vacío vale el mínimo. Así nunca se confirma un valor distinto del que se ve.
