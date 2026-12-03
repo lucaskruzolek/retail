@@ -48,6 +48,9 @@ public partial class App : System.Windows.Application
 
         Log.Information("Iniciando Retail POS");
 
+        // Seleccionar todo el texto al entrar a cualquier cuadro de texto (comportamiento global de la UI).
+        SeleccionTextoHelper.Registrar();
+
         // 2. Conectar manejadores globales de excepciones no controladas (Etapa 0.8)
         DispatcherUnhandledException += App_DispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
