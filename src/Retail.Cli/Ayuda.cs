@@ -28,6 +28,12 @@ internal static class Ayuda
               cifrar-password
                             Pide la contraseña del login de SQL Server y muestra el valor cifrado (DPAPI, solo válido en
                             esta PC) para pegar en %ProgramData%\Retail\appsettings.local.json (BaseDeDatos:PasswordCifrada).
+              actualizar    Busca una versión nueva del producto y la aplica (servidor: migra la base; terminal: espera
+                            al servidor). Lo ejecuta la tarea programada como SYSTEM. Sale con 0 si no hay nada que
+                            hacer o se aplicó, 3 si se posterga (se reintenta) y 1 si falla.
+              actualizar --revertir
+                            Vuelve a la versión instalada anterior (emergencia local; no se registra en la base).
+              version       Muestra la versión del producto. No usa la base: es la prueba de humo del binario nuevo.
               ayuda         Muestra este mensaje.
 
             Instalación nueva: migrar, inicializar, cargar-diccionarios y, opcionalmente, datos-demo.

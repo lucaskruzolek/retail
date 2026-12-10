@@ -69,6 +69,14 @@ internal static class Program
                 return ComandoCifrarPassword.Ejecutar();
             }
 
+            // Prueba de humo del binario recién instalado (Track 6.8): no toca la base ni la configuración, así que también
+            // responde si esa versión no puede arrancar el host. El actualizador lo ejecuta antes de migrar o activar.
+            if (args[0] == "version")
+            {
+                Console.WriteLine(VersionDelProducto.Obtener());
+                return CodigoSalida.Exito;
+            }
+
             // Los argumentos son del comando, no de configuración: no se pasan al host.
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
             {
@@ -95,6 +103,7 @@ internal static class Program
             builder.Services.AddTransient<ComandoCargarDiccionarios>();
             builder.Services.AddTransient<ComandoBackup>();
             builder.Services.AddTransient<ComandoRestaurar>();
+            builder.Services.AddTransient<ComandoActualizar>();
 
             using var host = builder.Build();
             using var scope = host.Services.CreateScope();
@@ -113,6 +122,7 @@ internal static class Program
                 "cargar-diccionarios" => await servicios.GetRequiredService<ComandoCargarDiccionarios>().EjecutarAsync(),
                 "backup" => await servicios.GetRequiredService<ComandoBackup>().EjecutarAsync(),
                 "restaurar" => await servicios.GetRequiredService<ComandoRestaurar>().EjecutarAsync(args[1..]),
+                "actualizar" => await servicios.GetRequiredService<ComandoActualizar>().EjecutarAsync(args[1..]),
                 _ => ComandoDesconocido(args[0])
             };
         }
