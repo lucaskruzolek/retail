@@ -68,9 +68,29 @@ jobs:
         env:
           RETAIL_TEST_SQLSERVER: .\SQLEXPRESS
 
+      - name: Calcular la version del producto desde la etiqueta (AU-14)
+        # Una etiqueta v1.3.0 produce la version 1.3.0 dentro de los binarios (-p:Version=1.3.0). Esa version es la que
+        # Retail.Cli compara contra el manifiesto para decidir si hay algo que instalar. Con workflow_dispatch no hay
+        # etiqueta: se conserva la version de Directory.Build.props y el paquete no se publica como actualizacion.
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+            "numero=$version" >> $env:GITHUB_OUTPUT
+            "argumento=-p:Version=$version" >> $env:GITHUB_OUTPUT
+            Write-Host "Version del producto: $version"
+          }
+          else {
+            "numero=" >> $env:GITHUB_OUTPUT
+            "argumento=" >> $env:GITHUB_OUTPUT
+            Write-Host 'Sin etiqueta: se conserva la version de Directory.Build.props.'
+          }
+
       - name: Publicar ejecutable auto-contenido (Retail.App win-x64)
         run: >
           dotnet publish src/Retail.App/Retail.App.csproj
+          ${{ steps.version.outputs.argumento }}
           --configuration Release
           --runtime win-x64
           --self-contained true
@@ -83,6 +103,7 @@ jobs:
         # operador ejecuta "Retail.Cli migrar" / "inicializar" desde ahi (RF-23).
         run: >
           dotnet publish src/Retail.Cli/Retail.Cli.csproj
+          ${{ steps.version.outputs.argumento }}
           --configuration Release
           --runtime win-x64
           --self-contained true
@@ -90,10 +111,12 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           --output ./publish/Retail-POS
 
-      - name: Incluir los scripts de recuperacion (R-2), de copia automatica (Fase 7) y de despliegue multiterminal (Track 6.7)
+      - name: Incluir los scripts de recuperacion (R-2), de copia automatica (Fase 7), de despliegue multiterminal (Track 6.7) y de actualizacion (Track 6.8)
         # Todos buscan Retail.Cli.exe o sus modulos en su misma carpeta: se copian junto a los ejecutables.
         # registrar-tarea-backup.ps1, crear-login-aplicacion.ps1 y configurar-terminal.ps1 importan RetailPermisos.psm1 desde su misma carpeta.
-        run: Copy-Item scripts/restore-retail.ps1, scripts/registrar-tarea-backup.ps1, scripts/crear-login-aplicacion.ps1, scripts/configurar-terminal.ps1, scripts/RetailPermisos.psm1 ./publish/Retail-POS/
+        # registrar-tarea-actualizacion.ps1 y convertir-instalacion.ps1 (Track 6.8) viajan en el ZIP porque el operador los
+        # ejecuta una vez en cada PC. generar-manifiesto-actualizacion.ps1 NO viaja: es herramienta del workflow.
+        run: Copy-Item scripts/restore-retail.ps1, scripts/registrar-tarea-backup.ps1, scripts/crear-login-aplicacion.ps1, scripts/configurar-terminal.ps1, scripts/RetailPermisos.psm1, scripts/registrar-tarea-actualizacion.ps1, scripts/convertir-instalacion.ps1 ./publish/Retail-POS/
 
       - name: Incluir el sidecar fiscal (node.exe portable y sidecar.bundle.js en la carpeta sidecar)
         # node.exe es el del propio runner (el que setup-node acaba de fijar en 22.21.1): es un ejecutable portable de
@@ -113,16 +136,122 @@ jobs:
       - name: Comprimir paquete distribuible en formato ZIP
         run: Compress-Archive -Path ./publish/Retail-POS/* -DestinationPath ./Retail-POS-win-x64.zip
 
+      - name: Verificar la configuracion de publicacion de actualizaciones (Track 6.8)
+        # Los secretos no se pueden usar dentro de un "if:", asi que se copian a variables de entorno del paso y se
+        # consulta aca. Si falta algo NO se rompe la release de GitHub: se avisa y los pasos de actualizacion se saltean.
+        id: actualizaciones
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          FIRMA_ACTUALIZACIONES_PEM: ${{ secrets.FIRMA_ACTUALIZACIONES_PEM }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+        run: |
+          $faltantes = @('R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'FIRMA_ACTUALIZACIONES_PEM', 'R2_BUCKET') |
+            Where-Object { [string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($_)) }
+          if ($faltantes) {
+            "habilitado=false" >> $env:GITHUB_OUTPUT
+            Write-Host "::notice::Publicacion de actualizaciones omitida: faltan $($faltantes -join ', '). La release de GitHub continua."
+          }
+          else {
+            "habilitado=true" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Generar y firmar el manifiesto de actualizacion (AU-4)
+        # Toda la logica vive en scripts/generar-manifiesto-actualizacion.ps1 para poder probarla igual en una PC local.
+        # Escribe manifiesto.json (UTF-8 sin BOM) y manifiesto.json.sig (ECDSA P-256, 64 bytes) y verifica la firma con la
+        # clave publica derivada de la privada: si algo esta mal falla aca, antes de subir nada al bucket.
+        if: steps.actualizaciones.outputs.habilitado == 'true'
+        shell: pwsh
+        env:
+          FIRMA_ACTUALIZACIONES_PEM: ${{ secrets.FIRMA_ACTUALIZACIONES_PEM }}
+        run: >
+          ./scripts/generar-manifiesto-actualizacion.ps1
+          -Version '${{ steps.version.outputs.numero }}'
+          -Zip ./Retail-POS-win-x64.zip
+          -Repositorio '${{ github.repository }}'
+          -Salida ./manifiesto-publicacion
+
       - name: Crear Release en GitHub y adjuntar instalador
+        # manifiesto.json se adjunta solo para poder auditar que se publico (si el paso anterior se salteo, no existe y
+        # la accion solo avisa que el patron no coincide con ningun archivo).
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: ./Retail-POS-win-x64.zip
+          files: |
+            ./Retail-POS-win-x64.zip
+            ./manifiesto-publicacion/manifiesto.json
           generate_release_notes: true
           draft: false
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar el paquete y el manifiesto del canal piloto en Cloudflare R2 (AU-6, AU-12)
+        # Orden deliberado: primero el ZIP (inmutable), despues la firma y al final el manifiesto. Mientras el manifiesto
+        # viejo siga en el bucket, ninguna PC ve la version nueva, asi que nadie intenta descargar un ZIP incompleto.
+        # Entre subir la firma y subir el manifiesto hay una ventana breve en la que firma y manifiesto no coinciden: la
+        # PC rechaza ese par (la verificacion falla) y lo reintenta en su proxima ejecucion, ya con ambos al dia.
+        # Este paso va despues de la release: si R2 falla, la release de GitHub ya quedo publicada y se puede relanzar.
+        # El canal se cachea en el borde de Cloudflare hasta 1 h (AU-17): tras subir el manifiesto se purgan sus dos URL
+        # para que las PC vean la version nueva sin esperar. La purga no es critica: si falla solo se avisa.
+        if: steps.actualizaciones.outputs.habilitado == 'true'
+        shell: pwsh
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # Las versiones recientes del aws CLI agregan sumas de verificacion que R2 no siempre acepta.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          VERSION: ${{ steps.version.outputs.numero }}
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          ACTUALIZACIONES_URL_BASE: ${{ vars.ACTUALIZACIONES_URL_BASE }}
+        run: |
+          $clave = "paquetes/$env:VERSION/Retail-POS-win-x64.zip"
+
+          # Una version publicada es inmutable: si el ZIP ya esta, no se reescribe (head-object responde 404 si no existe).
+          $ErrorActionPreference = 'Continue'
+          $respuesta = aws s3api head-object --bucket $env:R2_BUCKET --key $clave --endpoint-url $env:R2_ENDPOINT 2>&1 | Out-String
+          $codigo = $LASTEXITCODE
+          $ErrorActionPreference = 'Stop'
+          if ($codigo -eq 0) { throw "El paquete $clave ya existe en el bucket: una version publicada es inmutable. Use una version nueva." }
+          if ($respuesta -notmatch '404|Not Found') { throw "No se pudo consultar $clave en el bucket: $respuesta" }
+
+          aws s3 cp ./Retail-POS-win-x64.zip "s3://$env:R2_BUCKET/$clave" --endpoint-url $env:R2_ENDPOINT --cache-control "public, max-age=31536000, immutable" --content-type application/zip
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo la subida del ZIP.' }
+
+          aws s3 cp ./manifiesto-publicacion/manifiesto.json.sig "s3://$env:R2_BUCKET/canales/piloto/manifiesto.json.sig" --endpoint-url $env:R2_ENDPOINT --cache-control "public, max-age=3600" --content-type application/octet-stream
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo la subida de la firma.' }
+
+          aws s3 cp ./manifiesto-publicacion/manifiesto.json "s3://$env:R2_BUCKET/canales/piloto/manifiesto.json" --endpoint-url $env:R2_ENDPOINT --cache-control "public, max-age=3600" --content-type application/json
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo la subida del manifiesto.' }
+
+          # Purga puntual de la caché del borde (el canal se cachea hasta 1 h): solo estas dos URL. Nunca purge_everything:
+          # la zona se comparte con otras aplicaciones en produccion. Si falla, no se corta el paso: la subida ya se hizo,
+          # la caché vence sola en <= 1 h y un par manifiesto/firma desfasado lo rechaza la verificacion de la firma.
+          if ([string]::IsNullOrWhiteSpace($env:CLOUDFLARE_PURGE_TOKEN) -or [string]::IsNullOrWhiteSpace($env:CLOUDFLARE_ZONE_ID) -or [string]::IsNullOrWhiteSpace($env:ACTUALIZACIONES_URL_BASE)) {
+            Write-Host '::warning::No se purgo la cache de Cloudflare (falta CLOUDFLARE_PURGE_TOKEN, CLOUDFLARE_ZONE_ID o ACTUALIZACIONES_URL_BASE). La version nueva sera visible en las PC en <= 1 h.'
+          }
+          else {
+            try {
+              $urlManifiesto = $env:ACTUALIZACIONES_URL_BASE.TrimEnd('/') + '/canales/piloto/manifiesto.json'
+              $urlFirma = $urlManifiesto + '.sig'
+              $purga = Invoke-RestMethod -Method Post -Uri "https://api.cloudflare.com/client/v4/zones/$env:CLOUDFLARE_ZONE_ID/purge_cache" -Headers @{ Authorization = "Bearer $env:CLOUDFLARE_PURGE_TOKEN" } -ContentType 'application/json' -Body (@{ files = @($urlManifiesto, $urlFirma) } | ConvertTo-Json)
+              if (-not $purga.success) { throw 'Cloudflare respondio success=false.' }
+              Write-Host "Cache de Cloudflare purgada para el canal piloto."
+            }
+            catch {
+              Write-Host "::warning::Fallo la purga de la cache de Cloudflare: $($_.Exception.Message). La version nueva sera visible en las PC en <= 1 h."
+            }
+          }
+
+          Write-Host "Version $env:VERSION publicada en el canal piloto. Para llevarla a estable: workflow 'Promover version a estable'."
 
       - name: Guardar artefacto de compilacion (Para workflow_dispatch manual)
         if: "!startsWith(github.ref, 'refs/tags/')"

@@ -1,0 +1,86 @@
+name: Promover version a estable (Track 6.8)
+
+# Promover es copiar, tal cual, el manifiesto firmado del canal piloto al canal estable (AU-6). No se recompila ni se
+# vuelve a firmar: lo que se probo en piloto es exactamente lo que se instala en el comercio (mismos bytes). Por eso el
+# canal no forma parte del contenido firmado.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version a promover, sin la v (ej. 1.3.0). Debe ser la que esta hoy en el canal piloto.'
+        required: true
+        type: string
+
+# Este workflow no toca el repositorio ni la release: solo lee/escribe en el bucket con las credenciales de R2.
+permissions:
+  contents: read
+
+jobs:
+  promover:
+    name: Copiar manifiesto y firma de piloto a estable
+    runs-on: windows-latest
+
+    steps:
+      - name: Promover el manifiesto firmado
+        shell: pwsh
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # Las versiones recientes del aws CLI agregan sumas de verificacion que R2 no siempre acepta.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          VERSION: ${{ inputs.version }}
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          ACTUALIZACIONES_URL_BASE: ${{ vars.ACTUALIZACIONES_URL_BASE }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:R2_BUCKET) -or $env:R2_ENDPOINT -eq 'https://.r2.cloudflarestorage.com') {
+            throw 'Falta configurar R2_ACCOUNT_ID (secreto) o R2_BUCKET (variable del repositorio).'
+          }
+          # El valor del input viaja por una variable de entorno (no dentro del script) y se valida antes de usarlo.
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$') { throw "Version invalida (se esperaba 1.3.0, sin la 'v'): $env:VERSION" }
+
+          New-Item -ItemType Directory -Force -Path ./promocion | Out-Null
+
+          aws s3 cp "s3://$env:R2_BUCKET/canales/piloto/manifiesto.json" ./promocion/manifiesto.json --endpoint-url $env:R2_ENDPOINT
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo descargar el manifiesto del canal piloto.' }
+          aws s3 cp "s3://$env:R2_BUCKET/canales/piloto/manifiesto.json.sig" ./promocion/manifiesto.json.sig --endpoint-url $env:R2_ENDPOINT
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo descargar la firma del canal piloto.' }
+
+          # Evita promover por error otra version: el manifiesto de piloto debe ser el de la version pedida.
+          $manifiesto = Get-Content ./promocion/manifiesto.json -Raw | ConvertFrom-Json
+          if ($manifiesto.version -ne $env:VERSION) {
+            throw "El canal piloto tiene la version $($manifiesto.version), no la $env:VERSION. No se promovio nada."
+          }
+
+          # Se sube con los mismos bytes que se descargaron (la firma cubre los bytes exactos del manifiesto). Primero la
+          # firma y despues el manifiesto, igual que en release.yml. El canal se cachea en el borde de Cloudflare hasta 1 h
+          # (AU-17): por eso, al final, se purgan las dos URL para que las PC vean el cambio sin esperar.
+          aws s3 cp ./promocion/manifiesto.json.sig "s3://$env:R2_BUCKET/canales/estable/manifiesto.json.sig" --endpoint-url $env:R2_ENDPOINT --cache-control "public, max-age=3600" --content-type application/octet-stream
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo la subida de la firma a estable.' }
+          aws s3 cp ./promocion/manifiesto.json "s3://$env:R2_BUCKET/canales/estable/manifiesto.json" --endpoint-url $env:R2_ENDPOINT --cache-control "public, max-age=3600" --content-type application/json
+          if ($LASTEXITCODE -ne 0) { throw 'Fallo la subida del manifiesto a estable.' }
+
+          # Purga puntual de la caché del borde (el canal se cachea hasta 1 h): solo estas dos URL. Nunca purge_everything:
+          # la zona se comparte con otras aplicaciones en produccion. Si falla, no se corta el paso: la subida ya se hizo,
+          # la caché vence sola en <= 1 h y un par manifiesto/firma desfasado lo rechaza la verificacion de la firma.
+          if ([string]::IsNullOrWhiteSpace($env:CLOUDFLARE_PURGE_TOKEN) -or [string]::IsNullOrWhiteSpace($env:CLOUDFLARE_ZONE_ID) -or [string]::IsNullOrWhiteSpace($env:ACTUALIZACIONES_URL_BASE)) {
+            Write-Host '::warning::No se purgo la cache de Cloudflare (falta CLOUDFLARE_PURGE_TOKEN, CLOUDFLARE_ZONE_ID o ACTUALIZACIONES_URL_BASE). La version nueva sera visible en las PC en <= 1 h.'
+          }
+          else {
+            try {
+              $urlManifiesto = $env:ACTUALIZACIONES_URL_BASE.TrimEnd('/') + '/canales/estable/manifiesto.json'
+              $urlFirma = $urlManifiesto + '.sig'
+              $purga = Invoke-RestMethod -Method Post -Uri "https://api.cloudflare.com/client/v4/zones/$env:CLOUDFLARE_ZONE_ID/purge_cache" -Headers @{ Authorization = "Bearer $env:CLOUDFLARE_PURGE_TOKEN" } -ContentType 'application/json' -Body (@{ files = @($urlManifiesto, $urlFirma) } | ConvertTo-Json)
+              if (-not $purga.success) { throw 'Cloudflare respondio success=false.' }
+              Write-Host "Cache de Cloudflare purgada para el canal estable."
+            }
+            catch {
+              Write-Host "::warning::Fallo la purga de la cache de Cloudflare: $($_.Exception.Message). La version nueva sera visible en las PC en <= 1 h."
+            }
+          }
+
+          Write-Host "Version $env:VERSION promovida al canal estable."
