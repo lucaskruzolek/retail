@@ -548,6 +548,74 @@ public class PaginasSnapshotTests
     [Theory]
     [InlineData(TemaPrueba.Claro)]
     [InlineData(TemaPrueba.Oscuro)]
+    public void AjustesView_GerenteActualizaciones_GeneraCaptura(TemaPrueba tema)
+    {
+        string[]? rutas = null;
+        var (_, error) = Capturar(tema, carpeta =>
+        {
+            // Un Gerente ve la tarjeta Actualizaciones (Track 6.8): hay una versión nueva por aprobar y el historial trae un
+            // registro de cada estado.
+            var viewModel = CrearAjustesConActualizaciones(tema, DatosDeMuestraActualizaciones.VersionNueva(), DatosDeMuestraActualizaciones.Historial(conPendiente: false));
+            var vista = new AjustesView(viewModel);
+
+            var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Actualizaciones");
+            rutas = [.. generadas];
+            return generadas[0];
+        });
+
+        error.Should().BeNull("la vista debe poder renderizarse a PNG sin excepciones");
+        foreach (var parte in rutas!)
+        {
+            VerificarCaptura(parte, null);
+        }
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void AjustesView_GerenteActualizacionPendiente_GeneraCaptura(TemaPrueba tema)
+    {
+        string[]? rutas = null;
+        var (_, error) = Capturar(tema, carpeta =>
+        {
+            // Con una aprobación pendiente la tarjeta la destaca, con su botón Cancelar, y oculta las acciones de aprobar.
+            var viewModel = CrearAjustesConActualizaciones(tema, DatosDeMuestraActualizaciones.VersionNueva(), DatosDeMuestraActualizaciones.Historial(conPendiente: true));
+            var vista = new AjustesView(viewModel);
+
+            var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_ActualizacionPendiente");
+            rutas = [.. generadas];
+            return generadas[0];
+        });
+
+        error.Should().BeNull("la vista debe poder renderizarse a PNG sin excepciones");
+        foreach (var parte in rutas!)
+        {
+            VerificarCaptura(parte, null);
+        }
+    }
+
+    private static Retail.App.ViewModels.Ajustes.AjustesViewModel CrearAjustesConActualizaciones(
+        TemaPrueba tema,
+        Retail.Application.DTOs.Actualizaciones.ActualizacionDisponibleDto disponible,
+        IReadOnlyList<Retail.Application.DTOs.Actualizaciones.RegistroActualizacionDto> historial)
+    {
+        var preferencias = Substitute.For<IPreferenciasUsuario>();
+        preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+
+        var actualizaciones = Substitute.For<IActualizacionService>();
+        actualizaciones.ConsultarAsync(Arg.Any<CancellationToken>()).Returns(disponible);
+        actualizaciones.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(historial);
+
+        return new Retail.App.ViewModels.Ajustes.AjustesViewModel(
+            Substitute.For<IServicioTema>(),
+            preferencias,
+            session: DatosDeMuestraPaginas.Sesion(1, true),
+            actualizaciones: actualizaciones);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
     public void CajaView_PorTema_GeneraCaptura(TemaPrueba tema)
     {
         var (ruta, error) = Capturar(tema, carpeta =>

@@ -37,6 +37,9 @@ public partial class AjustesViewModel : ObservableObject
         ICurrentUserSession? session = null,
         ITerminalService? terminales = null,
         IEscalaMonotributoService? escalasMonotributo = null,
+        IActualizacionService? actualizaciones = null,
+        IActualizacionDialogService? dialogosActualizacion = null,
+        TimeProvider? reloj = null,
         ILogger<AjustesViewModel>? logger = null)
     {
         _servicioTema = servicioTema ?? throw new ArgumentNullException(nameof(servicioTema));
@@ -69,6 +72,17 @@ public partial class AjustesViewModel : ObservableObject
         if (terminales is not null && session is not null)
         {
             PuntosVenta = new TerminalPuntoVentaViewModel(terminales, session, _logger);
+        }
+
+        // Actualizaciones automáticas (Track 6.8): solo existe si hay servicio (la función puede no estar configurada) y sesión.
+        if (actualizaciones is not null && session is not null)
+        {
+            Actualizaciones = new ActualizacionesViewModel(
+                actualizaciones,
+                session,
+                dialogosActualizacion ?? new ActualizacionDialogService(),
+                reloj,
+                _logger);
         }
 
         // Se asigna el campo (no la propiedad) para no volver a aplicar ni guardar el tema que ya está vigente.
@@ -172,6 +186,9 @@ public partial class AjustesViewModel : ObservableObject
     /// <summary>Escala de categorías del monotributo (MM-03). Nulo si no hay servicio; visible solo con emisor Monotributo.</summary>
     public EscalaMonotributoViewModel? EscalaMonotributo { get; }
 
+    /// <summary>Versión instalada y actualización aprobable (AU-9). Nulo si no hay servicio o sesión; visible solo para el Gerente.</summary>
+    public ActualizacionesViewModel? Actualizaciones { get; }
+
     public bool MostrarFacturacion => DatosFiscales?.Visible == true;
 
     public bool MostrarPuntosVenta => PuntosVenta?.Visible == true;
@@ -193,6 +210,11 @@ public partial class AjustesViewModel : ObservableObject
         {
             await PuntosVenta.CargarAsync();
             PuntosVenta.InformarFacturacion(DatosFiscales?.FacturacionActiva ?? false);
+        }
+
+        if (Actualizaciones is not null)
+        {
+            await Actualizaciones.CargarAsync();
         }
     }
 
