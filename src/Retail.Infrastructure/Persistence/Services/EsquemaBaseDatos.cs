@@ -72,4 +72,12 @@ public class EsquemaBaseDatos : IEsquemaBaseDatos
 
         return existe == 1;
     }
+
+    public async Task<bool> MigracionAplicadaAsync(string idMigracion, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idMigracion);
+
+        var aplicadas = await _context.Database.GetAppliedMigrationsAsync(cancellationToken);
+        return aplicadas.Contains(idMigracion, StringComparer.Ordinal);
+    }
 }

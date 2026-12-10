@@ -9,6 +9,11 @@
     <InternalsVisibleTo Include="Retail.Infrastructure.IntegrationTests" />
   </ItemGroup>
 
+  <!-- Clave pública ECDSA con la que se verifica la firma del manifiesto de actualizaciones (AU-4). La privada nunca se versiona. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Actualizaciones\clave-publica-actualizaciones.pem" LogicalName="Retail.Infrastructure.Actualizaciones.clave-publica-actualizaciones.pem" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Retail.Application\Retail.Application.csproj" />
   </ItemGroup>
