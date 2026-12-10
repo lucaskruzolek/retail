@@ -60,4 +60,26 @@ public class DependencyInjectionTests
 
         services.Should().Contain(d => d.ServiceType == typeof(Retail.Application.Interfaces.Services.IAdministracionSistemaService));
     }
+
+    [Fact]
+    public void AddApplicationServices_RegistraElServicioDeActualizacionesPeroNoElAgente()
+    {
+        var services = new ServiceCollection();
+
+        services.AddApplicationServices();
+
+        services.Should().Contain(d => d.ServiceType == typeof(Retail.Application.Services.LectorManifiesto));
+        services.Should().Contain(d => d.ServiceType == typeof(Retail.Application.Interfaces.Services.IActualizacionService));
+        services.Should().NotContain(d => d.ServiceType == typeof(Retail.Application.Interfaces.Services.IAgenteActualizacion));
+    }
+
+    [Fact]
+    public void AddAdministracionSistema_RegistraElAgenteDeActualizacion()
+    {
+        var services = new ServiceCollection();
+
+        services.AddAdministracionSistema();
+
+        services.Should().Contain(d => d.ServiceType == typeof(Retail.Application.Interfaces.Services.IAgenteActualizacion));
+    }
 }
