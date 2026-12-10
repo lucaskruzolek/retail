@@ -185,7 +185,8 @@ jobs:
             ./manifiesto-publicacion/manifiesto.json
           generate_release_notes: true
           draft: false
-          prerelease: false
+          # Una etiqueta con guion (v1.0.0-rc.1) es una version preliminar: no queda como "Latest".
+          prerelease: ${{ contains(github.ref_name, '-') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
