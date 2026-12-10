@@ -57,17 +57,19 @@ scripts, antes escriba en esa misma ventana: `Set-ExecutionPolicy -Scope Process
 flowchart TD
     subgraph S["PC servidor (una sola vez)"]
         S1["1. Instalar SQL Server Express"] --> S2["2. Habilitar TCP/IP y abrir el puerto 1433"]
-        S2 --> S3["3. Descomprimir el ZIP en Archivos de programa"]
+        S2 --> S3["3. Descomprimir el ZIP y convertir-instalacion.ps1"]
         S3 --> S4["4. Retail.Cli migrar e inicializar"]
         S4 --> S5["5. crear-login-aplicacion.ps1"]
         S5 --> S6["6. configurar-terminal.ps1 -ConexionMantenimiento"]
         S6 --> S7["7. Instalar arcasdk y abrir el puerto 8080"]
         S7 --> S8["8. registrar-tarea-backup.ps1"]
+        S8 --> S9["9. registrar-tarea-actualizacion.ps1"]
     end
     subgraph T["Cada terminal"]
-        T1["1. Descomprimir el ZIP"] --> T2["2. configurar-terminal.ps1"]
-        T2 --> T3["3. Abrir Retail POS"]
-        T3 --> T4["4. Un Gerente activa la PC"]
+        T1["1. Descomprimir el ZIP y convertir-instalacion.ps1"] --> T2["2. configurar-terminal.ps1"]
+        T2 --> T3["3. registrar-tarea-actualizacion.ps1"]
+        T3 --> T4["4. Abrir Retail POS"]
+        T4 --> T5["5. Un Gerente activa la PC"]
     end
     S --> T
 ```
@@ -107,19 +109,35 @@ dinámicos TCP* y poner `1433` en *Puerto TCP*; reiniciar el servicio.
 Comprobación (desde la propia PC servidor): `Test-NetConnection -ComputerName localhost -Port 1433` debe decir
 `TcpTestSucceeded : True`.
 
-### 4.3 Descomprimir la aplicación
+### 4.3 Descomprimir la aplicación y convertir la instalación
 
 Descomprima el ZIP en `C:\Program Files\Retail POS` **como administrador** (clic derecho en PowerShell > Ejecutar como
-administrador, y luego `Expand-Archive`):
+administrador, y luego `Expand-Archive`). Después ejecute `convertir-instalacion.ps1`, que acomoda los archivos para que la
+aplicación se pueda actualizar sola:
 
 ```powershell
 Expand-Archive -Path "$env:USERPROFILE\Downloads\Retail-POS-win-x64.zip" -DestinationPath "C:\Program Files\Retail POS" -Force
 cd "C:\Program Files\Retail POS"
+.\convertir-instalacion.ps1
+cd "C:\Program Files\Retail POS\actual"
 ```
 
-Debe ser una carpeta que solo los administradores puedan modificar: la tarea de copias corre con máximos privilegios y el
-script de la tarea se niega a seguir si cualquiera puede cambiar los archivos. Los pasos siguientes se ejecutan desde esa
-carpeta.
+La conversión mueve todo el contenido del ZIP a `versiones\<versión>\` (por ejemplo `versiones\1.3.0\`), crea la carpeta
+`descargas\` y el enlace `actual`, que apunta a la versión vigente. **De ahí en adelante, la aplicación y los scripts se
+ejecutan siempre desde `C:\Program Files\Retail POS\actual`**: el acceso directo «Retail POS» que el script crea en el
+Escritorio y en el Menú Inicio ya apunta ahí. Si algo falla a mitad de camino, el script deja la instalación como estaba.
+Volver a ejecutarlo es seguro: si ya está convertida, lo avisa y no hace nada.
+
+```text
+C:\Program Files\Retail POS\
+├── versiones\1.3.0\   Retail.App.exe, Retail.Cli.exe, scripts, ...
+├── descargas\         ZIP en curso (lo usa la tarea de actualización)
+└── actual  ─────────► versiones\1.3.0
+```
+
+Debe ser una carpeta que solo los administradores puedan modificar: las tareas programadas corren con máximos privilegios y
+los scripts se niegan a seguir si cualquiera puede cambiar los archivos. El script también se niega si Retail POS (o la
+herramienta o el servicio de facturación) está en ejecución. Los pasos siguientes se ejecutan desde `actual`.
 
 ### 4.4 Crear la base y el primer Gerente
 
@@ -187,12 +205,28 @@ Crea la tarea «Retail POS - Copia de seguridad diaria» (todos los días a las 
 encenderla). Solo funciona en la PC servidor: si lo ejecuta en una terminal se niega y le indica qué hacer. Detalles en la
 guía de copias de seguridad del manual.
 
+### 4.9 Registrar la actualización automática
+
+```powershell
+.\registrar-tarea-actualizacion.ps1 -Canal estable
+```
+
+Crea la tarea «Retail - Actualización automática»: corre como `SYSTEM`, al iniciar Windows (con 2 minutos de demora) y
+**cada 15 minutos en el servidor** (cada 60 en las terminales), y ejecuta `Retail.Cli actualizar` desde `actual`. Si no
+hay una versión nueva no hace nada. `-Canal` escribe `Actualizaciones:Canal` en `C:\ProgramData\Retail\appsettings.local.json`
+(sin tocar el resto del archivo): use **`estable`** en las PC del local y `piloto` solo en la PC de desarrollo. Ese archivo
+lo crea `configurar-terminal.ps1`, que por eso va antes.
+
+En el servidor, el script además le da a la cuenta `SYSTEM` el rol `db_owner` **solo sobre la base de Retail** (nunca
+`sysadmin`): la tarea necesita migrar la base al instalar una versión nueva. Las terminales no reciben permisos de SQL Server.
+Para quitar la tarea: `.\registrar-tarea-actualizacion.ps1 -Quitar` (no revierte esos permisos).
+
 ## 5. Cada terminal
 
-1. **Descomprima el ZIP** en `C:\Program Files\Retail POS`, igual que en el servidor (paso 4.3). No ejecute `migrar`,
-   `inicializar` ni el registro de la tarea: eso es solo del servidor.
-2. **Configure la PC.** En PowerShell como administrador, en esa carpeta (reemplace `PCSERVIDOR` por el nombre de la PC
-   servidor):
+1. **Descomprima el ZIP y convierta la instalación**, igual que en el servidor (paso 4.3). No ejecute `migrar`,
+   `inicializar` ni el registro de la copia de seguridad: eso es solo del servidor.
+2. **Configure la PC.** En PowerShell como administrador, en `C:\Program Files\Retail POS\actual` (reemplace `PCSERVIDOR`
+   por el nombre de la PC servidor):
 
    ```powershell
    .\configurar-terminal.ps1 -Servidor "PCSERVIDOR,1433" -ProbarConexion
@@ -201,31 +235,115 @@ guía de copias de seguridad del manual.
    Pide la contraseña de la aplicación. Si la prueba de conexión dice «correcta», está lista. Usa el puerto 1433 directo
    (`PCSERVIDOR,1433`) para no depender del servicio *SQL Server Browser*; la dirección de facturación queda en
    `http://PCSERVIDOR:8080`. Si en el servidor usó otro puerto de facturación, agregue `-UrlFiscal "http://PCSERVIDOR:PUERTO"`.
-3. **Abra Retail POS** (`Retail.App.exe`; puede crear un acceso directo en el escritorio).
-4. **Un Gerente activa la PC.** En el primer arranque, la aplicación avisa que la PC no está activada como terminal. Un
+3. **Registre la actualización automática** (paso 4.9; en una terminal no toca SQL Server):
+
+   ```powershell
+   .\registrar-tarea-actualizacion.ps1 -Canal estable
+   ```
+
+4. **Abra Retail POS** con el acceso directo «Retail POS» del Escritorio (abre `actual\Retail.App.exe`).
+5. **Un Gerente activa la PC.** En el primer arranque, la aplicación avisa que la PC no está activada como terminal. Un
    Gerente inicia sesión en esa PC y, en la ventana «Activar esta PC», elige si es una terminal nueva o reemplaza a una
    existente. Desde ese momento cualquier usuario puede iniciar sesión.
 
 ## 6. Actualizar la aplicación
 
-Cuando haya una versión nueva:
+### 6.1 Cómo funciona la actualización automática
 
-1. Pida que **cierren Retail POS en todas las PC** (idealmente fuera del horario de venta).
-2. En **cada PC** (servidor y terminales), descomprima el ZIP nuevo sobre `C:\Program Files\Retail POS` como administrador
-   (`Expand-Archive ... -Force`). **La configuración de la PC no se pierde**: vive en `C:\ProgramData\Retail`, fuera de esa
-   carpeta, y el ZIP nunca la toca. No hace falta volver a ejecutar `configurar-terminal.ps1`.
-3. En la **PC servidor**, actualice la base. `migrar` cambia la estructura, y el login `retail_app` a propósito no tiene
-   permiso para eso. No hace falta hacer nada especial: en la PC servidor `Retail.Cli` usa la **conexión de
-   mantenimiento** (la que escribió `configurar-terminal.ps1 -ConexionMantenimiento`, con su usuario de Windows):
+Cuando se publica una versión nueva, **no hay que descomprimir nada a mano**. Cada PC tiene la tarea «Retail - Actualización
+automática» (paso 4.9) que consulta, con el canal de esa PC, si hay una versión nueva firmada. El orden es siempre el mismo:
+primero el servidor, después las terminales.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant G as Gerente (Ajustes)
+    participant S as Tarea del servidor (cada 15 min)
+    participant DB as Base de datos
+    participant T as Tareas de las terminales (cada 60 min)
+
+    S->>S: detecta una versión nueva y la registra como «disponible»
+    G->>DB: aprueba: «esta noche a las HH:MM» o «ahora»
+    S->>DB: ¿aprobada y sin sesiones abiertas?
+    S->>S: descarga, verifica la firma y el SHA-256, instala en versiones\X
+    S->>DB: copia de seguridad, migra la base y cambia «actual»
+    T->>DB: ¿la base ya tiene la migración de la versión nueva?
+    T->>T: sí, y Retail POS cerrado: descarga, verifica y cambia «actual»
+```
+
+1. **El servidor primero.** En el canal `estable` la actualización del servidor necesita la aprobación de un Gerente:
+   en **Ajustes → Actualizaciones** aparece la versión disponible y se elige «esta noche a las HH:MM» o «ahora». Con
+   «ahora» la aplicación avisa del mantenimiento a las otras cajas y bloquea los cobros, pero **no cierra ninguna sesión**:
+   la tarea aplica la versión en cuanto no queda ninguna sesión abierta (revisa cada 15 minutos). Pida que cierren Retail POS
+   en todas las PC.
+2. **Las terminales después.** Cada terminal se actualiza sola, sin aprobación, pero solo cuando la base ya tiene la
+   migración que exige la versión nueva (es decir, cuando el servidor ya terminó) y Retail POS está cerrado en esa PC. Si el
+   servidor todavía no terminó, la terminal espera y vuelve a intentar a la hora siguiente. No hace falta tocar nada.
+
+### 6.2 Dónde ver el resultado
+
+* **Historial:** Retail POS → **Ajustes → Actualizaciones** muestra cada actualización con su estado (`Aprobada`,
+  `Aplicada`, `Fallida`, `Cancelada`), quién la aprobó, cuándo y el detalle.
+* **Registros de la tarea:** la tarea corre como `SYSTEM`, así que sus registros no están en la carpeta de ningún usuario sino en
+  `C:\Windows\System32\config\systemprofile\AppData\Local\Retail POS\logs` (se abren como administrador). Los de la aplicación de
+  cada usuario están en `%LOCALAPPDATA%\Retail POS\logs`.
+* **Estado de la tarea:** `Get-ScheduledTaskInfo -TaskName "Retail - Actualización automática"`. `LastTaskResult` 0 es éxito o «sin
+  novedades»; 3, «postergada» (hay sesiones abiertas o falta que el servidor termine); 1, falló (mire el registro); 2, uso incorrecto.
+* **Versión instalada:** en una consola, desde `actual`, `.\Retail.Cli.exe version`.
+
+### 6.3 Canal piloto y estable
+
+El **canal** decide qué versiones ve cada PC. Las PC del local usan `estable`; la PC de desarrollo usa `piloto` y recibe
+primero las versiones nuevas (ahí se aplican automáticamente). Lo que se promueve a `estable` es exactamente lo que ya se probó
+en `piloto`. Para cambiar el canal de una PC: `.\registrar-tarea-actualizacion.ps1 -Canal estable` (o `piloto`).
+
+### 6.4 Volver atrás en una emergencia
+
+Se conservan la versión vigente y la anterior. Si una versión nueva anda mal y hay que volver **ahora**, en la PC afectada, con
+Retail POS cerrado y desde `actual`, como administrador:
+
+```powershell
+.\Retail.Cli.exe actualizar --revertir
+```
+
+Apunta `actual` de nuevo a la versión anterior (instantáneo). Solo sirve si la versión anterior es compatible con la base,
+que es lo normal porque las migraciones solo agregan. Si no lo es, se corrige con una versión nueva: no use `--revertir` como
+rutina. La reversión queda en el registro de la herramienta, no en el historial de Ajustes.
+
+### 6.5 Plan B: actualizar a mano
+
+Si la tarea no puede actualizar (por ejemplo, no hay Internet en el local, o la tarea quedó rota), la actualización manual sigue
+funcionando y es la misma operación que la instalación inicial:
+
+1. Pida que **cierren Retail POS en todas las PC** (idealmente fuera del horario de venta) y espere a que no haya una
+   actualización o copia en curso en la tarea programada.
+2. En **cada PC** (servidor primero), descomprima el ZIP nuevo **sobre la carpeta raíz** `C:\Program Files\Retail POS` como
+   administrador y vuelva a ejecutar el convertidor:
 
    ```powershell
+   Expand-Archive -Path "$env:USERPROFILE\Downloads\Retail-POS-win-x64.zip" -DestinationPath "C:\Program Files\Retail POS" -Force
    cd "C:\Program Files\Retail POS"
+   .\convertir-instalacion.ps1
+   cd "C:\Program Files\Retail POS\actual"
+   ```
+
+   Como la raíz ya está convertida, los archivos sueltos del ZIP se interpretan como una versión nueva: el script lee su versión
+   (`Retail.Cli.exe version`), la mueve a `versiones\<versión nueva>\` y redirige `actual` a ella. Es el camino más simple y
+   seguro: no se mueve ni se enlaza nada a mano, la versión anterior queda en `versiones\` para volver atrás, y si algo falla
+   el script deja todo como estaba. Si esa versión ya existe en `versiones\`, el script se detiene sin pisar nada.
+   **La configuración de la PC no se pierde**: vive en `C:\ProgramData\Retail`, fuera de esa carpeta. No hace falta volver a
+   ejecutar `configurar-terminal.ps1` ni `registrar-tarea-actualizacion.ps1`: las tareas apuntan a `actual`.
+3. En la **PC servidor**, actualice la base. `migrar` cambia la estructura, y el login `retail_app` a propósito no tiene
+   permiso para eso. En la PC servidor `Retail.Cli` usa la **conexión de mantenimiento** (la que escribió
+   `configurar-terminal.ps1 -ConexionMantenimiento`, con su usuario de Windows):
+
+   ```powershell
    .\Retail.Cli.exe migrar
    ```
 
    `migrar` toma antes una copia de seguridad verificada. Después, si la versión agregó tablas que usa la copia de
-   seguridad, vuelva a ejecutar `.\registrar-tarea-backup.ps1` y `.\crear-login-aplicacion.ps1` (los permisos viven dentro
-   de la base).
+   seguridad, vuelva a ejecutar `.\registrar-tarea-backup.ps1`, `.\crear-login-aplicacion.ps1` y
+   `.\registrar-tarea-actualizacion.ps1` (los permisos viven dentro de la base).
 4. Abra primero la PC servidor y después las terminales.
 
 Una terminal con una versión **más vieja** que la base no arranca: la aplicación avisa que hay que actualizarla.
@@ -238,24 +356,34 @@ Una terminal con una versión **más vieja** que la base no arranca: la aplicaci
 | «Login failed for user 'NOMBREPC\usuario'» (un usuario de Windows en lugar de `retail_app`) | La terminal no tiene el archivo local: sigue conectando con el usuario de Windows | Ejecute `.\configurar-terminal.ps1` en esa PC. En una red sin dominio, el usuario de Windows de la terminal no existe para el servidor |
 | «A network-related or instance-specific error» / no se encuentra el servidor | Nombre mal escrito, el puerto 1433 cerrado o TCP/IP deshabilitado | Desde la terminal: `Test-NetConnection -ComputerName PCSERVIDOR -Port 1433`. Si falla, revise el firewall del servidor (paso 4.2) y que las dos PC estén en red Privada |
 | «La contraseña de la base guardada en appsettings.local.json no se puede descifrar en esta PC» | El archivo se copió desde otra PC, o se reinstaló Windows | Vuelva a ejecutar `.\configurar-terminal.ps1` en **esa** PC. Cada PC cifra la contraseña para sí misma |
-| «Esta PC no está activada como terminal de la librería» | Primer arranque en una PC nueva (o se borró `C:\ProgramData\Retail\terminal.json`) | Un Gerente inicia sesión en esa PC y la activa (paso 5.4) |
+| «Esta PC no está activada como terminal de la librería» | Primer arranque en una PC nueva (o se borró `C:\ProgramData\Retail\terminal.json`) | Un Gerente inicia sesión en esa PC y la activa (paso 5.5) |
 | «… ya tiene una sesión abierta en la terminal «X»» | Cada usuario puede tener una sola sesión a la vez | Cierre la aplicación en esa otra PC, o espere 3 minutos si esa PC se apagó. |
 | Las copias y la restauración no se pueden usar en una terminal | Es a propósito: solo se hacen en la PC servidor | Hágalo en la PC servidor. El historial se ve desde cualquier PC |
 | Restaurar espera a que se desconecten terminales | La restauración avisa a las otras cajas y espera a que terminen la venta | Pida que cierren la aplicación; pasado el plazo puede elegir «restaurar igual» (las desconecta) |
 | `registrar-tarea-backup.ps1` dice «Este script se ejecuta solo en la PC servidor» | Se ejecutó en una terminal | No hace falta: la copia diaria la hace el servidor. En las terminales use `configurar-terminal.ps1` |
+| La actualización quedó **postergada** (`LastTaskResult` 3; en el historial no pasa de «Aprobada») | Hay sesiones de usuario abiertas en alguna PC, o Retail POS está abierto en esa PC | Pida que cierren Retail POS en todas las cajas; la tarea reintenta sola (cada 15 minutos en el servidor, cada 60 en las terminales). No se cierra ninguna sesión a la fuerza |
+| La actualización falla con «firma inválida» (historial `Fallida`, `LastTaskResult` 1) | El manifiesto o el ZIP no coinciden con la firma: descarga cortada, o alguien alteró el archivo en el servidor de descargas | No se instaló nada y la aplicación sigue como estaba. Espere al siguiente intento; si se repite, **no instale a mano** ese ZIP: avise a quien publica las versiones |
+| `registrar-tarea-actualizacion.ps1` o la tarea dice que la instalación **no está convertida** (falta el enlace `actual`) | La aplicación se descomprimió y nunca se ejecutó `convertir-instalacion.ps1` | Cierre Retail POS, ejecute `.\convertir-instalacion.ps1` como administrador en `C:\Program Files\Retail POS` y después `.\registrar-tarea-actualizacion.ps1` |
+| `convertir-instalacion.ps1` se niega: «hay procesos ejecutándose» | Retail POS, la herramienta (por ejemplo, una copia o actualización en curso) o el servicio de facturación están abiertos | Cierre la aplicación en todas las sesiones de usuario de la PC, espere a que termine la tarea programada y vuelva a ejecutarlo |
+| Una terminal no se actualiza (tarea «postergada» hora tras hora) | Está esperando al servidor: la base todavía no tiene la migración de la versión nueva | Es normal: se actualiza sola después de que el servidor aplique la versión. Si el servidor no avanza, un Gerente debe aprobarla en Ajustes → Actualizaciones, o aplicar el plan B (§6.5) en el servidor |
 | Horarios o avisos que no coinciden entre las cajas | Los relojes de las PC están desfasados | Active la sincronización horaria de Windows en **todas** las PC (Configuración > Hora e idioma > Fecha y hora > Sincronizar ahora, y «Establecer la hora automáticamente»). Las sesiones y los avisos de mantenimiento dependen de la hora |
 
-Los registros de la aplicación están en `%LOCALAPPDATA%\Retail POS\logs` del usuario que la usa.
+Los registros de la aplicación están en `%LOCALAPPDATA%\Retail POS\logs` del usuario que la usa; los de las tareas programadas
+(copia y actualización), en `C:\Windows\System32\config\systemprofile\AppData\Local\Retail POS\logs`.
 
 ## 8. Resumen de comandos
 
 | Dónde | Comando | Cuándo |
 | :--- | :--- | :--- |
-| Servidor | `.\Retail.Cli.exe migrar`, `.\Retail.Cli.exe inicializar` | Una vez al instalar (`migrar` también al actualizar) |
+| Cada PC | `.\convertir-instalacion.ps1` | Una vez por PC, justo después de descomprimir el ZIP (también en el plan B de §6) |
+| Servidor | `.\Retail.Cli.exe migrar`, `.\Retail.Cli.exe inicializar` | Una vez al instalar (`migrar` también en una actualización manual) |
 | Servidor | `.\crear-login-aplicacion.ps1 -ReiniciarServicio` | Una vez; de nuevo si se restaura una copia antigua |
 | Servidor | `.\configurar-terminal.ps1 -Servidor ".\SQLEXPRESS" -ConexionMantenimiento -ProbarConexion` | Una vez |
 | Servidor | `.\registrar-tarea-backup.ps1` | Una vez; de nuevo si se restaura una copia antigua |
+| Servidor | `.\registrar-tarea-actualizacion.ps1 -Canal estable` | Una vez (de nuevo solo para cambiar el canal) |
 | Cada terminal | `.\configurar-terminal.ps1 -Servidor "PCSERVIDOR,1433" -ProbarConexion` | Una vez por PC |
+| Cada terminal | `.\registrar-tarea-actualizacion.ps1 -Canal estable` | Una vez por PC |
+| Cada PC | `.\Retail.Cli.exe actualizar --revertir` | Solo en una emergencia (§6.4) |
 
 Más información técnica para quien mantiene el sistema: [`SISTEMA_DE_PERSISTENCIA.md`](SISTEMA_DE_PERSISTENCIA.md) (configuración
 en capas y contraseña cifrada), [`SISTEMA_DE_CI_CD.md`](SISTEMA_DE_CI_CD.md) (contenido del ZIP) y la

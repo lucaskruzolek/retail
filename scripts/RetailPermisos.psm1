@@ -569,4 +569,153 @@ function Test-InstanciaValida
     return [bool]($Instancia -match '^[A-Za-z0-9_.\-\\,:()]+$')
 }
 
-Export-ModuleMember -Function Get-SidDeCuenta, Set-PermisoDeCarpeta, Get-EscrituraDeNoAdministradores, Get-EscrituraEnInstalacion, Get-CarpetaConfiguracionLocal, Read-ConfiguracionDeCli, Test-InstanciaValida, ConvertTo-TextoPlano, Protect-PasswordSql, ConvertFrom-JsonAHashtable, ConvertTo-JsonLegible
+function Test-Administrador
+{
+    <#
+    .SYNOPSIS
+        Indica si la sesion actual de PowerShell se ejecuta como administrador de Windows.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param()
+
+    $identidad = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return ([Security.Principal.WindowsPrincipal]$identidad).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Get-DestinoDeActual
+{
+    <#
+    .SYNOPSIS
+        Devuelve la carpeta real a la que apunta el junction "actual" de la instalacion, o $null si no existe o no es un
+        junction (instalacion sin convertir).
+
+    .DESCRIPTION
+        Formato de la instalacion convertida (Track 6.8, AU-3): <Raiz>\versiones\<version>\ (contenido completo del ZIP),
+        <Raiz>\descargas\ y el junction <Raiz>\actual que apunta a la version vigente. Solo se acepta un destino que
+        este dentro de <Raiz>\versiones: un junction que apuntara a otro lugar no es el formato de Retail POS.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory = $true)][string]$Raiz)
+
+    $actual = Join-Path $Raiz "actual"
+    $elemento = Get-Item -LiteralPath $actual -Force -ErrorAction SilentlyContinue
+    if (-not $elemento -or -not $elemento.PSIsContainer)
+    {
+        return $null
+    }
+
+    if (-not ($elemento.Attributes -band [System.IO.FileAttributes]::ReparsePoint))
+    {
+        return $null
+    }
+
+    $destino = @($elemento.Target) | Select-Object -First 1
+    if ([string]::IsNullOrWhiteSpace($destino))
+    {
+        return $null
+    }
+
+    $destino = [System.IO.Path]::GetFullPath($destino).TrimEnd('\')
+    $versiones = [System.IO.Path]::GetFullPath((Join-Path $Raiz "versiones")).TrimEnd('\') + "\"
+    if (-not $destino.StartsWith($versiones, [StringComparison]::OrdinalIgnoreCase))
+    {
+        return $null
+    }
+
+    return $destino
+}
+
+function Get-EscrituraEnInstalacionConvertida
+{
+    <#
+    .SYNOPSIS
+        Igual que Get-EscrituraEnInstalacion, pero para el formato convertido: revisa la version vigente (el destino de
+        "actual"), la carpeta "descargas" y todas las carpetas superiores (versiones, la raiz, Program Files, el disco).
+
+    .DESCRIPTION
+        No se revisa <Raiz> con -Recurse porque recorreria dos veces la version vigente (por su carpeta real y por el
+        junction "actual"). Las carpetas superiores de la version cubren a "versiones" y a la raiz: quien pudiera
+        renombrar "actual" o "versiones" necesita Eliminar o Eliminar subcarpetas y archivos sobre ellas, y eso se detecta.
+        Las versiones anteriores y "descargas" las escribe solo la tarea SYSTEM; "descargas" se revisa porque ahi se guarda
+        el ZIP antes de verificarlo.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory = $true)][string]$Raiz,
+        [string[]]$CuentasExtra = @()
+    )
+
+    $destino = Get-DestinoDeActual $Raiz
+    if (-not $destino)
+    {
+        throw "La instalacion '$Raiz' no esta convertida (falta el junction 'actual' dentro de 'versiones')."
+    }
+
+    Get-EscrituraEnInstalacion -Ruta $destino -CuentasExtra $CuentasExtra
+
+    $descargas = Join-Path $Raiz "descargas"
+    if (Test-Path -LiteralPath $descargas)
+    {
+        Get-EscrituraEnInstalacion -Ruta $descargas -CuentasExtra $CuentasExtra
+    }
+}
+
+function Test-InstanciaLocal
+{
+    <#
+    .SYNOPSIS
+        Indica si el servidor SQL de una cadena de conexion es esta misma PC (".", "(local)", "localhost", 127.0.0.1 o el
+        nombre del equipo, con o sin instancia o puerto).
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([string]$Instancia)
+
+    if ([string]::IsNullOrWhiteSpace($Instancia))
+    {
+        return $false
+    }
+
+    $equipo = $Instancia.Split('\')[0].Split(',')[0].Trim()
+    return [bool]($equipo -in @(".", "(local)", "localhost", "127.0.0.1", $env:COMPUTERNAME))
+}
+
+function Invoke-ConsultaSql
+{
+    <#
+    .SYNOPSIS
+        Ejecuta una sentencia SQL con la autenticacion de Windows de quien corre el script (sin guardar contrasenas).
+        Con -Escalar devuelve la primera columna de la primera fila.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][string]$Instancia,
+        [Parameter(Mandatory = $true)][string]$Base,
+        [Parameter(Mandatory = $true)][string]$Sql,
+        [switch]$Escalar
+    )
+
+    $cadena = "Server=$Instancia;Database=$Base;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=15"
+    $conexion = New-Object System.Data.SqlClient.SqlConnection $cadena
+    try
+    {
+        $conexion.Open()
+        $comando = $conexion.CreateCommand()
+        $comando.CommandText = $Sql
+        if ($Escalar)
+        {
+            return $comando.ExecuteScalar()
+        }
+
+        [void]$comando.ExecuteNonQuery()
+    }
+    finally
+    {
+        $conexion.Dispose()
+    }
+}
+
+Export-ModuleMember -Function Test-Administrador, Get-DestinoDeActual, Get-EscrituraEnInstalacionConvertida, Test-InstanciaLocal, Invoke-ConsultaSql, Get-SidDeCuenta, Set-PermisoDeCarpeta, Get-EscrituraDeNoAdministradores, Get-EscrituraEnInstalacion, Get-CarpetaConfiguracionLocal, Read-ConfiguracionDeCli, Test-InstanciaValida, ConvertTo-TextoPlano, Protect-PasswordSql, ConvertFrom-JsonAHashtable, ConvertTo-JsonLegible

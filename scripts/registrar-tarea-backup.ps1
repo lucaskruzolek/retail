@@ -324,6 +324,16 @@ if ($equipoDelMotor -ine $env:COMPUTERNAME)
 
 # La tarea ejecuta directamente el Retail.Cli.exe de la aplicacion instalada (sin copia aparte).
 $RutaCliTarea = $RutaCli
+$CarpetaTarea = $CarpetaCli
+# Instalacion convertida (Track 6.8): si el script corre desde <raiz>\versiones\<version>\, la tarea apunta al junction
+# <raiz>\actual (no a la carpeta de esa version): una purga de versiones viejas la dejaria apuntando a una carpeta borrada.
+$raizDeLaInstalacion = Split-Path (Split-Path $CarpetaCli -Parent) -Parent
+if ((Split-Path (Split-Path $CarpetaCli -Parent) -Leaf) -ieq "versiones" -and (Get-DestinoDeActual $raizDeLaInstalacion))
+{
+    $CarpetaTarea = Join-Path $raizDeLaInstalacion "actual"
+    $RutaCliTarea = Join-Path $CarpetaTarea "Retail.Cli.exe"
+}
+
 $CarpetaLogsTarea = Join-Path $env:SystemRoot "System32\config\systemprofile\AppData\Local\Retail POS\logs"
 $Directorio = [System.IO.Path]::GetFullPath($Directorio).TrimEnd('\')
 
@@ -447,7 +457,7 @@ if ($PSCmdlet.ShouldProcess($NombreTarea, "Registrar (o actualizar) la tarea: '$
         $descripcion = "$descripcion $MarcaPermisoDeServidor"
     }
 
-    $accion = New-ScheduledTaskAction -Execute $RutaCliTarea -Argument "backup" -WorkingDirectory $CarpetaCli
+    $accion = New-ScheduledTaskAction -Execute $RutaCliTarea -Argument "backup" -WorkingDirectory $CarpetaTarea
     $disparador = New-ScheduledTaskTrigger -Daily -At $horaDelDia
     $principal = New-ScheduledTaskPrincipal -UserId $CuentaSistema -LogonType ServiceAccount -RunLevel Highest
     $configuracion = New-ScheduledTaskSettingsSet `
