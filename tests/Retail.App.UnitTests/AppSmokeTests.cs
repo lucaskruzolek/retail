@@ -538,7 +538,18 @@ public class AppSmokeTests
         servicio.ObtenerSituacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(situacion);
         var sesion = Substitute.For<ICurrentUserSession>();
         sesion.IdUsuario.Returns(1);
-        var viewModel = new MonitorMonotributoViewModel(servicio, sesion, Substitute.For<IReporteDialogService>());
+
+        // La sección "Compras y facturación" (MM-27) se calcula sola al cargar el monitor: con remitos en el escenario 1.
+        var comparacion = Substitute.For<Retail.Application.Interfaces.Services.IComprasFacturacionService>();
+        comparacion.ObtenerAsync(Arg.Any<int>(), Arg.Any<Retail.Application.DTOs.Monotributo.FiltroComprasFacturacionDto>(), Arg.Any<CancellationToken>())
+            .Returns(Snapshots.DatosDeMuestraMonotributo.ComprasFacturacion(incluirRemitos: escenario == 1));
+        var comprasFacturacion = new ComprasFacturacionViewModel(
+            comparacion,
+            Substitute.For<Retail.Application.Interfaces.Services.IExportacionReportesService>(),
+            sesion,
+            Substitute.For<IReporteDialogService>());
+        var viewModel = new MonitorMonotributoViewModel(
+            servicio, sesion, Substitute.For<IReporteDialogService>(), comprasFacturacion: comprasFacturacion);
         await Task.Run(() => viewModel.CargarAsync());
 
         Exception? xamlException = null;
@@ -3843,7 +3854,7 @@ public class AppSmokeTests
             TopeConsumidorFinalAnonimo = 417288m,
         });
         configuracion.ObtenerPerfilMonotributoAsync(Arg.Any<CancellationToken>())
-            .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('B', 40m, 4000m, 0m));
+            .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('B'));
         var escala = Retail.App.UnitTests.Snapshots.DatosDeMuestra.EscalaMonotributo(1, new DateOnly(2026, 8, 1));
         var escalas = Substitute.For<Retail.Application.Interfaces.Services.IEscalaMonotributoService>();
         escalas.ObtenerVigenteAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(escala);

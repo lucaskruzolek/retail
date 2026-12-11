@@ -426,11 +426,11 @@ public class ConfiguracionComercialServiceTests
     public async Task ObtenerPerfilMonotributoAsync_ConPerfilCargado_LoDevuelve()
     {
         var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
-        configuracion.CambiarPerfilMonotributo('C', 45m, 4_000m, 1_000_000m);
+        configuracion.CambiarPerfilMonotributo('C');
 
         var perfil = await _sut.ObtenerPerfilMonotributoAsync();
 
-        perfil.Should().Be(new PerfilMonotributoDto('C', 45m, 4_000m, 1_000_000m));
+        perfil.Should().Be(new PerfilMonotributoDto('C'));
     }
 
     [Fact]
@@ -438,19 +438,16 @@ public class ConfiguracionComercialServiceTests
     {
         var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
 
-        await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('d', 60m, 5_500m, 2_000_000m));
+        await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('d'));
 
         configuracion.CategoriaMonotributoDeclarada.Should().Be('D');
-        configuracion.SuperficieAfectadaM2.Should().Be(60m);
-        configuracion.EnergiaAnualKwh.Should().Be(5_500m);
-        configuracion.AlquileresAnuales.Should().Be(2_000_000m);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task CambiarPerfilMonotributoAsync_SinFilaDeConfiguracion_LaCreaConElIdUnico()
     {
-        await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('A', 10m, 1_000m, 0m));
+        await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('A'));
 
         await _configuraciones.Received(1).AddAsync(
             Arg.Is<ConfiguracionComercial>(c => c.Id == ConfiguracionComercial.IdUnico
@@ -464,7 +461,7 @@ public class ConfiguracionComercialServiceTests
     {
         var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
 
-        var accion = async () => await _sut.CambiarPerfilMonotributoAsync(IdEncargado, new PerfilMonotributoDto('A', 10m, 1_000m, 0m));
+        var accion = async () => await _sut.CambiarPerfilMonotributoAsync(IdEncargado, new PerfilMonotributoDto('A'));
 
         await accion.Should().ThrowAsync<OperacionNoAutorizadaException>();
         configuracion.TienePerfilMonotributo.Should().BeFalse();
@@ -476,7 +473,7 @@ public class ConfiguracionComercialServiceTests
     {
         var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
 
-        var accion = async () => await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('Z', 10m, 1_000m, 0m));
+        var accion = async () => await _sut.CambiarPerfilMonotributoAsync(IdGerente, new PerfilMonotributoDto('Z'));
 
         await accion.Should().ThrowAsync<ValidationException>();
         configuracion.TienePerfilMonotributo.Should().BeFalse();

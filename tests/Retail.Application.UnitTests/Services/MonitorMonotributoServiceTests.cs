@@ -51,13 +51,13 @@ public class MonitorMonotributoServiceTests
         _usuarios.GetByIdAsync(id, false, Arg.Any<CancellationToken>()).Returns(usuario);
     }
 
-    private ConfiguracionComercial ConfigurarMonotributo(char? categoria = null, decimal superficie = 0m, decimal energia = 0m, decimal alquileres = 0m)
+    private ConfiguracionComercial ConfigurarMonotributo(char? categoria = null)
     {
         var configuracion = new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
         configuracion.CambiarDatosFiscales(CondicionFiscalEmisorEnum.Monotributo, CuitValido);
         if (categoria is char letra)
         {
-            configuracion.CambiarPerfilMonotributo(letra, superficie, energia, alquileres);
+            configuracion.CambiarPerfilMonotributo(letra);
         }
 
         _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, Arg.Any<CancellationToken>()).Returns(configuracion);
@@ -116,7 +116,7 @@ public class MonitorMonotributoServiceTests
     [Fact]
     public async Task ObtenerSituacionAsync_SinEscalaVigente_DevuelveUnEstadoClaroSinCalcular()
     {
-        ConfigurarMonotributo('C', 10m, 100m, 100m);
+        ConfigurarMonotributo('C');
 
         var situacion = await _sut.ObtenerSituacionAsync(IdGerente);
 
@@ -330,7 +330,7 @@ public class MonitorMonotributoServiceTests
     public async Task ObtenerSituacionAsync_ConCategoriaDeclaradaC_DeterminaCategoriaYNivel(
         double ingresos, char letra, NivelAlertaMonotributoEnum nivel)
     {
-        ConfigurarMonotributo('C', 5m, 50m, 100m);
+        ConfigurarMonotributo('C');
         RegistrarEscala();
         RegistrarIngresos(new DateOnly(2026, 10, 1), (2026, 10, (decimal)ingresos));
 
@@ -338,7 +338,6 @@ public class MonitorMonotributoServiceTests
 
         situacion.CategoriaDeclarada.Should().Be('C');
         situacion.CategoriaCorrespondiente!.Letra.Should().Be(letra);
-        situacion.CategoriaCorrespondiente.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Ingresos);
         situacion.Nivel.Should().Be(nivel);
         situacion.TopeCategoriaDeclarada.Should().Be(3_000m);
         situacion.TienePerfil.Should().BeTrue();
@@ -371,42 +370,7 @@ public class MonitorMonotributoServiceTests
     }
 
     [Fact]
-    public async Task ObtenerSituacionAsync_ConUnParametroFisicoQueSuperaALosIngresos_EseEsElLimitante()
-    {
-        // 100 m² exigen la J (10 × 10); los ingresos de 1.500 solo la B
-        ConfigurarMonotributo('B', superficie: 100m);
-        RegistrarEscala();
-        RegistrarIngresos(new DateOnly(2026, 10, 1), (2026, 10, 1_500m));
-
-        var situacion = await _sut.ObtenerSituacionAsync(IdGerente);
-
-        situacion.CategoriaCorrespondiente!.Letra.Should().Be('J');
-        situacion.CategoriaCorrespondiente.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Superficie);
-        situacion.Parametros.Should().HaveCount(4);
-        situacion.Parametros.Single(p => p.EsLimitante).Parametro.Should().Be(ParametroMonotributoEnum.Superficie);
-        situacion.Parametros.Single(p => p.Parametro == ParametroMonotributoEnum.Ingresos).CategoriaExigida.Should().Be('B');
-        situacion.Parametros.Single(p => p.Parametro == ParametroMonotributoEnum.Superficie).CategoriaExigida.Should().Be('J');
-        situacion.Parametros.Single(p => p.Parametro == ParametroMonotributoEnum.Superficie).Valor.Should().Be(100m);
-    }
-
-    [Fact]
-    public async Task ObtenerSituacionAsync_ConUnParametroQueSuperaLaK_ElParametroExcluyeYLaCategoriaEsExcluido()
-    {
-        ConfigurarMonotributo('K', alquileres: 6_000m);
-        RegistrarEscala();
-        RegistrarIngresos(null);
-
-        var situacion = await _sut.ObtenerSituacionAsync(IdGerente);
-
-        situacion.CategoriaCorrespondiente!.Excluido.Should().BeTrue();
-        var alquileres = situacion.Parametros.Single(p => p.Parametro == ParametroMonotributoEnum.Alquileres);
-        alquileres.Excluye.Should().BeTrue();
-        alquileres.CategoriaExigida.Should().BeNull();
-        alquileres.EsLimitante.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task ObtenerSituacionAsync_SinPerfil_UsaCerosParaLosParametrosFisicosYMideContraLaK()
+    public async Task ObtenerSituacionAsync_SinPerfil_MideContraLaK()
     {
         ConfigurarMonotributo();
         RegistrarEscala();
@@ -419,7 +383,6 @@ public class MonitorMonotributoServiceTests
         situacion.TopeCategoriaDeclarada.Should().Be(0m);
         situacion.PorcentajeDelTope.Should().Be(0m);
         situacion.CategoriaCorrespondiente!.Letra.Should().Be('J');
-        situacion.Parametros.Where(p => p.Parametro != ParametroMonotributoEnum.Ingresos).Select(p => p.Valor).Should().AllBeEquivalentTo(0m);
         situacion.Nivel.Should().Be(NivelAlertaMonotributoEnum.RiesgoExclusion, "10.000 supera el 90 % del tope de la K (9.900)");
     }
 

@@ -12,9 +12,9 @@ using Retail.Domain.Exceptions;
 namespace Retail.App.ViewModels.Ajustes;
 
 /// <summary>
-/// Tarjeta "Monotributo" de Ajustes (Módulo 5.7, MM-06): la categoría en la que el comercio está inscripto y los tres
-/// parámetros que ninguna operación del sistema produce (superficie, energía y alquileres). Solo la ve y la edita el
-/// Gerente, y solo si el emisor es Monotributo (MM-01).
+/// Tarjeta "Monotributo" de Ajustes (Módulo 5.7, MM-06): la categoría en la que el comercio está inscripto. La
+/// superficie, la energía y los alquileres no se declaran (MM-26). Solo la ve y la edita el Gerente, y solo si el emisor
+/// es Monotributo (MM-01).
 /// </summary>
 public partial class PerfilMonotributoViewModel : ObservableObject
 {
@@ -50,16 +50,6 @@ public partial class PerfilMonotributoViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(GuardarCommand))]
     private string? _categoriaSeleccionada;
 
-    /// <summary>Superficie en texto con el formato es-AR del usuario ("120,5"); se interpreta al guardar.</summary>
-    [ObservableProperty]
-    private string _superficie = string.Empty;
-
-    [ObservableProperty]
-    private string _energia = string.Empty;
-
-    [ObservableProperty]
-    private string _alquileres = string.Empty;
-
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GuardarCommand))]
     private bool _estaGuardando;
@@ -87,9 +77,6 @@ public partial class PerfilMonotributoViewModel : ObservableObject
             }
 
             CategoriaSeleccionada = perfil.Categoria.ToString();
-            Superficie = FormatearNumero(perfil.SuperficieM2);
-            Energia = FormatearNumero(perfil.EnergiaKwh);
-            Alquileres = perfil.Alquileres.ToString("N2", CulturaArgentina);
         }
         catch (Exception ex)
         {
@@ -108,20 +95,12 @@ public partial class PerfilMonotributoViewModel : ObservableObject
             return;
         }
 
-        if (!TryLeer(Superficie, out var superficie)
-            || !TryLeer(Energia, out var energia)
-            || !TryLeer(Alquileres, out var alquileres))
-        {
-            MostrarMensaje("Ingrese la superficie, la energía y los alquileres como números, por ejemplo 120,5.", esError: true);
-            return;
-        }
-
         EstaGuardando = true;
         try
         {
             await _configuracionComercial.CambiarPerfilMonotributoAsync(
                 idActor,
-                new PerfilMonotributoDto(categoria[0], superficie, energia, alquileres));
+                new PerfilMonotributoDto(categoria[0]));
 
             // Auditoría: el perfil declarado define contra qué categoría se mide la facturación.
             if (_logger.IsEnabled(LogLevel.Information))

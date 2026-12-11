@@ -13,8 +13,8 @@ namespace Retail.Infrastructure.Monotributo;
 
 /// <summary>
 /// Genera el PDF A4 del monitor del monotributo con QuestPDF (MM-20): membrete, escala usada, categoría y nivel, los 24
-/// meses facturados, los parámetros, la próxima recategorización con su proyección, los controles complementarios y la
-/// leyenda de estimación (MM-24). No tiene estado, por lo que se registra como Singleton, y no cierra el
+/// meses facturados, la próxima recategorización con su proyección, los controles complementarios y las
+/// leyendas de estimación (MM-24, MM-26). No tiene estado, por lo que se registra como Singleton, y no cierra el
 /// <see cref="Stream"/> recibido.
 /// </summary>
 public sealed class ExportadorMonotributoPdf : IExportadorMonotributoPdf
@@ -71,13 +71,15 @@ public sealed class ExportadorMonotributoPdf : IExportadorMonotributoPdf
                     }
 
                     columna.Item().Element(c => ComponerResumen(c, situacion, situacion.Escala));
-                    columna.Item().Element(c => ComponerParametros(c, situacion));
                     columna.Item().Element(c => ComponerRecategorizacion(c, situacion));
                     columna.Item().Element(c => ComponerControles(c, situacion));
                     columna.Item().Element(c => ComponerMeses(c, situacion));
                 });
-                pagina.Footer().BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(6)
-                    .AlignCenter().Text(TextosMonotributo.LeyendaEstimacion).FontSize(8).FontColor(Colors.Grey.Darken2);
+                pagina.Footer().BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(6).Column(pie =>
+                {
+                    pie.Item().AlignCenter().Text(TextosMonotributo.LeyendaEstimacion).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    pie.Item().AlignCenter().Text(TextosMonotributo.LeyendaSoloIngresos).FontSize(8).FontColor(Colors.Grey.Darken2);
+                });
             });
         });
     }
@@ -145,40 +147,6 @@ public sealed class ExportadorMonotributoPdf : IExportadorMonotributoPdf
         });
     }
 
-    private static void ComponerParametros(IContainer contenedor, SituacionMonotributoDto s)
-    {
-        contenedor.Column(columna =>
-        {
-            columna.Spacing(4);
-            columna.Item().Text("Parámetros del régimen").FontSize(12).Bold();
-            columna.Item().Table(tabla =>
-            {
-                tabla.ColumnsDefinition(c =>
-                {
-                    c.RelativeColumn(3);
-                    c.RelativeColumn(2);
-                    c.RelativeColumn(2);
-                });
-                tabla.Header(h =>
-                {
-                    h.Cell().Element(CeldaEncabezado).Text("Parámetro").Bold();
-                    h.Cell().Element(CeldaEncabezado).AlignRight().Text("Valor").Bold();
-                    h.Cell().Element(CeldaEncabezado).AlignRight().Text("Categoría que exige").Bold();
-                });
-
-                foreach (var p in s.Parametros)
-                {
-                    var nombre = TextosMonotributo.NombreParametro(p.Parametro) + (p.EsLimitante ? " (limitante)" : string.Empty);
-                    var exige = p.Excluye ? "Excluido" : p.CategoriaExigida?.ToString() ?? "-";
-
-                    tabla.Cell().Element(CeldaCuerpo).Text(t => EnNegrita(t.Span(nombre), p.EsLimitante));
-                    tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(ValorParametro(p));
-                    tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(t => EnNegrita(t.Span(exige), p.EsLimitante));
-                }
-            });
-        });
-    }
-
     private static void ComponerRecategorizacion(IContainer contenedor, SituacionMonotributoDto s)
     {
         contenedor.Column(columna =>
@@ -237,24 +205,9 @@ public sealed class ExportadorMonotributoPdf : IExportadorMonotributoPdf
         });
     }
 
-    private static void EnNegrita(TextSpanDescriptor texto, bool negrita)
-    {
-        if (negrita)
-        {
-            texto.Bold();
-        }
-    }
-
     private static string LetraDe(ResultadoCategoriaDto? resultado)
     {
         return resultado is null ? "-" : resultado.Excluido ? "Excluido" : resultado.Letra?.ToString() ?? "-";
-    }
-
-    private static string ValorParametro(ParametroEvaluadoDto p)
-    {
-        var unidad = TextosMonotributo.UnidadParametro(p.Parametro);
-
-        return unidad == "$" ? Moneda(p.Valor) : $"{p.Valor.ToString("N0", Cultura)} {unidad}";
     }
 
     private static string Moneda(decimal importe) => importe.ToString("C0", Cultura);

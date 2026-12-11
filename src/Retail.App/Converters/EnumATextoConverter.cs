@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows.Data;
 using Retail.Application.DTOs.Clasificacion;
+using Retail.Application.DTOs.Monotributo;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Reportes;
 using Retail.Domain.Enums;
@@ -58,6 +59,9 @@ public class EnumATextoConverter : IValueConverter
             AgrupacionTemporalEnum.Dia => "Día",
             AgrupacionTemporalEnum.Semana => "Semana",
             AgrupacionTemporalEnum.Mes => "Mes",
+            ModoAcumulacionEnum.PorPeriodo => "Por período",
+            ModoAcumulacionEnum.Acumulado => "Acumulado",
+            ModoAcumulacionEnum.VentanaMovil => "Ventana móvil",
             CriterioRankingEnum.Unidades => "Unidades",
             CriterioRankingEnum.Importe => "Importe",
             AgrupacionRentabilidadEnum.Categoria => "Categoría",

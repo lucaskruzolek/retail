@@ -168,17 +168,13 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
     {
         var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
 
-        // El perfil se carga completo o no se carga: sin categoría, los otros tres valores no existen.
+        // Sin categoría declarada no hay perfil.
         if (configuracion?.CategoriaMonotributoDeclarada is not char categoria)
         {
             return null;
         }
 
-        return new PerfilMonotributoDto(
-            categoria,
-            configuracion.SuperficieAfectadaM2 ?? 0m,
-            configuracion.EnergiaAnualKwh ?? 0m,
-            configuracion.AlquileresAnuales ?? 0m);
+        return new PerfilMonotributoDto(categoria);
     }
 
     public async Task CambiarPerfilMonotributoAsync(
@@ -199,7 +195,7 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         var esNueva = configuracion is null;
         configuracion ??= new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
 
-        configuracion.CambiarPerfilMonotributo(dto.Categoria, dto.SuperficieM2, dto.EnergiaKwh, dto.Alquileres);
+        configuracion.CambiarPerfilMonotributo(dto.Categoria);
 
         if (esNueva)
         {

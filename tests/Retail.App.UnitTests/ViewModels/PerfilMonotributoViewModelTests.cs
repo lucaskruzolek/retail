@@ -28,11 +28,11 @@ public class PerfilMonotributoViewModelTests
     }
 
     [Fact]
-    public async Task CargarAsync_PerfilGuardado_MuestraLosValoresConFormatoArgentino()
+    public async Task CargarAsync_PerfilGuardado_SeleccionaLaCategoriaDeclarada()
     {
         // Arrange
         _configuracion.ObtenerPerfilMonotributoAsync(Arg.Any<CancellationToken>())
-            .Returns(new PerfilMonotributoDto('C', 120.5m, 3330m, 1500000m));
+            .Returns(new PerfilMonotributoDto('C'));
         var viewModel = CrearViewModel();
 
         // Act
@@ -40,9 +40,6 @@ public class PerfilMonotributoViewModelTests
 
         // Assert
         viewModel.CategoriaSeleccionada.Should().Be("C");
-        viewModel.Superficie.Should().Be("120,5");
-        viewModel.Energia.Should().Be("3.330");
-        viewModel.Alquileres.Should().Be("1.500.000,00");
     }
 
     [Theory]
@@ -88,14 +85,11 @@ public class PerfilMonotributoViewModelTests
     }
 
     [Fact]
-    public async Task Guardar_ValoresValidos_EnviaElPerfilConElActor()
+    public async Task Guardar_ConCategoriaSeleccionada_EnviaElPerfilConElActor()
     {
         // Arrange
         var viewModel = CrearViewModel();
         viewModel.CategoriaSeleccionada = "D";
-        viewModel.Superficie = "85,5";
-        viewModel.Energia = "10.000";
-        viewModel.Alquileres = "2.500.000,50";
 
         // Act
         await viewModel.GuardarCommand.ExecuteAsync(null);
@@ -103,31 +97,10 @@ public class PerfilMonotributoViewModelTests
         // Assert
         await _configuracion.Received(1).CambiarPerfilMonotributoAsync(
             IdGerente,
-            Arg.Is<PerfilMonotributoDto>(p => p == new PerfilMonotributoDto('D', 85.5m, 10000m, 2500000.50m)),
+            Arg.Is<PerfilMonotributoDto>(p => p == new PerfilMonotributoDto('D')),
             Arg.Any<CancellationToken>());
         viewModel.Mensaje.Should().Be("Perfil del monotributo guardado.");
         viewModel.MensajeEsError.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Guardar_NumeroInvalido_MuestraErrorYNoLlamaAlServicio()
-    {
-        // Arrange
-        var viewModel = CrearViewModel();
-        viewModel.CategoriaSeleccionada = "A";
-        viewModel.Superficie = "abc";
-        viewModel.Energia = "0";
-        viewModel.Alquileres = "0";
-
-        // Act
-        await viewModel.GuardarCommand.ExecuteAsync(null);
-
-        // Assert
-        viewModel.MensajeEsError.Should().BeTrue();
-        await _configuracion.DidNotReceive().CambiarPerfilMonotributoAsync(
-            Arg.Any<int>(),
-            Arg.Any<PerfilMonotributoDto>(),
-            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -136,18 +109,15 @@ public class PerfilMonotributoViewModelTests
         // Arrange
         _configuracion
             .CambiarPerfilMonotributoAsync(Arg.Any<int>(), Arg.Any<PerfilMonotributoDto>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new ValidationException([new ValidationFailure("Superficie", "La superficie no puede ser negativa.")]));
+            .ThrowsAsync(new ValidationException([new ValidationFailure("Categoria", "Elija la categoría del monotributo, de A a K.")]));
         var viewModel = CrearViewModel();
         viewModel.CategoriaSeleccionada = "A";
-        viewModel.Superficie = "1";
-        viewModel.Energia = "1";
-        viewModel.Alquileres = "1";
 
         // Act
         await viewModel.GuardarCommand.ExecuteAsync(null);
 
         // Assert
-        viewModel.Mensaje.Should().Be("La superficie no puede ser negativa.");
+        viewModel.Mensaje.Should().Be("Elija la categoría del monotributo, de A a K.");
         viewModel.MensajeEsError.Should().BeTrue();
         viewModel.EstaGuardando.Should().BeFalse();
     }
@@ -161,9 +131,6 @@ public class PerfilMonotributoViewModelTests
             .ThrowsAsync(new OperacionNoAutorizadaException("Solo el Gerente puede cambiar el perfil."));
         var viewModel = CrearViewModel();
         viewModel.CategoriaSeleccionada = "A";
-        viewModel.Superficie = "1";
-        viewModel.Energia = "1";
-        viewModel.Alquileres = "1";
 
         // Act
         await viewModel.GuardarCommand.ExecuteAsync(null);

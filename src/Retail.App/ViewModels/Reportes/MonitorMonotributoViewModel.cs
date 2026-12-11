@@ -12,7 +12,6 @@ using Retail.Application.DTOs.Monotributo;
 using Retail.Application.DTOs.Reportes;
 using Retail.Application.Interfaces.Services;
 using Retail.Application.Services.Monotributo;
-using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
 namespace Retail.App.ViewModels.Reportes;
@@ -35,7 +34,10 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
         "No hay una escala del monotributo vigente. Cargala en Ajustes para que el monitor pueda calcular la categoría.";
 
     public const string TextoSinPerfil =
-        "Cargá la categoría y los parámetros declarados en Ajustes para un cálculo completo.";
+        "Cargá la categoría declarada en Ajustes para medir tus ingresos contra su tope.";
+
+    /// <summary>La categoría se estima solo con los ingresos (MM-26). Es la misma leyenda que la del PDF.</summary>
+    public const string LeyendaSoloIngresos = TextosMonotributo.LeyendaSoloIngresos;
 
     public const string NotaCompras =
         "La causal suma también los gastos; para servicios el porcentaje es 40 %.";
@@ -58,14 +60,23 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
         ICurrentUserSession sesion,
         IReporteDialogService dialogos,
         INavegacionSecciones? navegacion = null,
-        ILogger<MonitorMonotributoViewModel>? logger = null)
+        ILogger<MonitorMonotributoViewModel>? logger = null,
+        ComprasFacturacionViewModel? comprasFacturacion = null)
     {
         _servicio = servicio ?? throw new ArgumentNullException(nameof(servicio));
         _sesion = sesion ?? throw new ArgumentNullException(nameof(sesion));
         _dialogos = dialogos ?? throw new ArgumentNullException(nameof(dialogos));
         _navegacion = navegacion;
         _logger = logger ?? NullLogger<MonitorMonotributoViewModel>.Instance;
+        ComprasFacturacion = comprasFacturacion;
+        ComprasFacturacion?.UsarFila(_carga);
     }
+
+    /// <summary>
+    /// Herramienta "Compras y facturación" (MM-27), una sección del monitor; <c>null</c> si no se registró (pruebas que
+    /// solo ejercitan el monitor).
+    /// </summary>
+    public ComprasFacturacionViewModel? ComprasFacturacion { get; }
 
     // ---------------------------------------------------------------- Estado de la pantalla
 
@@ -128,9 +139,6 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     private string _categoriaCorrespondienteTexto = "-";
 
     [ObservableProperty]
-    private string _parametroLimitanteTexto = string.Empty;
-
-    [ObservableProperty]
     private string _nivelTitulo = string.Empty;
 
     [ObservableProperty]
@@ -178,7 +186,7 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _categoriaProyectadaTexto = "-";
 
-    // ---------------------------------------------------------------- Gráfico y parámetros
+    // ---------------------------------------------------------------- Gráfico
 
     [ObservableProperty]
     private GraficoPantalla _grafico = GraficoPantalla.Vacio;
@@ -189,9 +197,6 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _topeMensualTexto = string.Empty;
-
-    [ObservableProperty]
-    private IReadOnlyList<FilaParametroMonotributo> _parametros = [];
 
     // ---------------------------------------------------------------- Controles complementarios
 
@@ -271,6 +276,13 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
             InformarError);
 
         EstaCargando = false;
+
+        // La primera vez que hay contenido, la comparación de compras se calcula con sus valores por defecto (los 12
+        // meses de ARCA); después la recalcula el Gerente con sus propios parámetros.
+        if (MostrarContenido && ComprasFacturacion is { TieneResultado: false, EstaCargando: false } comparacion)
+        {
+            await comparacion.CalcularAsync();
+        }
     }
 
     /// <summary>
@@ -289,6 +301,7 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
         }
 
         _carga = carga;
+        ComprasFacturacion?.UsarFila(carga);
     }
 
     /// <summary>Lleva al Gerente a Ajustes, donde se cargan el perfil y la escala (estados especiales de la página).</summary>
@@ -297,6 +310,9 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        // La sección comparte la fila del monitor: la cierra quien la creó (este ViewModel o el Tablero).
+        ComprasFacturacion?.Dispose();
+
         if (_filaPropia)
         {
             _carga.Dispose();
@@ -442,8 +458,6 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     {
         CategoriaDeclaradaTexto = s.CategoriaDeclarada?.ToString() ?? "-";
         CategoriaCorrespondienteTexto = TextoCategoria(s.CategoriaCorrespondiente);
-        var limitante = s.CategoriaCorrespondiente?.ParametroLimitante ?? ParametroMonotributoEnum.Ingresos;
-        ParametroLimitanteTexto = $"Parámetro limitante: {TextosMonotributo.NombreParametro(limitante).ToLower(FormatoReporte.Cultura)}";
 
         NivelTitulo = TextosMonotributo.TituloNivel(s.Nivel);
         NivelExplicacion = TextosMonotributo.ExplicacionNivel(s.Nivel);
@@ -477,14 +491,6 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
             topeMensual,
             "Tope mensual equivalente");
 
-        Parametros = s.Parametros
-            .Select(p => new FilaParametroMonotributo(
-                TextosMonotributo.NombreParametro(p.Parametro),
-                ValorParametro(p),
-                p.Excluye ? "Excluido" : p.CategoriaExigida?.ToString() ?? "-",
-                p.EsLimitante))
-            .ToList();
-
         CobrosElectronicosTexto = FormatoReporte.MonedaSinCentavos(s.CobrosElectronicos12Meses);
         FacturadoTexto = FormatoReporte.MonedaSinCentavos(s.Ingresos12Meses);
         VendidoSinFacturarTexto = FormatoReporte.MonedaSinCentavos(s.VendidoSinFacturar12Meses);
@@ -512,13 +518,11 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     {
         CategoriaDeclaradaTexto = "-";
         CategoriaCorrespondienteTexto = "-";
-        ParametroLimitanteTexto = string.Empty;
         NivelTitulo = string.Empty;
         NivelExplicacion = string.Empty;
         OnPropertyChanged(nameof(NivelMensaje));
         Grafico = GraficoPantalla.Vacio;
         HayTopeMensual = false;
-        Parametros = [];
         ArticulosSobrePrecio = [];
         MostrarCompras = false;
         AlertaCoherencia = false;
@@ -530,23 +534,7 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     {
         return resultado is null ? "-" : resultado.Excluido ? "Excluido" : resultado.Letra?.ToString() ?? "-";
     }
-
-    private static string ValorParametro(ParametroEvaluadoDto parametro)
-    {
-        var unidad = TextosMonotributo.UnidadParametro(parametro.Parametro);
-
-        return unidad == "$"
-            ? FormatoReporte.MonedaSinCentavos(parametro.Valor)
-            : $"{parametro.Valor.ToString("N0", FormatoReporte.Cultura)} {unidad}";
-    }
 }
-
-/// <summary>Una fila de la tabla de parámetros de la página Monotributo.</summary>
-/// <param name="Nombre">Parámetro del régimen.</param>
-/// <param name="Valor">Valor declarado (o los ingresos de 12 meses), ya formateado.</param>
-/// <param name="CategoriaExigida">Letra de la categoría que exige por sí solo, o "Excluido".</param>
-/// <param name="EsLimitante">Es el parámetro que determina la categoría: se resalta.</param>
-public sealed record FilaParametroMonotributo(string Nombre, string Valor, string CategoriaExigida, bool EsLimitante);
 
 /// <summary>Un artículo que supera el precio unitario máximo, con el precio ya formateado.</summary>
 public sealed record FilaArticuloSobrePrecio(string Codigo, string Descripcion, string Precio);

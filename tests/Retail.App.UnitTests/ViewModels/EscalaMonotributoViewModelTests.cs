@@ -23,7 +23,7 @@ public class EscalaMonotributoViewModelTests
     private static EscalaMonotributoDto Escala(int id, DateOnly vigenteDesde, decimal? porcentaje = 80m)
     {
         var categorias = "ABCDEFGHIJK"
-            .Select((letra, i) => new CategoriaMonotributoDto(letra, 1_000_000m * (i + 1) + 0.45m, 30 + i * 10, 3000 + i * 1000, 2_000_000.50m + i))
+            .Select((letra, i) => new CategoriaMonotributoDto(letra, 1_000_000m * (i + 1) + 0.45m))
             .ToList();
 
         return new EscalaMonotributoDto
@@ -146,7 +146,7 @@ public class EscalaMonotributoViewModelTests
         var viewModel = CrearViewModel(vigente);
         await viewModel.CargarAsync();
         viewModel.Filas[0].TopeIngresos = "13.000.000,10";
-        viewModel.Filas[10].EnergiaKwh = "21.000";
+        viewModel.Filas[10].TopeIngresos = "21.000.000";
         viewModel.PrecioUnitarioMaximo = "800.000,00";
         viewModel.PorcentajeCompras = string.Empty;
         viewModel.Fuente = "  ARCA, febrero 2027  ";
@@ -161,8 +161,8 @@ public class EscalaMonotributoViewModelTests
             2,
             Arg.Is<ActualizarEscalaMonotributoDto>(d =>
                 d.Categorias.Count == 11
-                && d.Categorias[0] == new CategoriaMonotributoDto('A', 13_000_000.10m, 30m, 3000m, 2_000_000.50m)
-                && d.Categorias[10].EnergiaKwh == 21_000m
+                && d.Categorias[0] == new CategoriaMonotributoDto('A', 13_000_000.10m)
+                && d.Categorias[10].TopeIngresos == 21_000_000m
                 && d.PrecioUnitarioMaximo == 800_000m
                 && d.PorcentajeComprasExclusion == null
                 && d.Fuente == "ARCA, febrero 2027"),
@@ -177,7 +177,7 @@ public class EscalaMonotributoViewModelTests
         // Arrange
         var viewModel = CrearViewModel(Escala(2, new DateOnly(2026, 8, 1)));
         await viewModel.CargarAsync();
-        viewModel.Filas[2].SuperficieM2 = "sesenta";
+        viewModel.Filas[2].TopeIngresos = "sesenta";
 
         // Act
         await viewModel.GuardarCommand.ExecuteAsync(null);

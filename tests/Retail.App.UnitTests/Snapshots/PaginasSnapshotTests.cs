@@ -514,7 +514,7 @@ public class PaginasSnapshotTests
                 PoliticaFacturacion = PoliticaFacturacionEnum.SegunMedioDePago,
             });
             configuracion.ObtenerPerfilMonotributoAsync(Arg.Any<CancellationToken>())
-                .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('D', 85m, 9500m, 3200000m));
+                .Returns(new Retail.Application.DTOs.Monotributo.PerfilMonotributoDto('D'));
 
             var vigente = DatosDeMuestra.EscalaMonotributo(2, new DateOnly(2026, 2, 1));
             var anterior = DatosDeMuestra.EscalaMonotributo(1, new DateOnly(2025, 8, 1));
@@ -976,7 +976,11 @@ public class PaginasSnapshotTests
             monitorMonotributo: monitor,
             monitor: monitor is null
                 ? null
-                : new MonitorMonotributoViewModel(monitor, sesion, Substitute.For<IReporteDialogService>()));
+                : new MonitorMonotributoViewModel(
+                    monitor,
+                    sesion,
+                    Substitute.For<IReporteDialogService>(),
+                    comprasFacturacion: ComprasFacturacionDeMuestra(sesion)));
 
         await viewModel.CargarAsync();
         await viewModel.EsperarAvisoMonotributoAsync();
@@ -1026,5 +1030,19 @@ public class PaginasSnapshotTests
         ruta.Should().NotBeNull();
         File.Exists(ruta).Should().BeTrue();
         new FileInfo(ruta!).Length.Should().BeGreaterThan(TamanoMinimoPng);
+    }
+
+    /// <summary>"Compras y facturación" (MM-27) con datos de muestra, para que la captura del monitor muestre la sección.</summary>
+    private static ComprasFacturacionViewModel ComprasFacturacionDeMuestra(ICurrentUserSession sesion)
+    {
+        var servicio = Substitute.For<IComprasFacturacionService>();
+        servicio.ObtenerAsync(Arg.Any<int>(), Arg.Any<Retail.Application.DTOs.Monotributo.FiltroComprasFacturacionDto>(), Arg.Any<CancellationToken>())
+            .Returns(DatosDeMuestraMonotributo.ComprasFacturacion());
+
+        return new ComprasFacturacionViewModel(
+            servicio,
+            Substitute.For<IExportacionReportesService>(),
+            sesion,
+            Substitute.For<IReporteDialogService>());
     }
 }

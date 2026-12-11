@@ -356,11 +356,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("AlquileresMaximosAnuales")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("alquileres");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at");
@@ -368,11 +363,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("deleted_at");
-
-                    b.Property<decimal>("EnergiaMaximaKwh")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("energia_kwh");
 
                     b.Property<int>("IdEscala")
                         .HasColumnType("int")
@@ -385,11 +375,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("char(1)")
                         .HasColumnName("letra")
                         .IsFixedLength();
-
-                    b.Property<decimal>("SuperficieMaximaM2")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("superficie_m2");
 
                     b.Property<decimal>("TopeIngresosAnuales")
                         .HasPrecision(18, 2)
@@ -406,7 +391,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_CATEGORIAS_MONOTRIBUTO_Letra", "[letra] BETWEEN 'A' AND 'K'");
 
-                            t.HasCheckConstraint("CK_CATEGORIAS_MONOTRIBUTO_Valores", "[tope_ingresos] > 0 AND [superficie_m2] > 0 AND [energia_kwh] > 0 AND [alquileres] > 0");
+                            t.HasCheckConstraint("CK_CATEGORIAS_MONOTRIBUTO_Valores", "[tope_ingresos] > 0");
                         });
                 });
 
@@ -753,11 +738,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id_configuracion_comercial");
 
-                    b.Property<decimal?>("AlquileresAnuales")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("alquileres_anuales");
-
                     b.Property<string>("CategoriaMonotributoDeclarada")
                         .HasMaxLength(1)
                         .IsUnicode(false)
@@ -791,11 +771,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("domicilio_comercial_emisor");
 
-                    b.Property<decimal?>("EnergiaAnualKwh")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("energia_kwh");
-
                     b.Property<string>("IngresosBrutosEmisor")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
@@ -824,11 +799,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(30)")
                         .HasColumnName("redondeo_precio");
 
-                    b.Property<decimal?>("SuperficieAfectadaM2")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("superficie_m2");
-
                     b.Property<decimal>("TopeConsumidorFinalAnonimo")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
@@ -840,7 +810,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("CONFIGURACION_COMERCIAL", null, t =>
                         {
-                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PerfilMonotributo", "([categoria_monotributo] IS NULL OR [categoria_monotributo] BETWEEN 'A' AND 'K') AND ([superficie_m2] IS NULL OR [superficie_m2] >= 0) AND ([energia_kwh] IS NULL OR [energia_kwh] >= 0) AND ([alquileres_anuales] IS NULL OR [alquileres_anuales] >= 0)");
+                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PerfilMonotributo", "[categoria_monotributo] IS NULL OR [categoria_monotributo] BETWEEN 'A' AND 'K'");
 
                             t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion", "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago')");
 
