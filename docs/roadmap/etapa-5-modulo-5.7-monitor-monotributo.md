@@ -3,10 +3,10 @@
 ### Proyecto: Retail (Sistema ERP & Punto de Venta para Librería)
 **Etapa:** 5 (Presupuestos y ARCA) | **Responsable:** Lucas Kruzolek | **Rama propuesta:** `feat/monitor-monotributo`, que sale de `main` después del merge del PR #89
 **Depende de:** Módulo 5.2 (comprobantes autorizados, `ConfiguracionComercial`), Módulo 5.5 (ventas facturadas y no facturadas), Track 6.4 (patrón de reportes y gráficos)
-**Decisiones:** MM-01 a MM-25 | **Fases:** M0 a M6
+**Decisiones:** MM-01 a MM-28 | **Fases:** M0 a M6
 **Requisitos nuevos (propuestos):** RF-35, IU-16 (RF-34 queda reservado para la consulta del padrón, módulo 5.6) | **Requisitos modificados:** IU-11 (aviso en el tablero), IU de Ajustes
 
-> **Estado del documento:** decisiones MM-01 a MM-24 **aprobadas por el estudiante el 2026-12-01**. La verificación normativa de M0 (escala vigente, calendario, causal de compras, criterio de ingresos) está en la sección 13; donde contradice o matiza una decisión, la fila remite a la resolución de la sección 13.R. El criterio de ingresos (MM-09) sigue pendiente de una consulta única con un contador.
+> **Estado del documento:** decisiones MM-01 a MM-24 **aprobadas por el estudiante el 2026-12-01**; MM-26 a MM-28 (sin parámetros físicos, "Compras y facturación" y compras solo con factura) **aprobadas el 2026-12-11**. La verificación normativa de M0 (escala vigente, calendario, causal de compras, criterio de ingresos) está en la sección 13; donde contradice o matiza una decisión, la fila remite a la resolución de la sección 13.R. El criterio de ingresos (MM-09) sigue pendiente de una consulta única con un contador.
 
 ---
 
@@ -66,24 +66,24 @@ Los clientes objetivo de Retail son **comercios monotributistas**. Para ellos, e
 | ID | Decisión | Estado | Fundamento |
 | :--- | :--- | :---: | :--- |
 | MM-01 | El monitor solo aplica cuando `CondicionFiscalEmisor == Monotributo`. Con emisor Responsable Inscripto la página informa que no corresponde | Cerrada (2026-12-01) | El régimen simplificado no aplica a un RI. Mismo punto de bifurcación que FE-05 |
-| MM-02 | **Nueva raíz de agregado `EscalaMonotributo`** (`VigenteDesde`, `Fuente`, `PrecioUnitarioMaximo`, `PorcentajeComprasExclusion?`) con 11 `CategoriaMonotributo` **internas** (letra, tope de ingresos, superficie, energía, alquileres). Las categorías se editan solo a través de la raíz | Cerrada (2026-12-01) | La escala es un **todo consistente**: los topes deben ser crecientes de A a K, una invariante que involucra a todas las categorías y que solo la raíz puede custodiar (Ley 2: sin repositorio para la categoría) |
+| MM-02 | **Nueva raíz de agregado `EscalaMonotributo`** (`VigenteDesde`, `Fuente`, `PrecioUnitarioMaximo`, `PorcentajeComprasExclusion?`) con 11 `CategoriaMonotributo` **internas** (letra, tope de ingresos, superficie, energía, alquileres). Las categorías se editan solo a través de la raíz *(Modificada por MM-26: las categorías guardan solo el tope de ingresos.)* | Cerrada (2026-12-01) | La escala es un **todo consistente**: los topes deben ser crecientes de A a K, una invariante que involucra a todas las categorías y que solo la raíz puede custodiar (Ley 2: sin repositorio para la categoría) |
 | MM-03 | **Ningún valor del régimen está en el código.** Topes, precio máximo y porcentaje viven en la base; el código conoce solo las reglas | Cerrada (2026-12-01) | ARCA cambia los valores dos veces por año y la ley puede cambiar los parámetros. Un valor fijo en el código obligaría a publicar una versión nueva de Retail cada semestre |
 | MM-04 | **Se conserva el historial de escalas**: cada actualización es una escala nueva con su `VigenteDesde`; el monitor usa la última vigente a la fecha. Una escala con uso no se borra (Ley 3) | Cerrada (2026-12-01) | Trazabilidad: se puede explicar con qué topes se evaluó cada momento. Cargar una nueva es copiar la vigente y editar los valores |
 | MM-05 | **Escala inicial sembrada** por la migración: la vigente al implementar el módulo, verificada en M0 contra ARCA, con `Fuente` = URL y fecha de consulta | Cerrada (2026-12-01) | Un gerente sin contador no puede cargar 44 valores en blanco. Sembrarla le da un punto de partida correcto, y la UI le avisa cuándo actualizarla (MM-17) |
-| MM-06 | **Perfil del monotributo en `ConfiguracionComercial`:** categoría declarada (A a K), superficie afectada (m²), energía anual (kWh) y alquileres anuales ($). Lo edita el Gerente en Ajustes | Cerrada (2026-12-01) | Son datos **del comercio**, compartidos por todas las terminales (mismo criterio que D-38 y FE-02). Superficie, energía y alquileres no surgen de ninguna operación del sistema: se declaran |
+| MM-06 | **Perfil del monotributo en `ConfiguracionComercial`:** categoría declarada (A a K), superficie afectada (m²), energía anual (kWh) y alquileres anuales ($). Lo edita el Gerente en Ajustes *(Modificada por MM-26: el perfil es solo la categoría declarada.)* | Cerrada (2026-12-01) | Son datos **del comercio**, compartidos por todas las terminales (mismo criterio que D-38 y FE-02). Superficie, energía y alquileres no surgen de ninguna operación del sistema: se declaran |
 
 ### Reglas
 
 | ID | Decisión | Estado | Fundamento |
 | :--- | :--- | :---: | :--- |
-| MM-07 | **`ReglasMonotributo`** (estática, `Retail.Domain/Common/`), con funciones puras: `DeterminarCategoria(escala, ingresos, superficie, energia, alquileres)` devuelve la categoría mínima que admite **todos** los parámetros, o *Excluido* si los ingresos superan la K; `ParametroLimitante(...)` dice cuál de los cuatro la determina | Cerrada (2026-12-01) | Es una **regla de negocio pura**: sin E/S, determinística y probable con xUnit sin base de datos. Mismo patrón que `ReglasComprobanteFiscal`. ✅ Resuelto en §13.R: el art. 20, inc. b) también excluye de pleno derecho si la superficie, la energía o los alquileres superan los máximos de la K (200 m², 20.000 kWh, $8.378.658,45); *Excluido* no debería depender solo de los ingresos |
+| MM-07 | **`ReglasMonotributo`** (estática, `Retail.Domain/Common/`), con funciones puras: `DeterminarCategoria(escala, ingresos, superficie, energia, alquileres)` devuelve la categoría mínima que admite **todos** los parámetros, o *Excluido* si los ingresos superan la K; `ParametroLimitante(...)` dice cuál de los cuatro la determina *(Modificada por MM-26: `DeterminarCategoria(escala, ingresos)`, sin parámetro limitante.)* | Cerrada (2026-12-01) | Es una **regla de negocio pura**: sin E/S, determinística y probable con xUnit sin base de datos. Mismo patrón que `ReglasComprobanteFiscal`. ✅ Resuelto en §13.R: el art. 20, inc. b) también excluye de pleno derecho si la superficie, la energía o los alquileres superan los máximos de la K (200 m², 20.000 kWh, $8.378.658,45); *Excluido* no debería depender solo de los ingresos |
 | MM-08 | **Fechas del régimen** como reglas puras: `ProximaRecategorizacion(hoy)` y `PeriodoEvaluado(recategorizacion)` (enero: ene–dic del año anterior; julio: jul–jun) | Cerrada (2026-12-01), verificada: semestres calendario con trámite hasta el día 5 de febrero y de agosto (sección 13) | Centraliza la aritmética de fechas, que es fácil de errar en los bordes (31 de diciembre, 30 de junio). ✅ Resuelto en §13.R: el período evaluado corresponde al cierre del semestre (31/12 y 30/06), pero el trámite se hace entre enero y el 5 de febrero y entre julio y el 5 de agosto; definir si `ProximaRecategorizacion` devuelve el cierre del semestre o el último día del trámite |
 | MM-09 | **Ingresos = comprobantes autorizados** (`ComprobanteFiscal.ImporteTotal`, estado `Autorizado`), agrupados por `FechaComprobante` | Cerrada (2026-12-01), sin confirmar en fuente oficial: criterio **devengado** según dos fuentes de prensa (sección 13); se mantiene y se consulta una vez al contador | Es lo que ARCA ve: los comprobantes emitidos con CAE. Se usa la fecha del comprobante (hora argentina, FE-18), no la de la venta: una venta facturada días después (RF-32) cuenta en el mes de su factura |
 | MM-10 | **Dos ventanas**: (a) **12 meses móviles** hasta hoy, para el riesgo de exclusión; (b) **período de la próxima recategorización**, acumulado y proyectado | Cerrada (2026-12-01) | Responden dos preguntas distintas: "¿estoy en riesgo ahora?" y "¿en qué categoría voy a tener que quedar en enero o julio?" |
 | MM-11 | **Proyección** al cierre del período de recategorización: acumulado + promedio mensual de los **últimos 3 meses completos** × meses que faltan. Se muestra siempre como "estimación" | Cerrada (2026-12-01) | Tres meses suavizan un mes atípico sin ignorar la temporada (inicio de clases). Es una heurística simple y explicable; un modelo estacional sería sobreingeniería |
 | MM-12 | **Indicador de coherencia**: cobros electrónicos (`TarjetaDebito`, `TarjetaCredito`, `TransferenciaQr` en ventas y cobranzas) contra lo facturado, en los 12 meses móviles. Si lo cobrado electrónicamente **supera** lo facturado, alerta | Cerrada (2026-12-01) | ARCA ve las acreditaciones bancarias. Que entre por medios electrónicos más de lo que se facturó es justo lo que no debería pasar. Refuerza la política `SiempreFacturar` (5.5) sin bloquear nada |
 | MM-13 | **Control del precio unitario máximo**: lista de artículos activos con `PrecioVenta` mayor al máximo de la escala vigente | Cerrada (2026-12-01) | El dato está en el catálogo. Se informa; no se bloquea la venta (una presentación por pack puede superar el máximo de forma legítima si se factura por unidad; lo decide el gerente) |
-| MM-14 | **Control de compras opcional**: si la escala tiene `PorcentajeComprasExclusion`, se compara la suma de `Compra.Total` de los últimos 12 meses con ese porcentaje del tope de la K; si el campo está vacío, el indicador no se muestra | Cerrada (2026-12-01), verificada: la causal **sigue vigente** (art. 20, inc. j) | Las fuentes consultadas se contradicen sobre su vigencia. Modelarlo como opcional deja la decisión en un dato que se puede corregir, no en el código. ✅ Resuelto en §13.R: la causal **no fue derogada** por la Ley 27.743 (la modificó) y tiene **dos porcentajes**: 80 % para venta de bienes y 40 % para locaciones, servicios y obras, ambos sobre el tope de la K y sobre compras **más gastos** de la actividad; Retail solo conoce las compras. Un único `PorcentajeComprasExclusion` queda corto para un comercio mixto (libros y servicios de fotocopia). Decidir en M1: semilla 80 % y/o un segundo campo (sección 13) |
+| MM-14 | **Control de compras opcional**: si la escala tiene `PorcentajeComprasExclusion`, se compara la suma de `Compra.Total` de los últimos 12 meses con ese porcentaje del tope de la K; si el campo está vacío, el indicador no se muestra *(Modificada por MM-28: solo cuentan las compras con factura.)* | Cerrada (2026-12-01), verificada: la causal **sigue vigente** (art. 20, inc. j) | Las fuentes consultadas se contradicen sobre su vigencia. Modelarlo como opcional deja la decisión en un dato que se puede corregir, no en el código. ✅ Resuelto en §13.R: la causal **no fue derogada** por la Ley 27.743 (la modificó) y tiene **dos porcentajes**: 80 % para venta de bienes y 40 % para locaciones, servicios y obras, ambos sobre el tope de la K y sobre compras **más gastos** de la actividad; Retail solo conoce las compras. Un único `PorcentajeComprasExclusion` queda corto para un comercio mixto (libros y servicios de fotocopia). Decidir en M1: semilla 80 % y/o un segundo campo (sección 13) |
 | MM-15 | **Niveles de alerta** del indicador principal (ingresos frente al tope de la categoría declarada): **OK** < 80 %; **Atención** 80–100 %; **Supera la categoría** > 100 %; **Riesgo de exclusión** si los 12 meses móviles superan el 90 % del tope de la K; **Excluido** si lo superan | Cerrada (2026-12-01) | Umbrales fijos y explicables. Hacerlos configurables no lo pidió nadie (YAGNI) |
 
 ### Aplicación, UI y alcance
@@ -100,6 +100,31 @@ Los clientes objetivo de Retail son **comercios monotributistas**. Para ellos, e
 | MM-23 | El sistema **no hace la recategorización** ni se conecta con el portal de ARCA: la prepara | Cerrada (2026-12-01) | No existe un servicio web público para recategorizarse, y el trámite debe hacerlo el contribuyente |
 | MM-24 | **Leyenda permanente** en la página: "Estimación basada en los datos de Retail. Verificá los valores de la escala en ARCA." | Cerrada (2026-12-01) | Honestidad del producto: Retail no ve los ingresos que el comercio tenga fuera del sistema |
 | MM-25 | **El monitor se muestra como séptimo reporte del Tablero** (opción **Monotributo** del selector), no como página aparte; la franja del tablero cambia de pestaña. Con la opción a la vista se ocultan los filtros, "Excel" queda deshabilitado (el monitor se exporta solo a PDF, MM-20) y "PDF" exporta el monitor. La opción se oculta si el emisor no es Monotributo; si la consulta falla o no terminó, se muestra. Decisión del estudiante, 2026-12-02 | Cerrada (2026-12-02) | Un solo lugar para los indicadores gerenciales; se elimina la página y la ruta `monotributo` de la navegación. Las siete opciones entran a 760 px con "Ventas" y "Sin mov." (tooltip con el nombre completo) |
+| MM-26 | **Se quitan los parámetros físicos** (superficie, energía y alquileres) del perfil, de la escala y del cálculo: la categoría que corresponde se determina solo por los ingresos. Una segunda leyenda permanente lo aclara: "La categoría se estima solo con los ingresos. La superficie, la energía y los alquileres también pueden exigir una categoría mayor." Migración `QuitarParametrosFisicosMonotributo` (borra seis columnas y reemplaza dos CHECK). Decisión del estudiante, 2026-12-11 | Cerrada (2026-12-11) | Son datos fijos que no cambian con la operación del comercio, así que no hay nada que monitorear; el Monitor de Facturación de ARCA tampoco los evalúa, y la propuesta del Consejo de Mayo los elimina. La leyenda conserva la honestidad: la ley vigente los sigue usando |
+| MM-27 | **Herramienta "Compras y facturación"**, una sección del monitor (no una opción más del selector): compara las compras con factura con lo facturado con parámetros del Gerente: período (hasta 5 años), agrupación (día, semana o mes), acumulación (**por período**, **acumulado** o **ventana móvil** de 2 a 12 meses, solo por mes), remitos aparte y umbral (1 % a 500 %, por defecto 100 %). Importes en **barras** si son períodos sueltos y en **líneas** si se acumulan o son días; la **relación** va en un gráfico de líneas aparte con el umbral. Con la ventana de 12 meses muestra el tope de la categoría declarada como referencia. Exporta a Excel o PDF. Decisión del estudiante, 2026-12-11 | Cerrada (2026-12-11) | Formaliza un control habitual de mostrador. La comparación mensual sola da falsos positivos por la compra de temporada; el acumulado y la ventana móvil muestran si se compensan. Va dentro del monitor para no tocar el `DashboardViewModel` (Ley 10). Dos gráficos y no un doble eje: pesos y porcentajes con escalas arbitrarias engañan |
+| MM-28 | **Las compras que se comparan con ARCA son solo las que tienen FACTURA** (`Compra.TipoFactura`): la causal de MM-14 y "Compras y facturación" excluyen los remitos, que se pueden mostrar aparte. Decisión del estudiante, 2026-12-11 | Cerrada (2026-12-11) | ARCA solo ve las facturas emitidas al CUIT del comercio. Un remito no deja rastro fiscal |
+
+
+### 4.1 "Compras y facturación" (MM-27)
+
+```mermaid
+flowchart LR
+    F[Filtro del Gerente] --> V{Validador}
+    V --> Q1[FacturadoPorDia<br/>GROUP BY día en SQL]
+    V --> Q2[ComprasPorDia FACTURA<br/>y REMITO si se pide]
+    Q1 --> S[SerieComprasFacturacion<br/>agrupa, completa con ceros, acumula]
+    Q2 --> S
+    S --> R[ReglasMonotributo.EvaluarRelacionCompras<br/>por período y en el total]
+    R --> D[ComprasFacturacionDto]
+    D --> UI[Barras o líneas + relación con umbral + tabla]
+    D --> X[Exportar a Excel o PDF]
+```
+
+| Modo | Qué suma cada punto | Para qué sirve |
+| :--- | :--- | :--- |
+| Por período | Solo su día, semana o mes | Ver un período puntual. Da falsos positivos en la compra de temporada |
+| Acumulado | Todo desde el inicio del filtro | Ver si las compras se compensan con las ventas posteriores |
+| Ventana móvil (N meses) | Los últimos N meses, él incluido; consulta N − 1 meses antes del inicio | Con N = 12 es la ventana de ARCA; se compara con el tope de la categoría declarada |
 
 ---
 
@@ -121,22 +146,16 @@ classDiagram
     class CategoriaMonotributo {
         +char Letra
         +decimal TopeIngresosAnuales
-        +decimal SuperficieMaximaM2
-        +decimal EnergiaMaximaKwh
-        +decimal AlquileresMaximosAnuales
     }
     class ConfiguracionComercial {
         +CondicionFiscalEmisorEnum CondicionFiscalEmisor
         +char? CategoriaMonotributoDeclarada
-        +decimal? SuperficieAfectadaM2
-        +decimal? EnergiaAnualKwh
-        +decimal? AlquileresAnuales
-        +CambiarPerfilMonotributo(...)
+        +CambiarPerfilMonotributo(char categoria)
     }
     class ReglasMonotributo {
         <<static>>
-        +DeterminarCategoria(escala, ingresos, sup, energia, alquileres) ResultadoCategoria
-        +ParametroLimitante(...) ParametroMonotributoEnum
+        +DeterminarCategoria(escala, ingresos) ResultadoCategoria
+        +EvaluarRelacionCompras(facturado, compras, umbral) EstadoRelacionComprasEnum
         +ProximaRecategorizacion(DateOnly hoy) DateOnly
         +PeriodoEvaluado(DateOnly recategorizacion) (DateOnly, DateOnly)
         +NivelAlerta(ingresos12m, topeDeclarada, topeMaximo) NivelAlertaMonotributoEnum
@@ -160,10 +179,10 @@ classDiagram
 | Tabla | Columnas | Notas |
 | :--- | :--- | :--- |
 | `ESCALAS_MONOTRIBUTO` | id, vigente_desde (date, único filtrado), fuente, precio_unitario_maximo, porcentaje_compras_exclusion (null), `BaseEntity` | Raíz |
-| `CATEGORIAS_MONOTRIBUTO` | id, id_escala (FK cascada), letra (`char(1)`, CHECK A–K), tope_ingresos, superficie_m2, energia_kwh, alquileres | Interna; índice único (id_escala, letra) |
-| `CONFIGURACION_COMERCIAL` | + categoria_monotributo (null, CHECK A–K), superficie_m2, energia_kwh, alquileres_anuales (null) | Columnas nuevas |
+| `CATEGORIAS_MONOTRIBUTO` | id, id_escala (FK cascada), letra (`char(1)`, CHECK A–K), tope_ingresos (CHECK > 0) | Interna; índice único (id_escala, letra). MM-26 quitó superficie_m2, energia_kwh y alquileres |
+| `CONFIGURACION_COMERCIAL` | + categoria_monotributo (null, CHECK A–K) | Columna nueva. MM-26 quitó superficie_m2, energia_kwh y alquileres_anuales |
 
-Importes `decimal(18,2)`, superficie y energía `decimal(10,2)`. Migración `MonitorMonotributo`, con la escala inicial (MM-05) sembrada por `SemilleroEscalaMonotributo`, idempotente, como los demás semilleros.
+Importes `decimal(18,2)`. Migración `MonitorMonotributo` (y `QuitarParametrosFisicosMonotributo`, MM-26), con la escala inicial (MM-05) sembrada por `SemilleroEscalaMonotributo`, idempotente, como los demás semilleros.
 
 ---
 
@@ -200,9 +219,9 @@ sequenceDiagram
 | `Interfaces/Services/IEscalaMonotributoService.cs` (nuevo) | `ObtenerVigenteAsync`, `ListarAsync`, `CrearDesdeVigenteAsync` (copia para editar), `ActualizarAsync` |
 | `Interfaces/Persistence/IMonotributoQueryService.cs` (nuevo) | `IngresosFacturadosPorMesAsync(desde, hasta)`, `CobrosElectronicosAsync(rango)`, `VendidoSinFacturarAsync(rango)`, `ComprasAsync(rango)`, `ArticulosSobrePrecioMaximoAsync(precio)` |
 | `Interfaces/Services/IConfiguracionComercialService.cs` (modificado) | `CambiarPerfilMonotributoAsync` |
-| `DTOs/Monotributo/` (nuevo) | `SituacionMonotributoDto` (nivel, categorías declarada y correspondiente, parámetro limitante, ventanas, proyección, coherencia, compras, artículos, escala usada y su antigüedad), `IngresoMensualDto`, `EscalaMonotributoDto`, `CategoriaMonotributoDto`, `PerfilMonotributoDto` |
+| `DTOs/Monotributo/` (nuevo) | `SituacionMonotributoDto` (nivel, categorías declarada y correspondiente, ventanas, proyección, coherencia, compras, artículos, escala usada y su antigüedad), `IngresoMensualDto`, `EscalaMonotributoDto`, `CategoriaMonotributoDto`, `PerfilMonotributoDto` |
 | `Validators/Monotributo/` (nuevo) | `EscalaMonotributoDtoValidator` y `PerfilMonotributoDtoValidator` (FluentValidation en la frontera; el dominio vuelve a custodiar sus invariantes) |
-| `Enums` del dominio (nuevos) | `NivelAlertaMonotributoEnum`, `ParametroMonotributoEnum` |
+| `Enums` del dominio (nuevos) | `NivelAlertaMonotributoEnum`, `EstadoRelacionComprasEnum` (MM-27; `ParametroMonotributoEnum` se eliminó con MM-26) |
 
 ---
 

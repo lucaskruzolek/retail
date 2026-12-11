@@ -105,10 +105,10 @@ public class ActualizarEscalaMonotributoDtoValidatorTests
     }
 
     [Fact]
-    public void Validate_CategoriaConUnValorEnCero_EsInvalido()
+    public void Validate_CategoriaConTopeEnCero_EsInvalido()
     {
         var categorias = EscalaMonotributoDePrueba.Categorias().ToList();
-        categorias[3] = categorias[3] with { EnergiaKwh = 0m };
+        categorias[3] = categorias[3] with { TopeIngresos = 0m };
 
         _sut.Validate(Crear(categorias: categorias)).IsValid.Should().BeFalse();
     }

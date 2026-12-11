@@ -13,7 +13,7 @@ using Xunit;
 namespace Retail.Infrastructure.IntegrationTests.Services;
 
 /// <summary>
-/// Consultas del monitor del monotributo (Módulo 5.7, MM-09 a MM-14, MM-22) contra SQL Server Express. Verifican lo que un
+/// Consultas del monitor del monotributo (Módulo 5.7, MM-09 a MM-14, MM-22, MM-27 y MM-28) contra SQL Server Express. Verifican lo que un
 /// test unitario no puede: que EF traduzca la agrupación por año y mes de un <c>DateOnly</c>, los <c>IN</c> de medios de
 /// pago y el <c>NOT EXISTS</c> de las ventas sin facturar, y que los registros con borrado lógico no cuenten.
 /// </summary>
@@ -268,6 +268,54 @@ public class MonotributoQueryServiceTests : IAsyncLifetime, IDisposable
         (await _sut.ComprasAsync(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31))).Should().Be(0m);
     }
 
+    [Fact]
+    public async Task Compras_ConUnRemito_SoloSumaLasFacturas()
+    {
+        // MM-28: ARCA solo ve las facturas emitidas al CUIT del comercio.
+        await CompraAsync(new DateTime(2026, 10, 5), cantidad: 1, costo: 100m);
+        await CompraAsync(new DateTime(2026, 10, 6), cantidad: 1, costo: 900m, tipo: Compra.TipoRemito);
+
+        var compras = await _sut.ComprasAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31));
+
+        compras.Should().Be(100m);
+    }
+
+    // ---------- Compras y facturación por día (MM-27) ----------
+
+    [Fact]
+    public async Task FacturadoPorDia_AgrupaPorFechaDelComprobanteYSoloCuentaLosAutorizados()
+    {
+        await ComprobanteAsync(EstadoComprobanteFiscalEnum.Autorizado, 100m, new DateOnly(2026, 10, 5));
+        await ComprobanteAsync(EstadoComprobanteFiscalEnum.Autorizado, 50m, new DateOnly(2026, 10, 5));
+        await ComprobanteAsync(EstadoComprobanteFiscalEnum.Autorizado, 30m, new DateOnly(2026, 10, 7));
+        await ComprobanteAsync(EstadoComprobanteFiscalEnum.Autorizado, 1_000m, new DateOnly(2026, 10, 8));
+        await ComprobanteAsync(EstadoComprobanteFiscalEnum.Rechazado, 777m, null);
+
+        var filas = await _sut.FacturadoPorDiaAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 7));
+
+        filas.Select(f => (f.Dia, f.Importe)).Should().Equal(
+            (new DateOnly(2026, 10, 5), 150m),
+            (new DateOnly(2026, 10, 7), 30m));
+    }
+
+    [Fact]
+    public async Task ComprasPorDia_AgrupaPorDiaDeEmisionYFiltraPorTipoDeComprobante()
+    {
+        await CompraAsync(new DateTime(2026, 10, 5, 9, 0, 0), cantidad: 1, costo: 100m);
+        await CompraAsync(new DateTime(2026, 10, 5, 18, 30, 0), cantidad: 2, costo: 25m);
+        await CompraAsync(new DateTime(2026, 10, 9), cantidad: 1, costo: 40m);
+        await CompraAsync(new DateTime(2026, 10, 6), cantidad: 1, costo: 900m, tipo: Compra.TipoRemito);
+        await CompraAsync(new DateTime(2026, 10, 10), cantidad: 1, costo: 5_000m);
+
+        var facturas = await _sut.ComprasPorDiaAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9), Compra.TipoFactura);
+        var remitos = await _sut.ComprasPorDiaAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9), Compra.TipoRemito);
+
+        facturas.Select(f => (f.Dia, f.Importe)).Should().Equal(
+            (new DateOnly(2026, 10, 5), 150m),
+            (new DateOnly(2026, 10, 9), 40m));
+        remitos.Select(f => (f.Dia, f.Importe)).Should().Equal((new DateOnly(2026, 10, 6), 900m));
+    }
+
     // ---------- Artículos sobre el precio máximo (MM-13) ----------
 
     [Fact]
@@ -486,9 +534,9 @@ public class MonotributoQueryServiceTests : IAsyncLifetime, IDisposable
         return comprobante;
     }
 
-    private async Task<int> CompraAsync(DateTime fechaEmision, int cantidad, decimal costo)
+    private async Task<int> CompraAsync(DateTime fechaEmision, int cantidad, decimal costo, string tipo = Compra.TipoFactura)
     {
-        var compra = Compra.Registrar(_idProveedor, _idCajero, Compra.TipoFactura, $"0001-{++_secuencia:D8}", fechaEmision);
+        var compra = Compra.Registrar(_idProveedor, _idCajero, tipo, $"0001-{++_secuencia:D8}", fechaEmision);
         compra.AgregarDetalle(_idArticulo, cantidad, costo);
         _context.Compras.Add(compra);
         await _context.SaveChangesAsync();

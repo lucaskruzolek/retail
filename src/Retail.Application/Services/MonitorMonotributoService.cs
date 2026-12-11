@@ -8,7 +8,6 @@ using Retail.Application.Services.Reportes;
 using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
-using Retail.Domain.ValueObjects;
 
 namespace Retail.Application.Services;
 
@@ -134,10 +133,7 @@ public class MonitorMonotributoService : IMonitorMonotributoService
         var inicioDelGrafico = mesActual.AddMonths(-(MesesDelGrafico - 1));
         var inicioDeLosMoviles = mesActual.AddMonths(-(MesesMoviles - 1));
 
-        // Perfil: sin él los parámetros físicos valen 0 y la categoría se determina solo por los ingresos.
-        var superficie = configuracion?.SuperficieAfectadaM2 ?? 0m;
-        var energia = configuracion?.EnergiaAnualKwh ?? 0m;
-        var alquileres = configuracion?.AlquileresAnuales ?? 0m;
+        // Perfil: la categoría declarada. La que corresponde se determina solo por los ingresos (MM-26).
         var categoriaDeclarada = configuracion?.CategoriaMonotributoDeclarada;
         var tienePerfil = categoriaDeclarada is not null;
 
@@ -162,14 +158,14 @@ public class MonitorMonotributoService : IMonitorMonotributoService
         var topeK = escala.CategoriaMaxima.TopeIngresosAnuales;
         var topeDeclarada = categoriaDeclarada is char letra ? escala.ObtenerCategoria(letra).TopeIngresosAnuales : 0m;
 
-        var correspondiente = ReglasMonotributo.DeterminarCategoria(escala, ingresos12Meses, superficie, energia, alquileres);
+        var correspondiente = ReglasMonotributo.DeterminarCategoria(escala, ingresos12Meses);
 
         // Sin categoría declarada no hay tope propio contra el cual medir: se mide contra el de la K (exclusión).
         var nivel = ReglasMonotributo.NivelAlerta(ingresos12Meses, tienePerfil ? topeDeclarada : topeK, topeK);
 
         var (acumulado, proyeccion) = Proyectar(hoy, mesActual, ingresosMensuales, primeraFecha, out var cierre);
         var (periodoDesde, periodoHasta) = ReglasMonotributo.PeriodoEvaluado(cierre);
-        var proyectada = ReglasMonotributo.DeterminarCategoria(escala, proyeccion, superficie, energia, alquileres);
+        var proyectada = ReglasMonotributo.DeterminarCategoria(escala, proyeccion);
 
         var primerMes = primeraFecha is DateOnly primera ? new DateOnly(primera.Year, primera.Month, 1) : (DateOnly?)null;
         var limiteCompras = escala.PorcentajeComprasExclusion is decimal porcentaje
@@ -214,7 +210,6 @@ public class MonitorMonotributoService : IMonitorMonotributoService
             PrecioUnitarioMaximo = escala.PrecioUnitarioMaximo,
             ArticulosSobrePrecioMaximo = articulosSobrePrecio,
             CantidadArticulosSobrePrecioMaximo = cantidadSobrePrecio,
-            Parametros = EvaluarParametros(escala, correspondiente, ingresos12Meses, superficie, energia, alquileres),
             PrimerMesConDatosFiscales = primerMes,
             // Sin un comprobante en el primer mes de la ventana de 12 meses, la suma no cubre los 12 meses completos.
             HistoriaIncompleta = primerMes is null || primerMes > inicioDeLosMoviles
@@ -274,50 +269,6 @@ public class MonitorMonotributoService : IMonitorMonotributoService
         }
 
         return meses;
-    }
-
-    private static List<ParametroEvaluadoDto> EvaluarParametros(
-        EscalaMonotributo escala,
-        ResultadoCategoria correspondiente,
-        decimal ingresos,
-        decimal superficie,
-        decimal energia,
-        decimal alquileres)
-    {
-        // Cada parámetro se evalúa solo (los otros tres en 0) para saber qué categoría exige por sí mismo.
-        return
-        [
-            Evaluar(escala, correspondiente, ParametroMonotributoEnum.Ingresos, ingresos, 0m, 0m, 0m),
-            Evaluar(escala, correspondiente, ParametroMonotributoEnum.Superficie, 0m, superficie, 0m, 0m),
-            Evaluar(escala, correspondiente, ParametroMonotributoEnum.Energia, 0m, 0m, energia, 0m),
-            Evaluar(escala, correspondiente, ParametroMonotributoEnum.Alquileres, 0m, 0m, 0m, alquileres)
-        ];
-    }
-
-    private static ParametroEvaluadoDto Evaluar(
-        EscalaMonotributo escala,
-        ResultadoCategoria correspondiente,
-        ParametroMonotributoEnum parametro,
-        decimal ingresos,
-        decimal superficie,
-        decimal energia,
-        decimal alquileres)
-    {
-        var solo = ReglasMonotributo.DeterminarCategoria(escala, ingresos, superficie, energia, alquileres);
-        var valor = parametro switch
-        {
-            ParametroMonotributoEnum.Ingresos => ingresos,
-            ParametroMonotributoEnum.Superficie => superficie,
-            ParametroMonotributoEnum.Energia => energia,
-            _ => alquileres
-        };
-
-        return new ParametroEvaluadoDto(
-            parametro,
-            valor,
-            solo.Letra,
-            solo.Excluido,
-            correspondiente.ParametroLimitante == parametro);
     }
 
     /// <summary>Meses cumplidos entre dos fechas: 01/08 → 01/02 son 6; 01/08 → 31/01 son 5.</summary>

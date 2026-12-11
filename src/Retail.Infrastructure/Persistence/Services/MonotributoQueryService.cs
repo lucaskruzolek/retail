@@ -99,14 +99,60 @@ public class MonotributoQueryService : IMonotributoQueryService
 
     public async Task<decimal> ComprasAsync(DateOnly desde, DateOnly hasta, CancellationToken cancellationToken = default)
     {
-        // FechaEmision es el día que figura en el comprobante del proveedor: se compara como día, sin zona horaria.
+        // MM-28: solo las facturas, que son lo que ARCA ve. Los remitos no cuentan para la causal.
+        return await ComprasDelRango(desde, hasta, Compra.TipoFactura)
+            .SumAsync(c => (decimal?)c.Total, cancellationToken) ?? 0m;
+    }
+
+    public async Task<IReadOnlyList<ImporteDiarioFila>> FacturadoPorDiaAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        CancellationToken cancellationToken = default)
+    {
+        // Mismo filtro que IngresosFacturadosPorMesAsync (y el mismo punto de extensión de MM-21), agrupado por día.
+        return await _context.ComprobantesFiscales
+            .AsNoTracking()
+            .Where(c => c.Estado == EstadoComprobanteFiscalEnum.Autorizado
+                && c.FechaComprobante != null
+                && c.FechaComprobante >= desde
+                && c.FechaComprobante <= hasta)
+            .GroupBy(c => c.FechaComprobante!.Value)
+            .OrderBy(g => g.Key)
+            .Select(g => new ImporteDiarioFila(g.Key, g.Sum(c => c.ImporteTotal)))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ImporteDiarioFila>> ComprasPorDiaAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        string tipoComprobante,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tipoComprobante);
+
+        // GROUP BY CONVERT(date, fecha_emision) en SQL; el DateTime del día se pasa a DateOnly recién en memoria, sobre
+        // las filas ya agregadas (a lo sumo una por día).
+        var filas = await ComprasDelRango(desde, hasta, tipoComprobante)
+            .GroupBy(c => c.FechaEmision.Date)
+            .OrderBy(g => g.Key)
+            .Select(g => new { Dia = g.Key, Importe = g.Sum(c => c.Total) })
+            .ToListAsync(cancellationToken);
+
+        return filas.Select(f => new ImporteDiarioFila(DateOnly.FromDateTime(f.Dia), f.Importe)).ToList();
+    }
+
+    /// <summary>
+    /// Compras de un tipo de comprobante con <c>FechaEmision</c> entre dos días inclusive. <c>FechaEmision</c> es el día
+    /// que figura en el comprobante del proveedor: se compara como día, sin zona horaria.
+    /// </summary>
+    private IQueryable<Compra> ComprasDelRango(DateOnly desde, DateOnly hasta, string tipoComprobante)
+    {
         DateTime inicio = desde.ToDateTime(TimeOnly.MinValue);
         DateTime finExclusivo = hasta.AddDays(1).ToDateTime(TimeOnly.MinValue);
 
-        return await _context.Compras
+        return _context.Compras
             .AsNoTracking()
-            .Where(c => c.FechaEmision >= inicio && c.FechaEmision < finExclusivo)
-            .SumAsync(c => (decimal?)c.Total, cancellationToken) ?? 0m;
+            .Where(c => c.TipoComprobante == tipoComprobante && c.FechaEmision >= inicio && c.FechaEmision < finExclusivo);
     }
 
     public async Task<(int Cantidad, IReadOnlyList<ArticuloSobrePrecioMaximoDto> Primeros)> ArticulosSobrePrecioMaximoAsync(

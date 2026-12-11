@@ -10,11 +10,17 @@ namespace Retail.Infrastructure.IntegrationTests;
 
 /// <summary>
 /// Escala del monotributo (Módulo 5.7) contra SQL Server Express: ida y vuelta de la raíz con sus once categorías, el
-/// índice único filtrado de la fecha de vigencia, el CHECK de la letra y el semillero idempotente.
+/// índice único filtrado de la fecha de vigencia, el CHECK de la letra, el semillero idempotente y el esquema sin los
+/// parámetros físicos (MM-26).
 /// </summary>
 public class EscalaMonotributoPersistenciaTests : IAsyncLifetime, IDisposable
 {
     private static readonly DateOnly Vigencia = new(2026, 2, 1);
+
+    // CA1861: arreglos constantes como campos, no como argumentos.
+    private static readonly string[] ColumnasVigentes = ["tope_ingresos", "categoria_monotributo"];
+
+    private static readonly string[] ColumnasQuitadas = ["superficie_m2", "energia_kwh", "alquileres", "alquileres_anuales"];
 
     private readonly string _dbName = $"RetailDb_Test_EscalaMono_{Guid.NewGuid():N}";
     private RetailDbContext _context = null!;
@@ -68,9 +74,7 @@ public class EscalaMonotributoPersistenciaTests : IAsyncLifetime, IDisposable
         leida.PorcentajeComprasExclusion.Should().Be(80m);
         leida.Categorias.Select(c => c.Letra).Should().Equal("ABCDEFGHIJK".ToCharArray());
         leida.CategoriaMaxima.TopeIngresosAnuales.Should().Be(126_610_838.75m);
-        leida.ObtenerCategoria('D').SuperficieMaximaM2.Should().Be(85m);
-        leida.ObtenerCategoria('F').EnergiaMaximaKwh.Should().Be(16_500m);
-        leida.ObtenerCategoria('C').AlquileresMaximosAnuales.Should().Be(3_816_944.41m);
+        leida.ObtenerCategoria('C').TopeIngresosAnuales.Should().Be(24_670_494.31m);
     }
 
     [Fact]
@@ -180,15 +184,28 @@ public class EscalaMonotributoPersistenciaTests : IAsyncLifetime, IDisposable
     public async Task ConfiguracionComercial_ConPerfilDeMonotributo_LoPersisteEnLaFilaUnica()
     {
         var configuracion = await _context.ConfiguracionesComerciales.SingleAsync();
-        configuracion.CambiarPerfilMonotributo('E', 90m, 12_000m, 4_000_000m);
+        configuracion.CambiarPerfilMonotributo('E');
         await _context.SaveChangesAsync();
 
         await using var otroContexto = CrearContexto();
         var leida = await otroContexto.ConfiguracionesComerciales.AsNoTracking().SingleAsync();
         leida.CategoriaMonotributoDeclarada.Should().Be('E');
-        leida.SuperficieAfectadaM2.Should().Be(90m);
-        leida.EnergiaAnualKwh.Should().Be(12_000m);
-        leida.AlquileresAnuales.Should().Be(4_000_000m);
+    }
+
+    [Fact]
+    public async Task Esquema_TrasLaMigracionQuitarParametrosFisicos_NoTieneSuperficieEnergiaNiAlquileres()
+    {
+        // MM-26: la migración QuitarParametrosFisicosMonotributo borra las seis columnas de las dos tablas.
+        var columnas = await _context.Database
+            .SqlQuery<string>($"""
+                SELECT COLUMN_NAME AS Value
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME IN ('CATEGORIAS_MONOTRIBUTO', 'CONFIGURACION_COMERCIAL')
+                """)
+            .ToListAsync();
+
+        columnas.Should().Contain(ColumnasVigentes);
+        columnas.Should().NotContain(ColumnasQuitadas);
     }
 
     [Fact]

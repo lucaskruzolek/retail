@@ -47,11 +47,32 @@ public interface IMonotributoQueryService
     Task<decimal> VendidoSinFacturarAsync(RangoUtcDto rango, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Suma de <c>Compra.Total</c> de las compras con <c>FechaEmision</c> entre <paramref name="desde"/> y
-    /// <paramref name="hasta"/> inclusive (MM-14). Las compras no tienen estado de anulación: una compra dada de baja
-    /// lógica no cuenta.
+    /// Suma de <c>Compra.Total</c> de las compras con FACTURA y <c>FechaEmision</c> entre <paramref name="desde"/> y
+    /// <paramref name="hasta"/> inclusive (MM-14). Los remitos no cuentan: ARCA solo ve las facturas emitidas al CUIT
+    /// del comercio (MM-28). Las compras no tienen estado de anulación: una compra dada de baja lógica no cuenta.
     /// </summary>
     Task<decimal> ComprasAsync(DateOnly desde, DateOnly hasta, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Lo facturado por día (MM-27): suma de <c>ImporteTotal</c> de los comprobantes <c>Autorizado</c> agrupados por su
+    /// <c>FechaComprobante</c>, con <c>desde</c> y <c>hasta</c> inclusive. Solo devuelve los días con datos. Mismo
+    /// criterio y mismo punto de extensión de MM-21 que <see cref="IngresosFacturadosPorMesAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<ImporteDiarioFila>> FacturadoPorDiaAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Compras por día (MM-27): suma de <c>Compra.Total</c> agrupada por el día de <c>FechaEmision</c>, con
+    /// <c>desde</c> y <c>hasta</c> inclusive y solo del tipo de comprobante pedido (<c>Compra.TipoFactura</c> o
+    /// <c>Compra.TipoRemito</c>). Solo devuelve los días con datos.
+    /// </summary>
+    Task<IReadOnlyList<ImporteDiarioFila>> ComprasPorDiaAsync(
+        DateOnly desde,
+        DateOnly hasta,
+        string tipoComprobante,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Artículos activos con precio de venta mayor a <paramref name="precioMaximo"/> (MM-13): la cantidad total y los

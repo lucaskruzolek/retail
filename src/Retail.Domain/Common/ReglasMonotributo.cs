@@ -25,40 +25,23 @@ public static class ReglasMonotributo
     public const int DiaVencimientoTramite = 5;
 
     /// <summary>
-    /// Determina la categoría mínima que admite <b>todos</b> los parámetros: un valor igual al tope entra. Si cualquiera
-    /// supera el máximo de la K, el comercio queda excluido del régimen (MM-07, §13.R).
+    /// Determina la categoría mínima cuyo tope admite los ingresos: un valor igual al tope entra. Si superan el tope de
+    /// la K, el comercio queda excluido del régimen (MM-07 modificada por MM-26, §13.R). Solo se evalúan los ingresos:
+    /// la superficie, la energía y los alquileres no se monitorean (MM-26).
     /// </summary>
-    /// <exception cref="DomainException">Algún parámetro es negativo.</exception>
-    public static ResultadoCategoria DeterminarCategoria(
-        EscalaMonotributo escala,
-        decimal ingresos,
-        decimal superficie,
-        decimal energia,
-        decimal alquileres)
+    /// <exception cref="DomainException">Los ingresos son negativos.</exception>
+    public static ResultadoCategoria DeterminarCategoria(EscalaMonotributo escala, decimal ingresos)
     {
         ArgumentNullException.ThrowIfNull(escala);
 
-        if (ingresos < 0m || superficie < 0m || energia < 0m || alquileres < 0m)
+        if (ingresos < 0m)
         {
-            throw new DomainException("Los parámetros del monotributo no pueden ser negativos.");
+            throw new DomainException("Los ingresos del monotributo no pueden ser negativos.");
         }
 
-        var categorias = escala.Categorias;
-        var exigidas = new[]
-        {
-            IndiceMinimo(categorias, ingresos, c => c.TopeIngresosAnuales),
-            IndiceMinimo(categorias, superficie, c => c.SuperficieMaximaM2),
-            IndiceMinimo(categorias, energia, c => c.EnergiaMaximaKwh),
-            IndiceMinimo(categorias, alquileres, c => c.AlquileresMaximosAnuales)
-        };
-
-        var mayor = exigidas.Max();
-        var limitante = (ParametroMonotributoEnum)Array.IndexOf(exigidas, mayor);
-
-        // Un índice igual a la cantidad de categorías significa "ninguna lo admite".
-        return mayor >= categorias.Count
-            ? new ResultadoCategoria(null, true, limitante)
-            : new ResultadoCategoria(categorias[mayor].Letra, false, limitante);
+        // Las categorías vienen ordenadas de A a K: la primera que admite los ingresos es la mínima.
+        var categoria = escala.Categorias.FirstOrDefault(c => ingresos <= c.TopeIngresosAnuales);
+        return new ResultadoCategoria(categoria?.Letra);
     }
 
     /// <summary>
@@ -125,20 +108,45 @@ public static class ReglasMonotributo
             : NivelAlertaMonotributoEnum.Ok;
     }
 
-    private static int IndiceMinimo(
-        IReadOnlyList<CategoriaMonotributo> categorias,
-        decimal valor,
-        Func<CategoriaMonotributo, decimal> maximo)
+    /// <summary>
+    /// Compras sobre facturado, en porcentaje (MM-27): 60 significa que se compró el 60 % de lo que se facturó. Es
+    /// <c>null</c> si no hay facturación, porque la división no tiene sentido.
+    /// </summary>
+    public static decimal? RelacionCompras(decimal facturado, decimal compras)
     {
-        for (var i = 0; i < categorias.Count; i++)
+        return facturado > 0m ? compras / facturado * 100m : null;
+    }
+
+    /// <summary>
+    /// Compara las compras facturadas con lo facturado de un período (MM-27). Las compras superan el umbral si son
+    /// estrictamente mayores que <paramref name="umbralPorcentaje"/> % de lo facturado: igual al umbral todavía está en
+    /// orden. Con compras y sin facturación el resultado es <c>SinFacturacion</c>.
+    /// </summary>
+    /// <param name="facturado">Lo facturado en el período.</param>
+    /// <param name="compras">Las compras facturadas del período.</param>
+    /// <param name="umbralPorcentaje">Porcentaje de lo facturado que las compras no deberían superar (100 = igualarlo).</param>
+    /// <exception cref="DomainException">Las compras son negativas o el umbral no es positivo.</exception>
+    public static EstadoRelacionComprasEnum EvaluarRelacionCompras(decimal facturado, decimal compras, decimal umbralPorcentaje)
+    {
+        if (compras < 0m)
         {
-            if (valor <= maximo(categorias[i]))
-            {
-                return i;
-            }
+            throw new DomainException("Las compras no pueden ser negativas.");
         }
 
-        return categorias.Count;
+        if (umbralPorcentaje <= 0m)
+        {
+            throw new DomainException("El umbral de la relación entre compras y facturado debe ser mayor que cero.");
+        }
+
+        // Con notas de crédito (MM-21) lo facturado neto de un período podría quedar en cero o negativo: no hay base.
+        if (facturado <= 0m)
+        {
+            return compras == 0m ? EstadoRelacionComprasEnum.SinMovimiento : EstadoRelacionComprasEnum.SinFacturacion;
+        }
+
+        return compras > facturado * umbralPorcentaje / 100m
+            ? EstadoRelacionComprasEnum.SuperaUmbral
+            : EstadoRelacionComprasEnum.Ok;
     }
 
     private static void ExigirCierreDeSemestre(DateOnly fecha)

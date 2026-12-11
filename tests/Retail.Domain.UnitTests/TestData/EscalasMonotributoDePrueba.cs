@@ -15,12 +15,12 @@ internal static class EscalasMonotributoDePrueba
     public const string Fuente = "https://arca.gob.ar/monotributo/categorias.asp (consultada el 2026-12-01)";
 
     /// <summary>
-    /// Categoría de posición n (A = 1): ingresos 100·n, superficie 10·n, energía 1.000·n y alquileres 50·n.
+    /// Categoría de posición n (A = 1): tope de ingresos 100·n.
     /// </summary>
     public static List<ValoresCategoriaMonotributo> ValoresSinteticos()
     {
         return Enumerable.Range(1, EscalaMonotributo.CantidadCategorias)
-            .Select(n => new ValoresCategoriaMonotributo((char)('A' + n - 1), 100m * n, 10m * n, 1_000m * n, 50m * n))
+            .Select(n => new ValoresCategoriaMonotributo((char)('A' + n - 1), 100m * n))
             .ToList();
     }
 
@@ -33,17 +33,17 @@ internal static class EscalasMonotributoDePrueba
     {
         return
         [
-            new('A', 12_009_410.45m, 30m, 3_330m, 2_792_886.15m),
-            new('B', 17_595_182.74m, 45m, 5_000m, 2_792_886.15m),
-            new('C', 24_670_494.31m, 60m, 6_700m, 3_816_944.41m),
-            new('D', 30_628_651.43m, 85m, 10_000m, 3_816_944.41m),
-            new('E', 36_028_231.33m, 110m, 13_000m, 4_841_002.66m),
-            new('F', 45_151_659.41m, 150m, 16_500m, 4_841_002.66m),
-            new('G', 53_995_798.87m, 200m, 20_000m, 5_771_964.69m),
-            new('H', 81_924_660.37m, 200m, 20_000m, 8_378_658.45m),
-            new('I', 91_699_761.90m, 200m, 20_000m, 8_378_658.45m),
-            new('J', 105_012_519.20m, 200m, 20_000m, 8_378_658.45m),
-            new('K', 126_610_838.75m, 200m, 20_000m, 8_378_658.45m)
+            new('A', 12_009_410.45m),
+            new('B', 17_595_182.74m),
+            new('C', 24_670_494.31m),
+            new('D', 30_628_651.43m),
+            new('E', 36_028_231.33m),
+            new('F', 45_151_659.41m),
+            new('G', 53_995_798.87m),
+            new('H', 81_924_660.37m),
+            new('I', 91_699_761.90m),
+            new('J', 105_012_519.20m),
+            new('K', 126_610_838.75m)
         ];
     }
 }
