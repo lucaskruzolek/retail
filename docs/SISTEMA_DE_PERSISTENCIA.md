@@ -302,6 +302,17 @@ Cuando se añadan columnas o relaciones en etapas posteriores, ejecutar siempre 
 dotnet ef migrations add <NombreDeLaMigracion> --project src/Retail.Infrastructure/Retail.Infrastructure.csproj --startup-project src/Retail.App/Retail.App.csproj
 ```
 
+### Migraciones Aditivas (Track 6.8, AU-8)
+Una migración de una versión publicada **solo agrega**: tablas, columnas que aceptan nulos o con valor por defecto, índices y restricciones que los datos existentes ya cumplen. Quitar o renombrar una columna o tabla se hace en **dos versiones**: la primera deja de usarla y la segunda la elimina.
+
+**Por qué:** con las actualizaciones automáticas (RF-36), el servidor migra la base primero y las terminales se actualizan después. En ese intervalo, una terminal con la versión anterior trabaja contra la base ya migrada: si la migración quitó o renombró algo que esa versión usa, la terminal falla en pleno mostrador. Una migración aditiva, en cambio, es invisible para la versión anterior.
+
+| Cambio buscado | Versión N (esta) | Versión N+1 |
+| :--- | :--- | :--- |
+| Columna nueva obligatoria | Se agrega con valor por defecto (o nula) y el código la completa | Se vuelve `NOT NULL` si hace falta |
+| Renombrar una columna | Se agrega la nueva, el código escribe en las dos y lee la nueva | Se quita la vieja |
+| Quitar una tabla o columna | El código deja de usarla | Se quita |
+
 ---
 
 ## 🧩 Snippets Canónicos para Agentes

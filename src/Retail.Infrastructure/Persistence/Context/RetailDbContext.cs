@@ -65,6 +65,8 @@ public class RetailDbContext : DbContext, IRetailDbContext
     public DbSet<ListaArticulos> Listas => Set<ListaArticulos>();
 
     public DbSet<RegistroBackup> RegistrosBackup => Set<RegistroBackup>();
+
+    public DbSet<RegistroActualizacion> RegistrosActualizacion => Set<RegistroActualizacion>();
     public DbSet<ConfiguracionComercial> ConfiguracionesComerciales => Set<ConfiguracionComercial>();
 
     public DbSet<RegistroRestauracion> RegistrosRestauracion => Set<RegistroRestauracion>();

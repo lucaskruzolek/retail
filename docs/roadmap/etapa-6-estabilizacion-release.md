@@ -113,6 +113,14 @@ Que el sistema funcione en forma correcta y segura con varias terminales sobre u
 
 **Estado:** Auditoría (Fases 0 y 1) cerrada; plan de 8 paquetes propuesto, sin implementar (2026-11-19).
 
+### Track 6.8: Actualizaciones Automáticas
+**Responsable:** Lucas Kruzolek | **Rama:** `feat/actualizaciones-automaticas` | **Requisitos:** `RF-22`, `RF-23`, `RNF-05`, `RNF-08`, `RNF-10` y los nuevos `RF-36` y `RNF-13` (propuestos)  
+**Plan de implementación:** [`etapa-6-track-6.8-actualizaciones-automaticas.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-6-track-6.8-actualizaciones-automaticas.md)
+
+Que cada versión etiquetada llegue sola a todas las PC del comercio desde un bucket de Cloudflare R2: manifiesto firmado, tarea programada privilegiada por PC (el cajero no necesita ser administrador), una carpeta por versión con vuelta atrás, servidor antes que terminales y aprobación del Gerente en producción.
+
+**Estado:** Fases 0 a 6 implementadas el 2026-12-03 (decisiones AU-1 a AU-16); pendiente la prueba real con dos PC (Fase 7).
+
 ---
 
 ## Criterio de Aceptación Final

@@ -26,4 +26,10 @@ public interface IEsquemaBaseDatos
     /// hasta migrar, pero igual debe poder respaldarse antes de hacerlo.
     /// </summary>
     Task<bool> ExisteHistorialDeBackupsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Indica si la base ya aplicó la migración indicada. Una terminal la usa para saber si el servidor ya migró antes
+    /// de instalar una versión que la exige (AU-7).
+    /// </summary>
+    Task<bool> MigracionAplicadaAsync(string idMigracion, CancellationToken cancellationToken = default);
 }

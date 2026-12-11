@@ -1693,6 +1693,82 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.RegistroActualizacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id_registro_actualizacion");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("detalle");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("estado");
+
+                    b.Property<DateTime>("FechaAprobacionUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_aprobacion_utc");
+
+                    b.Property<DateTime?>("FechaFinUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_fin_utc");
+
+                    b.Property<DateTime>("FechaProgramadaUtc")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_programada_utc");
+
+                    b.Property<int?>("IdUsuarioAprobo")
+                        .HasColumnType("int")
+                        .HasColumnName("id_usuario_aprobo");
+
+                    b.Property<string>("NombreUsuarioAprobo")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("nombre_usuario_aprobo");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("version");
+
+                    b.Property<string>("VersionAnterior")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("version_anterior");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Estado");
+
+                    b.HasIndex("FechaAprobacionUtc")
+                        .IsDescending();
+
+                    b.ToTable("REGISTROS_ACTUALIZACION", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_REGISTROS_ACTUALIZACION_Estado", "[estado] IN ('Aprobada', 'Aplicada', 'Fallida', 'Cancelada')");
+
+                            t.HasCheckConstraint("CK_REGISTROS_ACTUALIZACION_FechaFin", "([estado] = 'Aprobada' AND [fecha_fin_utc] IS NULL) OR ([estado] <> 'Aprobada' AND [fecha_fin_utc] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.RegistroBackup", b =>
                 {
                     b.Property<int>("Id")

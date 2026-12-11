@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IFiscalService, FiscalService>();
         services.AddScoped<IPadronService, PadronService>();
         services.AddScoped<ISesionService, SesionService>();
+        services.AddScoped<LectorManifiesto>();
+        services.AddScoped<IActualizacionService, ActualizacionService>();
 
         // La aplicación y Retail.Cli comparten el mecanismo (D-21). No requiere ser una operación privilegiada: toda
         // restauración exige la contraseña de un Gerente.
@@ -57,6 +59,7 @@ public static class DependencyInjection
     public static IServiceCollection AddAdministracionSistema(this IServiceCollection services)
     {
         services.AddScoped<IAdministracionSistemaService, AdministracionSistemaService>();
+        services.AddScoped<IAgenteActualizacion, AgenteActualizacion>();
 
         return services;
     }

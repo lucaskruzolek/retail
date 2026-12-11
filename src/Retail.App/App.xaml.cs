@@ -130,6 +130,7 @@ public partial class App : System.Windows.Application
                 Retail.App.Services.PreferenciasUsuario.RutaPorDefecto(),
                 proveedor.GetService<Microsoft.Extensions.Logging.ILogger<Retail.App.Services.PreferenciasUsuario>>()));
         services.AddSingleton<Retail.App.Services.IServicioTema, Retail.App.Services.ServicioTema>();
+        services.AddSingleton<Retail.App.Services.IActualizacionDialogService, Retail.App.Services.ActualizacionDialogService>();
         services.AddTransient<Retail.App.ViewModels.Ajustes.AjustesViewModel>();
         services.AddTransient<Retail.App.Views.Pages.AjustesView>();
 

@@ -17,4 +17,10 @@ internal static class CodigoSalida
     /// El comando no existe o le faltan argumentos.
     /// </summary>
     public const int UsoIncorrecto = 2;
+
+    /// <summary>
+    /// La actualización no pudo completarse ahora pero no es un error: falta una aprobación, hay sesiones abiertas o no
+    /// hay red. La tarea programada vuelve a intentarlo en la próxima ejecución.
+    /// </summary>
+    public const int Postergada = 3;
 }

@@ -1,12 +1,15 @@
+using System.Net.Http.Headers;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Retail.Application.DTOs.Actualizaciones;
 using Retail.Application.DTOs.Backups;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Infrastructure.Actualizaciones;
 using Retail.Infrastructure.Backups;
 using Retail.Infrastructure.Configuracion;
 using Retail.Infrastructure.ExternalServices.ArcaSdk;
@@ -131,6 +134,10 @@ public static class DependencyInjection
             return new PoliticaBackup(opciones.CantidadMaximaCopias, ObtenerVersionAplicacion(), opciones.DiasRetencionPreRestauracion);
         });
 
+        // Actualizaciones automáticas (Track 6.8). UrlBase vacía = función deshabilitada: el agente corta antes de usar la
+        // fuente, pero igual se registra con una base inofensiva para que la resolución de dependencias no falle.
+        AgregarActualizaciones(services, configuration);
+
         // 6. Procesamiento Streaming de Planillas Excel (MiniExcel)
         services.AddSingleton<IExcelCatalogParser, Retail.Infrastructure.ExternalServices.Excel.ExcelCatalogParser>();
 
@@ -156,6 +163,53 @@ public static class DependencyInjection
         // 8. Reemplazamos el doble de prueba por la implementación real de CajaService.
         services.AddScoped<Retail.Application.Interfaces.Services.ICajaService, Retail.Application.Services.CajaService>();
         return services;
+    }
+
+    private static void AgregarActualizaciones(IServiceCollection services, IConfiguration configuration)
+    {
+        var seccion = configuration.GetSection(ActualizacionesSettings.SectionName);
+        services.Configure<ActualizacionesSettings>(seccion);
+
+        var opciones = seccion.Get<ActualizacionesSettings>() ?? new ActualizacionesSettings();
+        var habilitada = !string.IsNullOrWhiteSpace(opciones.UrlBase);
+        var canal = string.IsNullOrWhiteSpace(opciones.Canal) ? "estable" : opciones.Canal.Trim();
+
+        var versionAplicacion = ObtenerVersionAplicacion();
+        services.AddSingleton(new PoliticaActualizaciones(canal, habilitada, versionAplicacion));
+        services.AddSingleton<IVerificadorFirma>(_ => VerificadorFirmaEcdsa.CrearConClaveEmbebida());
+
+        services.AddHttpClient<IFuenteActualizaciones, FuenteActualizacionesR2>(httpClient =>
+        {
+            var url = habilitada ? opciones.UrlBase.Trim().TrimEnd('/') + "/" : "http://localhost/";
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var baseAddress))
+            {
+                throw new InvalidOperationException(
+                    $"{ActualizacionesSettings.SectionName}:UrlBase no es una dirección válida: '{opciones.UrlBase}'.");
+            }
+
+            httpClient.BaseAddress = baseAddress;
+
+            // Los plazos los maneja FuenteActualizacionesR2 (30 s el manifiesto, 30 min el paquete): un único Timeout
+            // del cliente no sirve a ambos y, al vencer, no se distingue de una cancelación del operador.
+            httpClient.Timeout = Timeout.InfiniteTimeSpan;
+
+            // HttpClient no envía User-Agent por defecto y el Browser Integrity Check / Bot Fight Mode de la zona puede
+            // desafiar a clientes anónimos. Además identifica al agente y su versión en la analítica de Cloudflare.
+            // Un token de producto no admite espacios ni separadores: se reemplazan por '_' (SemVer normal no los trae).
+            httpClient.DefaultRequestHeaders.UserAgent.Add(
+                new ProductInfoHeaderValue("Retail-Actualizador", VersionComoTokenDeProducto(versionAplicacion)));
+        });
+
+        services.AddSingleton<IInstaladorVersiones, InstaladorVersiones>();
+    }
+
+    /// <summary>
+    /// Deja la versión como token válido de User-Agent (RFC 9110): sin espacios ni delimitadores. 1.2.3-beta.1 queda igual.
+    /// </summary>
+    private static string VersionComoTokenDeProducto(string version)
+    {
+        var token = new string(version.Select(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '+' ? c : '_').ToArray());
+        return token.Length == 0 ? "desconocida" : token;
     }
 
     /// <summary>

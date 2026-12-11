@@ -448,6 +448,21 @@ erDiagram
         datetime deleted_at
     }
 
+    REGISTROS_ACTUALIZACION {
+        int id_registro_actualizacion PK
+        string version "versión a instalar, forma canónica (SemVer)"
+        string estado "Aprobada | Aplicada | Fallida | Cancelada"
+        datetime fecha_programada_utc
+        int id_usuario_aprobo "foto de quien aprobó, sin FK; nulo en el canal piloto"
+        string nombre_usuario_aprobo
+        datetime fecha_aprobacion_utc
+        datetime fecha_fin_utc "nulo mientras está Aprobada"
+        string version_anterior
+        string detalle
+        datetime created_at
+        datetime deleted_at
+    }
+
     ESCALAS_MONOTRIBUTO {
         int id_escala PK
         date vigente_desde UK "índice único filtrado por borrado lógico (MM-04)"

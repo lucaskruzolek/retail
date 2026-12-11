@@ -137,6 +137,62 @@ El sidecar fiscal ([`src/Retail.Sidecar/`](file:///c:/Users/lucas/Proyectos/reta
   * `registrar-tarea-backup.ps1` (Copia automática, Fase 7): se ejecuta una vez como administrador en la PC de la librería; registra la tarea programada diaria de `Retail.Cli.exe backup`. También busca `Retail.Cli.exe` en su misma carpeta, e importa `RetailPermisos.psm1` (funciones de permisos y de lectura de configuración), que el workflow copia junto a él. Registra la tarea (que corre como `SYSTEM`) contra el `Retail.Cli.exe` de la carpeta donde se descomprimió el ZIP como administrador (por defecto `C:\Program Files\Retail POS`), sin copias aparte, y se niega a continuar si esa carpeta o alguna superior es modificable por usuarios sin privilegios. **Solo corre en la PC servidor** (Track 6.7): lo primero que hace es comparar el equipo del motor con la PC actual y se detiene en una terminal.
   * `crear-login-aplicacion.ps1` (Track 6.7, MT-10): se ejecuta **una vez, en la PC servidor**, como administrador. Activa la autenticación mixta de SQL Server si hace falta y crea el login `retail_app` con permisos mínimos (`db_datareader`, `db_datawriter` y `EXECUTE` sobre `dbo`; nada de `db_owner`, `db_ddladmin` ni copias). Pide la contraseña sin mostrarla. Importa `RetailPermisos.psm1`.
   * `configurar-terminal.ps1` (Track 6.7, MT-7): se ejecuta **en cada PC** (terminales y servidor), como administrador. Escribe `%ProgramData%\Retail\appsettings.local.json` (conexión al servidor con `retail_app`, contraseña cifrada con DPAPI de equipo, URL fiscal y, en el servidor con `-ConexionMantenimiento`, la conexión de mantenimiento) y da *Modificar* a *Usuarios* solo sobre esa carpeta. No registra tareas. El archivo local lo crea cada instalación: el ZIP nunca lo trae. Importa `RetailPermisos.psm1`. Guía para quien instala: [`INSTALACION_MULTITERMINAL.md`](file:///c:/Users/lucas/Proyectos/retail/docs/INSTALACION_MULTITERMINAL.md).
+  * `registrar-tarea-actualizacion.ps1` (Track 6.8): se ejecuta una vez en cada PC, como administrador; registra la tarea programada `SYSTEM` que ejecuta `Retail.Cli actualizar` (en el servidor, además, le da `db_owner` solo sobre la base Retail, AU-13).
+  * `convertir-instalacion.ps1` (Track 6.8): se ejecuta una vez por PC para pasar una instalación de carpeta plana a la estructura `versiones\<n>` + enlace `actual` (AU-3).
+
+---
+
+## 📡 Publicación de actualizaciones (Track 6.8)
+
+Cada etiqueta `v*` no solo crea la release de GitHub: también publica la versión en un bucket de Cloudflare R2 desde el cual las PC del comercio se actualizan solas (AU-1, AU-4). Toda la criptografía vive en [`scripts/generar-manifiesto-actualizacion.ps1`](file:///c:/Users/lucas/Proyectos/retail/scripts/generar-manifiesto-actualizacion.ps1), que el workflow invoca y que también se puede correr en una PC local con una clave temporal (es herramienta del workflow: **no viaja en el ZIP**).
+
+### Qué sube cada workflow y en qué orden
+
+| Workflow | Disparador | Qué sube | Dónde |
+| :--- | :--- | :--- | :--- |
+| `release.yml` | Etiqueta `v*` | 1) `Retail-POS-win-x64.zip` 2) `manifiesto.json.sig` 3) `manifiesto.json` | `paquetes/<version>/…` y `canales/piloto/…` |
+| `promover-version.yml` | Manual (`version`) | Copia, byte a byte, la firma y el manifiesto del canal piloto | `canales/estable/…` |
+
+* **Versión:** `release.yml` toma la versión de la etiqueta (`v1.3.0` → `-p:Version=1.3.0` en los dos `dotnet publish`, AU-14). Con `workflow_dispatch` no hay etiqueta: se conserva la de `Directory.Build.props` y no se publica nada en el bucket.
+* **Manifiesto:** JSON UTF-8 sin BOM con `version`, `publicado`, `paquete`, `sha256`, `tamanoBytes`, `ultimaMigracion` (la última migración EF compilada, leída de `src/Retail.Infrastructure/Persistence/Migrations`) y `notas`. Se firma con ECDSA P-256 / SHA-256 sobre los bytes exactos del archivo (formato IEEE P1363, 64 bytes) y el workflow verifica la firma con la clave pública derivada de la misma clave privada **antes** de subir nada.
+* **Por qué ZIP, firma y manifiesto, en ese orden:** el manifiesto es lo que las PC miran para decidir si hay una versión nueva; subirlo último garantiza que cuando aparece, el ZIP que referencia ya está completo. Entre subir la firma y subir el manifiesto hay una ventana de segundos en la que no coinciden: la PC verifica la firma, la rechaza y reintenta en su próxima ejecución (cada hora), ya con ambos al día. El ZIP lleva `Cache-Control: public, max-age=31536000, immutable`; firma y manifiesto, `public, max-age=3600`.
+* **Caché de Cloudflare y purga (AU-17):** el dominio `retail.nostos.com.ar` tiene una regla de caché propia ("Retail - canales de actualización") que guarda `/canales/*` en el borde **1 h**, ignora el `Cache-Control` del objeto y **no guarda errores** (4xx y 5xx con TTL 0). Así, a R2 solo llegan unas pocas lecturas por hora, sin importar cuántas PC consulten (el plan gratuito limita las lecturas). Para que una versión nueva se vea al instante, cada workflow **purga en una sola llamada** las dos URL del canal (manifiesto y firma) con `POST /zones/{zone_id}/purge_cache` y `files`. **Nunca** `purge_everything`: la zona `nostos.com.ar` la comparten otras apps en producción. Si faltan los datos de la purga o la llamada falla, el workflow emite un `::warning::` y sigue: la versión aparece igual al vencer la hora, y un par manifiesto/firma desfasado lo rechaza la verificación de firma.
+* **Cliente:** el agente (`FuenteActualizacionesR2`) no fuerza `no-cache` y envía `User-Agent: Retail-Actualizador/<versión>`, porque la zona tiene activos Browser Integrity Check y Bot Fight Mode.
+* **Inmutabilidad:** antes de subir, el workflow consulta `aws s3api head-object` y **falla si `paquetes/<version>/` ya existe**: una versión publicada nunca se reescribe (para corregir algo se publica una versión nueva).
+* **La release de GitHub nunca depende de R2:** si falta algún secreto o la variable, los pasos de publicación se omiten con un `::notice::`. El paso de R2 corre después de crear la release; `manifiesto.json` se adjunta también a la release para auditar qué se publicó.
+
+### Secretos y variable (Settings → Secrets and variables → Actions)
+
+| Nombre | Tipo | Contenido |
+| :--- | :--- | :--- |
+| `R2_ACCOUNT_ID` | Secreto | Id de cuenta de Cloudflare (arma el endpoint `https://<id>.r2.cloudflarestorage.com`). |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Secretos | Token de R2 con escritura **acotado a ese único bucket** (AU-12). |
+| `FIRMA_ACTUALIZACIONES_PEM` | Secreto | Clave **privada** ECDSA P-256 en PEM PKCS#8. |
+| `R2_BUCKET` | Variable del repositorio | Nombre del bucket. |
+| `CLOUDFLARE_PURGE_TOKEN` | Secreto | Token de API **propio**, con un único permiso: *Zone › Cache Purge › Purge* sobre `nostos.com.ar`. No es el acceso del MCP. Cloudflare no limita un token a un subdominio, por eso los workflows purgan por URL. |
+| `CLOUDFLARE_ZONE_ID` | Secreto | Id de la zona `nostos.com.ar`. |
+| `ACTUALIZACIONES_URL_BASE` | Variable del repositorio | `https://retail.nostos.com.ar/`, el mismo valor que `Actualizaciones:UrlBase` de las PC. |
+
+### Generar el par de claves (una sola vez, con PowerShell 7)
+
+```powershell
+$k = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+$k.ExportPkcs8PrivateKeyPem()        # -> secreto FIRMA_ACTUALIZACIONES_PEM
+$k.ExportSubjectPublicKeyInfoPem()   # -> src/Retail.Infrastructure/Actualizaciones/clave-publica-actualizaciones.pem
+```
+
+* La **privada** se pega como secreto de GitHub y **nunca se versiona** ni se deja en un archivo del repositorio; después de cargarla se borra de la terminal y del portapapeles.
+* La **pública** se versiona en `src/Retail.Infrastructure/Actualizaciones/clave-publica-actualizaciones.pem` y se compila dentro de `Retail.Cli`: las PC verifican con ella cada manifiesto.
+
+### Promover a estable
+
+1. Probar la versión en el canal `piloto` (PC de desarrollo).
+2. Actions → **Promover version a estable** → *Run workflow* → `version` (ej. `1.3.0`, sin la `v`).
+3. El workflow descarga el manifiesto y la firma de `piloto`, **falla si la versión no coincide con la pedida**, y los copia sin modificarlos a `canales/estable/`. No recompila ni vuelve a firmar (AU-6). Solo necesita `contents: read`.
+
+### Rotación de clave (plan §5)
+
+Se documenta, no se automatiza: ante el robo de la clave privada se genera un par nuevo, se publica una versión que incluye la clave pública nueva y acepta las dos durante una transición, y recién entonces se reemplaza el secreto `FIRMA_ACTUALIZACIONES_PEM`. Mientras tanto no se publican versiones firmadas con la clave comprometida.
 
 ---
 
@@ -186,3 +242,10 @@ git push origin v0.1.0-preview
 | Fallo en tests de `Retail.App.UnitTests` | Pruebas de UI invocadas fuera del hilo STA. | Asegurarse de usar decoradores de hilo STA en xUnit o aislar la lógica del Dispatcher. |
 | Tests de integración fallan con `A network-related or instance-specific error` | El paso de instalación de SQL Server Express no corrió o la instancia no se llama `SQLEXPRESS`. | Verificar el paso "Instalar SQL Server Express" y que `RETAIL_TEST_SQLSERVER` apunte a la instancia real. |
 | Runner Linux falla con error de SDK WPF | El workflow especifica `runs-on: ubuntu-latest`. | Cambiar inmediatamente a `runs-on: windows-latest` en el archivo `.yml`. |
+| `release.yml` avisa "Publicacion de actualizaciones omitida" | Falta algún secreto de R2, `FIRMA_ACTUALIZACIONES_PEM` o la variable `R2_BUCKET`. La release de GitHub sale igual. | Cargarlos en Settings → Secrets and variables → Actions y volver a publicar con una versión nueva (o relanzar el job de la etiqueta). |
+| `release.yml` o la promoción avisan "No se purgo la cache de Cloudflare" o "Fallo la purga" | Falta `CLOUDFLARE_PURGE_TOKEN`, `CLOUDFLARE_ZONE_ID` o `ACTUALIZACIONES_URL_BASE`, o el token no tiene *Cache Purge*. La versión ya está en R2. | Las PC la ven en ≤ 1 h. Corregir el secreto para la próxima publicación. |
+| `curl -sI https://retail.nostos.com.ar/canales/estable/manifiesto.json` devuelve `cf-cache-status: DYNAMIC` | La regla de caché de Retail no se aplica (desactivada, borrada o con otra expresión). | Revisar Caching → Cache Rules en la zona; cada consulta llega a R2 mientras tanto. |
+| El agente registra 403 al consultar el manifiesto | Browser Integrity Check o Bot Fight Mode de la zona desafiaron al cliente. | Confirmar que la versión envía `User-Agent: Retail-Actualizador/…`; si persiste, regla de configuración que apague Browser Integrity Check **solo** para `retail.nostos.com.ar` (plan §12.5). |
+| `El paquete paquetes/<version>/… ya existe` | La versión ya está en el bucket y es inmutable. | Publicar una versión nueva; nunca borrar ni pisar la del bucket. |
+| `La firma generada no verifica` o `ImportFromPem` falla | `FIRMA_ACTUALIZACIONES_PEM` truncada, con otro formato (no PKCS#8) o no es P-256. | Regenerar el par con los comandos de la sección de actualizaciones y recargar el secreto. |
+| `promover-version.yml`: "El canal piloto tiene la version X" | Se pidió promover una versión que ya no es la de piloto. | Promover la que figura en piloto o publicar de nuevo en piloto primero. |

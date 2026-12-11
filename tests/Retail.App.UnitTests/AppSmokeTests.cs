@@ -3784,6 +3784,52 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void AjustesView_ConActualizacionesParaGerente_ResuelveLaTarjetaDeActualizaciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        AjustesView? vista = null;
+
+        var actualizaciones = Substitute.For<Retail.Application.Interfaces.Services.IActualizacionService>();
+        actualizaciones.ConsultarAsync(Arg.Any<CancellationToken>())
+            .Returns(Retail.App.UnitTests.Snapshots.DatosDeMuestraActualizaciones.VersionNueva());
+        actualizaciones.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Retail.App.UnitTests.Snapshots.DatosDeMuestraActualizaciones.Historial(conPendiente: true));
+        var sesion = Substitute.For<Retail.App.Services.ICurrentUserSession>();
+        sesion.EsGerente.Returns(true);
+        sesion.IdUsuario.Returns(1);
+
+        Retail.App.ViewModels.Ajustes.AjustesViewModel? viewModel = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(
+                    Substitute.For<IServicioTema>(),
+                    Substitute.For<IPreferenciasUsuario>(),
+                    session: sesion,
+                    actualizaciones: actualizaciones);
+                viewModel.CargarAsync().GetAwaiter().GetResult();
+                vista = new AjustesView(viewModel);
+                vista.Measure(new System.Windows.Size(1100, 700));
+                vista.Arrange(new System.Windows.Rect(0, 0, 1100, 700));
+                vista.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de la tarjeta de actualizaciones debe resolver sus recursos y plantillas");
+        viewModel!.Actualizaciones!.Visible.Should().BeTrue();
+        viewModel.Actualizaciones.Historial.Should().HaveCount(4);
+        vista.Should().NotBeNull();
+    }
+
+    [Fact]
     public void AjustesView_ConEmisorMonotributo_ResuelveLasTarjetasDelMonotributo()
     {
         // Arrange
