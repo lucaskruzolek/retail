@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<IVentaConsultaService, VentaConsultaService>();
         services.AddScoped<IReporteService, ReporteService>();
         services.AddScoped<IMonitorMonotributoService, MonitorMonotributoService>();
+        services.AddScoped<IComprasFacturacionService, ComprasFacturacionService>();
         services.AddScoped<IEscalaMonotributoService, EscalaMonotributoService>();
         services.AddScoped<IProveedorService, ProveedorService>();
         services.AddScoped<ICompraService, CompraService>();

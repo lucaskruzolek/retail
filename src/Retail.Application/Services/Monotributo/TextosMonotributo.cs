@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Monotributo;
 using Retail.Domain.Enums;
 
 namespace Retail.Application.Services.Monotributo;
@@ -10,6 +11,13 @@ public static class TextosMonotributo
 {
     /// <summary>Leyenda permanente: el monitor estima, no certifica (MM-24).</summary>
     public const string LeyendaEstimacion = "Estimación basada en los datos de Retail. Verificá los valores de la escala en ARCA.";
+
+    /// <summary>
+    /// Aclaración permanente: la categoría se estima solo con los ingresos (MM-26). La superficie, la energía y los
+    /// alquileres no se monitorean, pero la ley los sigue usando para categorizar.
+    /// </summary>
+    public const string LeyendaSoloIngresos =
+        "La categoría se estima solo con los ingresos. La superficie, la energía y los alquileres también pueden exigir una categoría mayor.";
 
     public static string TituloNivel(NivelAlertaMonotributoEnum nivel) => nivel switch
     {
@@ -36,19 +44,21 @@ public static class TextosMonotributo
         _ => string.Empty
     };
 
-    public static string NombreParametro(ParametroMonotributoEnum parametro) => parametro switch
+    /// <summary>Nombre del estado de la relación entre compras y facturado (MM-27).</summary>
+    public static string TituloRelacion(EstadoRelacionComprasEnum estado) => estado switch
     {
-        ParametroMonotributoEnum.Ingresos => "Ingresos brutos (12 meses)",
-        ParametroMonotributoEnum.Superficie => "Superficie afectada",
-        ParametroMonotributoEnum.Energia => "Energía eléctrica consumida",
-        ParametroMonotributoEnum.Alquileres => "Alquileres devengados",
-        _ => parametro.ToString()
+        EstadoRelacionComprasEnum.SinMovimiento => "Sin movimiento",
+        EstadoRelacionComprasEnum.Ok => "En orden",
+        EstadoRelacionComprasEnum.SuperaUmbral => "Supera el umbral",
+        EstadoRelacionComprasEnum.SinFacturacion => "Compras sin facturación",
+        _ => estado.ToString()
     };
 
-    public static string UnidadParametro(ParametroMonotributoEnum parametro) => parametro switch
+    /// <summary>Nombre del modo de acumulación de "Compras y facturación" (MM-27).</summary>
+    public static string NombreModo(ModoAcumulacionEnum modo) => modo switch
     {
-        ParametroMonotributoEnum.Superficie => "m²",
-        ParametroMonotributoEnum.Energia => "kWh",
-        _ => "$"
+        ModoAcumulacionEnum.Acumulado => "Acumulado",
+        ModoAcumulacionEnum.VentanaMovil => "Ventana móvil",
+        _ => "Por período"
     };
 }

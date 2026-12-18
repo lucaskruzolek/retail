@@ -91,7 +91,7 @@ public class EscalaMonotributoTests
     public void Crear_ConMasDeOnceCategorias_LanzaDomainException()
     {
         var categorias = EscalasMonotributoDePrueba.ValoresSinteticos();
-        categorias.Add(new ValoresCategoriaMonotributo('L', 1_200m, 120m, 12_000m, 600m));
+        categorias.Add(new ValoresCategoriaMonotributo('L', 1_200m));
 
         var accion = () => Crear(categorias: categorias);
 
@@ -121,30 +121,6 @@ public class EscalaMonotributoTests
     }
 
     [Fact]
-    public void Crear_ConSuperficieEnCero_LanzaDomainException()
-    {
-        var accion = () => Crear(categorias: Modificar('B', v => v with { SuperficieM2 = 0m }));
-
-        accion.Should().Throw<DomainException>().WithMessage("*mayores que cero*");
-    }
-
-    [Fact]
-    public void Crear_ConEnergiaEnCero_LanzaDomainException()
-    {
-        var accion = () => Crear(categorias: Modificar('B', v => v with { EnergiaKwh = 0m }));
-
-        accion.Should().Throw<DomainException>().WithMessage("*mayores que cero*");
-    }
-
-    [Fact]
-    public void Crear_ConAlquileresEnCero_LanzaDomainException()
-    {
-        var accion = () => Crear(categorias: Modificar('B', v => v with { Alquileres = 0m }));
-
-        accion.Should().Throw<DomainException>().WithMessage("*mayores que cero*");
-    }
-
-    [Fact]
     public void Crear_ConTopeDeIngresosDecreciente_LanzaDomainException()
     {
         var accion = () => Crear(categorias: Modificar('E', v => v with { TopeIngresos = 399m }));
@@ -153,34 +129,10 @@ public class EscalaMonotributoTests
     }
 
     [Fact]
-    public void Crear_ConSuperficieDecreciente_LanzaDomainException()
+    public void Crear_ConTopeIgualAlDeLaCategoriaAnterior_LoAcepta()
     {
-        var accion = () => Crear(categorias: Modificar('E', v => v with { SuperficieM2 = 39m }));
-
-        accion.Should().Throw<DomainException>().WithMessage("*superficie*E*");
-    }
-
-    [Fact]
-    public void Crear_ConEnergiaDecreciente_LanzaDomainException()
-    {
-        var accion = () => Crear(categorias: Modificar('E', v => v with { EnergiaKwh = 3_999m }));
-
-        accion.Should().Throw<DomainException>().WithMessage("*energía*E*");
-    }
-
-    [Fact]
-    public void Crear_ConAlquileresDecrecientes_LanzaDomainException()
-    {
-        var accion = () => Crear(categorias: Modificar('E', v => v with { Alquileres = 199m }));
-
-        accion.Should().Throw<DomainException>().WithMessage("*alquileres*E*");
-    }
-
-    [Fact]
-    public void Crear_ConValoresIgualesALosDeLaCategoriaAnterior_LosAcepta()
-    {
-        // ARCA publica alquileres repetidos (A = B): no decreciente permite la igualdad.
-        var categorias = Modificar('B', v => v with { Alquileres = 50m });
+        // No decreciente permite la igualdad entre categorías consecutivas (A = B = 100).
+        var categorias = Modificar('B', v => v with { TopeIngresos = 100m });
 
         var accion = () => Crear(categorias: categorias);
 
@@ -242,9 +194,6 @@ public class EscalaMonotributoTests
         var categoria = escala.ObtenerCategoria('C');
 
         categoria.TopeIngresosAnuales.Should().Be(300m);
-        categoria.SuperficieMaximaM2.Should().Be(30m);
-        categoria.EnergiaMaximaKwh.Should().Be(3_000m);
-        categoria.AlquileresMaximosAnuales.Should().Be(150m);
     }
 
     [Fact]

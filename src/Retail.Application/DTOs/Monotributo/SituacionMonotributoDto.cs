@@ -32,7 +32,7 @@ public record class SituacionMonotributoDto
 
     public char? CategoriaDeclarada { get; init; }
 
-    /// <summary>Categoría que corresponde a los ingresos de 12 meses y al perfil (MM-07).</summary>
+    /// <summary>Categoría que corresponde a los ingresos de 12 meses (MM-07 modificada por MM-26).</summary>
     public ResultadoCategoriaDto? CategoriaCorrespondiente { get; init; }
 
     public NivelAlertaMonotributoEnum Nivel { get; init; }
@@ -90,8 +90,6 @@ public record class SituacionMonotributoDto
     public IReadOnlyList<ArticuloSobrePrecioMaximoDto> ArticulosSobrePrecioMaximo { get; init; } = [];
 
     public int CantidadArticulosSobrePrecioMaximo { get; init; }
-
-    public IReadOnlyList<ParametroEvaluadoDto> Parametros { get; init; } = [];
 
     /// <summary>Primer mes con un comprobante autorizado (día 1), o <c>null</c> si todavía no hay ninguno.</summary>
     public DateOnly? PrimerMesConDatosFiscales { get; init; }

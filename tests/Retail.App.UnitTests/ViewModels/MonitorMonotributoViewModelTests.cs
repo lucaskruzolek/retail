@@ -57,7 +57,6 @@ public class MonitorMonotributoViewModelTests : IDisposable
         _sut.MostrarSinPerfil.Should().BeFalse();
         _sut.CategoriaDeclaradaTexto.Should().Be("C");
         _sut.CategoriaCorrespondienteTexto.Should().Be("C");
-        _sut.ParametroLimitanteTexto.Should().Contain("ingresos");
         _sut.Ingresos12MesesTexto.Should().Be("$ 14.800.000");
         _sut.PorcentajeTexto.Should().Be("70,10 %");
         _sut.PorcentajeBarra.Should().BeApproximately(70.1, 0.1);
@@ -65,8 +64,6 @@ public class MonitorMonotributoViewModelTests : IDisposable
         _sut.VencimientoTexto.Should().Be("Tenés tiempo hasta el 5 de febrero de 2027");
         _sut.Grafico.Series.Should().HaveCount(2, "las barras y la línea del tope mensual");
         _sut.HayTopeMensual.Should().BeTrue();
-        _sut.Parametros.Should().HaveCount(4);
-        _sut.Parametros.Count(p => p.EsLimitante).Should().Be(1);
         _sut.MostrarCompras.Should().BeFalse();
         _sut.HaySobrePrecio.Should().BeFalse();
         _sut.EstaCargando.Should().BeFalse();
@@ -262,5 +259,43 @@ public class MonitorMonotributoViewModelTests : IDisposable
         _sut.IrAAjustes();
 
         _navegacion.Received(1).IrA("ajustes");
+    }
+
+    // ---------- Compras y facturación (MM-27) ----------
+
+    private ComprasFacturacionViewModel CrearComparacion(IComprasFacturacionService servicio)
+    {
+        servicio.ObtenerAsync(IdActor, Arg.Any<FiltroComprasFacturacionDto>(), Arg.Any<CancellationToken>())
+            .Returns(DatosDeMuestraMonotributo.ComprasFacturacion());
+
+        return new ComprasFacturacionViewModel(servicio, Substitute.For<IExportacionReportesService>(), _sesion, _dialogos);
+    }
+
+    [Fact]
+    public async Task CargarAsync_ConContenido_CalculaLaComparacionDeComprasUnaSolaVez()
+    {
+        Devolver(DatosDeMuestraMonotributo.Ok());
+        var servicioComparacion = Substitute.For<IComprasFacturacionService>();
+        using var monitor = new MonitorMonotributoViewModel(
+            _servicio, _sesion, _dialogos, _navegacion, comprasFacturacion: CrearComparacion(servicioComparacion));
+
+        await monitor.CargarAsync();
+        await monitor.ActualizarAsync();
+
+        monitor.ComprasFacturacion!.TieneResultado.Should().BeTrue();
+        await servicioComparacion.Received(1).ObtenerAsync(IdActor, Arg.Any<FiltroComprasFacturacionDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CargarAsync_EmisorQueNoAplica_NoCalculaLaComparacion()
+    {
+        Devolver(DatosDeMuestraMonotributo.NoAplica());
+        var servicioComparacion = Substitute.For<IComprasFacturacionService>();
+        using var monitor = new MonitorMonotributoViewModel(
+            _servicio, _sesion, _dialogos, _navegacion, comprasFacturacion: CrearComparacion(servicioComparacion));
+
+        await monitor.CargarAsync();
+
+        await servicioComparacion.DidNotReceiveWithAnyArgs().ObtenerAsync(default, default!, default);
     }
 }

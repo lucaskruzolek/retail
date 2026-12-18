@@ -12,19 +12,19 @@ internal static class DatosDeMuestraMonotributo
 {
     public static readonly DateOnly Hoy = new(2026, 11, 15);
 
-    private static readonly (char Letra, decimal Tope, decimal Superficie, decimal Energia, decimal Alquileres)[] s_categorias =
+    private static readonly (char Letra, decimal Tope)[] s_categorias =
     [
-        ('A', 10_277_988m, 30m, 3_330m, 2_446_000m),
-        ('B', 15_058_448m, 45m, 5_000m, 2_446_000m),
-        ('C', 21_113_697m, 60m, 6_700m, 3_424_000m),
-        ('D', 26_212_853m, 85m, 10_000m, 3_424_000m),
-        ('E', 30_833_964m, 110m, 13_000m, 4_402_000m),
-        ('F', 38_642_048m, 150m, 16_500m, 4_402_000m),
-        ('G', 46_211_109m, 200m, 20_000m, 5_380_000m),
-        ('H', 70_113_407m, 200m, 20_000m, 5_380_000m),
-        ('I', 78_479_212m, 200m, 20_000m, 5_380_000m),
-        ('J', 89_872_640m, 200m, 20_000m, 5_380_000m),
-        ('K', 108_357_084m, 200m, 20_000m, 5_380_000m)
+        ('A', 10_277_988m),
+        ('B', 15_058_448m),
+        ('C', 21_113_697m),
+        ('D', 26_212_853m),
+        ('E', 30_833_964m),
+        ('F', 38_642_048m),
+        ('G', 46_211_109m),
+        ('H', 70_113_407m),
+        ('I', 78_479_212m),
+        ('J', 89_872_640m),
+        ('K', 108_357_084m)
     ];
 
     /// <summary>En orden: categoría C declarada con el 70 % del tope, historia completa y sin alertas.</summary>
@@ -89,10 +89,10 @@ internal static class DatosDeMuestraMonotributo
                 Fuente = "ARCA - Régimen simplificado",
                 PrecioUnitarioMaximo = 649_090m,
                 PorcentajeComprasExclusion = conAlertas ? 80m : null,
-                Categorias = s_categorias.Select(c => new CategoriaMonotributoDto(c.Letra, c.Tope, c.Superficie, c.Energia, c.Alquileres)).ToList()
+                Categorias = s_categorias.Select(c => new CategoriaMonotributoDto(c.Letra, c.Tope)).ToList()
             },
             CategoriaDeclarada = declarada,
-            CategoriaCorrespondiente = new ResultadoCategoriaDto(corresponde, false, ParametroMonotributoEnum.Ingresos),
+            CategoriaCorrespondiente = new ResultadoCategoriaDto(corresponde, false),
             Nivel = nivel,
             Ventana12MesesDesde = new DateOnly(2025, 12, 1),
             Ingresos12Meses = ingresos12Meses,
@@ -105,7 +105,7 @@ internal static class DatosDeMuestraMonotributo
             PeriodoHasta = new DateOnly(2026, 12, 31),
             AcumuladoPeriodo = mensuales.Where(m => m.Anio == 2026).Sum(m => m.Facturado),
             ProyeccionPeriodo = Math.Round(ingresos12Meses * 1.04m),
-            CategoriaProyectada = new ResultadoCategoriaDto(corresponde, false, ParametroMonotributoEnum.Ingresos),
+            CategoriaProyectada = new ResultadoCategoriaDto(corresponde, false),
             CobrosElectronicos12Meses = conAlertas ? ingresos12Meses * 1.18m : ingresos12Meses * 0.55m,
             VendidoSinFacturar12Meses = conAlertas ? 6_800_000m : 1_350_000m,
             AlertaCoherencia = conAlertas,
@@ -120,13 +120,6 @@ internal static class DatosDeMuestraMonotributo
                     .Select(i => new ArticuloSobrePrecioMaximoDto(i, $"779{i:D10}", $"Enciclopedia ilustrada de colección, tomo {i}", 700_000m + (i * 38_500m)))
                     .ToList()
                 : [],
-            Parametros =
-            [
-                new ParametroEvaluadoDto(ParametroMonotributoEnum.Ingresos, ingresos12Meses, corresponde, false, true),
-                new ParametroEvaluadoDto(ParametroMonotributoEnum.Superficie, 48m, 'B', false, false),
-                new ParametroEvaluadoDto(ParametroMonotributoEnum.Energia, 5_400m, 'C', false, false),
-                new ParametroEvaluadoDto(ParametroMonotributoEnum.Alquileres, 2_100_000m, 'A', false, false)
-            ],
             PrimerMesConDatosFiscales = historiaIncompleta ? new DateOnly(2026, 4, 1) : new DateOnly(2024, 6, 1),
             HistoriaIncompleta = historiaIncompleta
         };
@@ -158,5 +151,56 @@ internal static class DatosDeMuestraMonotributo
         }
 
         return meses;
+    }
+
+    /// <summary>
+    /// "Compras y facturación" (MM-27) por mes, de diciembre de 2025 a noviembre de 2026 (en curso): la compra de
+    /// temporada de febrero supera lo facturado, marzo la compensa y noviembre está incompleto.
+    /// </summary>
+    public static ComprasFacturacionDto ComprasFacturacion(bool incluirRemitos = false)
+    {
+        (int Mes, decimal Facturado, decimal Compras)[] meses =
+        [
+            (12, 1_650_000m, 900_000m), (1, 900_000m, 600_000m), (2, 1_350_000m, 3_900_000m), (3, 2_950_000m, 950_000m),
+            (4, 1_300_000m, 700_000m), (5, 1_150_000m, 650_000m), (6, 1_100_000m, 600_000m), (7, 1_050_000m, 700_000m),
+            (8, 1_200_000m, 750_000m), (9, 1_150_000m, 650_000m), (10, 1_250_000m, 800_000m), (11, 600_000m, 750_000m)
+        ];
+
+        var filas = meses
+            .Select(m =>
+            {
+                var relacion = Math.Round(m.Compras / m.Facturado * 100m, 2);
+                var estado = relacion > 100m ? EstadoRelacionComprasEnum.SuperaUmbral : EstadoRelacionComprasEnum.Ok;
+                return new ComprasFacturacionFilaDto(
+                    new DateOnly(m.Mes == 12 ? 2025 : 2026, m.Mes, 1),
+                    m.Facturado,
+                    m.Compras,
+                    incluirRemitos ? Math.Round(m.Compras * 0.15m) : 0m,
+                    relacion,
+                    estado,
+                    Parcial: m.Mes == 11);
+            })
+            .ToList();
+        var totalFacturado = filas.Sum(f => f.Facturado);
+        var totalCompras = filas.Sum(f => f.ComprasFacturadas);
+
+        return new ComprasFacturacionDto
+        {
+            GeneradoEl = new DateTime(2026, 11, 15, 12, 0, 0),
+            Filtro = new FiltroComprasFacturacionDto
+            {
+                Desde = new DateOnly(2025, 12, 1),
+                Hasta = Hoy,
+                IncluirRemitos = incluirRemitos
+            },
+            Filas = filas,
+            TotalFacturado = totalFacturado,
+            TotalComprasFacturadas = totalCompras,
+            TotalRemitos = filas.Sum(f => f.Remitos),
+            RelacionTotal = Math.Round(totalCompras / totalFacturado * 100m, 2),
+            EstadoTotal = EstadoRelacionComprasEnum.Ok,
+            PeriodosConAlerta = filas.Count(f => f.Estado == EstadoRelacionComprasEnum.SuperaUmbral),
+            CategoriaDeclarada = 'C'
+        };
     }
 }

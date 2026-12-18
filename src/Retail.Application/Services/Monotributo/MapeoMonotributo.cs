@@ -17,38 +17,23 @@ internal static class MapeoMonotributo
             PrecioUnitarioMaximo = escala.PrecioUnitarioMaximo,
             PorcentajeComprasExclusion = escala.PorcentajeComprasExclusion,
             Categorias = escala.Categorias
-                .Select(c => new CategoriaMonotributoDto(
-                    c.Letra,
-                    c.TopeIngresosAnuales,
-                    c.SuperficieMaximaM2,
-                    c.EnergiaMaximaKwh,
-                    c.AlquileresMaximosAnuales))
+                .Select(c => new CategoriaMonotributoDto(c.Letra, c.TopeIngresosAnuales))
                 .ToList()
         };
     }
 
     public static ValoresCategoriaMonotributo AValores(CategoriaMonotributoDto categoria)
     {
-        return new ValoresCategoriaMonotributo(
-            categoria.Letra,
-            categoria.TopeIngresos,
-            categoria.SuperficieM2,
-            categoria.EnergiaKwh,
-            categoria.Alquileres);
+        return new ValoresCategoriaMonotributo(categoria.Letra, categoria.TopeIngresos);
     }
 
     public static ValoresCategoriaMonotributo AValores(CategoriaMonotributo categoria)
     {
-        return new ValoresCategoriaMonotributo(
-            categoria.Letra,
-            categoria.TopeIngresosAnuales,
-            categoria.SuperficieMaximaM2,
-            categoria.EnergiaMaximaKwh,
-            categoria.AlquileresMaximosAnuales);
+        return new ValoresCategoriaMonotributo(categoria.Letra, categoria.TopeIngresosAnuales);
     }
 
     public static ResultadoCategoriaDto ADto(ResultadoCategoria resultado)
     {
-        return new ResultadoCategoriaDto(resultado.Letra, resultado.Excluido, resultado.ParametroLimitante);
+        return new ResultadoCategoriaDto(resultado.Letra, resultado.Excluido);
     }
 }

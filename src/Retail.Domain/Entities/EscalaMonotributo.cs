@@ -164,9 +164,9 @@ public class EscalaMonotributo : BaseEntity, IAggregateRoot
             }
         }
 
-        if (ordenadas.Any(c => c.TopeIngresos <= 0m || c.SuperficieM2 <= 0m || c.EnergiaKwh <= 0m || c.Alquileres <= 0m))
+        if (ordenadas.Any(c => c.TopeIngresos <= 0m))
         {
-            throw new DomainException("Todos los valores de las categorías deben ser mayores que cero.");
+            throw new DomainException("Todos los topes de ingresos de las categorías deben ser mayores que cero.");
         }
 
         for (var i = 1; i < CantidadCategorias; i++)
@@ -175,9 +175,6 @@ public class EscalaMonotributo : BaseEntity, IAggregateRoot
             var actual = ordenadas[i];
 
             ExigirNoDecreciente(actual.TopeIngresos, anterior.TopeIngresos, "tope de ingresos", actual.Letra);
-            ExigirNoDecreciente(actual.SuperficieM2, anterior.SuperficieM2, "superficie", actual.Letra);
-            ExigirNoDecreciente(actual.EnergiaKwh, anterior.EnergiaKwh, "energía", actual.Letra);
-            ExigirNoDecreciente(actual.Alquileres, anterior.Alquileres, "alquileres", actual.Letra);
         }
     }
 

@@ -19,15 +19,6 @@ public class CategoriaMonotributo : BaseEntity
     /// <summary>Ingresos brutos anuales máximos de la categoría, en pesos.</summary>
     public decimal TopeIngresosAnuales { get; private set; }
 
-    /// <summary>Superficie afectada máxima, en metros cuadrados.</summary>
-    public decimal SuperficieMaximaM2 { get; private set; }
-
-    /// <summary>Energía eléctrica anual máxima, en kWh.</summary>
-    public decimal EnergiaMaximaKwh { get; private set; }
-
-    /// <summary>Alquileres devengados anuales máximos, en pesos.</summary>
-    public decimal AlquileresMaximosAnuales { get; private set; }
-
     protected CategoriaMonotributo() { }
 
     internal CategoriaMonotributo(ValoresCategoriaMonotributo valores)
@@ -39,8 +30,5 @@ public class CategoriaMonotributo : BaseEntity
     internal void AsignarValores(ValoresCategoriaMonotributo valores)
     {
         TopeIngresosAnuales = valores.TopeIngresos;
-        SuperficieMaximaM2 = valores.SuperficieM2;
-        EnergiaMaximaKwh = valores.EnergiaKwh;
-        AlquileresMaximosAnuales = valores.Alquileres;
     }
 }

@@ -16,7 +16,7 @@ public class ExportadorMonotributoPdfTests
 
     private static SituacionMonotributoDto SituacionCompleta()
     {
-        var categorias = "ABCDEFGHIJK".Select((letra, i) => new CategoriaMonotributoDto(letra, 1_000_000m * (i + 1), 30m, 3_000m, 500_000m)).ToList();
+        var categorias = "ABCDEFGHIJK".Select((letra, i) => new CategoriaMonotributoDto(letra, 1_000_000m * (i + 1))).ToList();
         var meses = Enumerable.Range(0, 24).Select(i => new IngresoMensualDto(2024 + ((11 + i) / 12), ((11 + i) % 12) + 1, 500_000m + (i * 10_000m))).ToList();
 
         return new SituacionMonotributoDto
@@ -27,7 +27,7 @@ public class ExportadorMonotributoPdfTests
             TienePerfil = true,
             Escala = new EscalaMonotributoDto { Id = 1, VigenteDesde = new DateOnly(2026, 8, 1), Fuente = "ARCA", PrecioUnitarioMaximo = 649_090m, Categorias = categorias },
             CategoriaDeclarada = 'C',
-            CategoriaCorrespondiente = new ResultadoCategoriaDto('D', false, ParametroMonotributoEnum.Ingresos),
+            CategoriaCorrespondiente = new ResultadoCategoriaDto('D', false),
             Nivel = NivelAlertaMonotributoEnum.SuperaCategoria,
             Ingresos12Meses = 3_500_000m,
             TopeCategoriaDeclarada = 3_000_000m,
@@ -37,12 +37,11 @@ public class ExportadorMonotributoPdfTests
             VencimientoTramite = new DateOnly(2027, 2, 5),
             PeriodoDesde = new DateOnly(2026, 1, 1),
             PeriodoHasta = new DateOnly(2026, 12, 31),
-            CategoriaProyectada = new ResultadoCategoriaDto('D', false, ParametroMonotributoEnum.Ingresos),
+            CategoriaProyectada = new ResultadoCategoriaDto('D', false),
             AlertaCoherencia = true,
             ControlComprasActivo = true,
             HistoriaIncompleta = true,
-            PrimerMesConDatosFiscales = new DateOnly(2026, 3, 1),
-            Parametros = [new ParametroEvaluadoDto(ParametroMonotributoEnum.Ingresos, 3_500_000m, 'D', false, true)]
+            PrimerMesConDatosFiscales = new DateOnly(2026, 3, 1)
         };
     }
 

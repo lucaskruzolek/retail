@@ -46,7 +46,7 @@ public interface IConfiguracionComercialService
     /// </summary>
     Task<PerfilMonotributoDto?> ObtenerPerfilMonotributoAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Cambia el perfil del monotributo (categoría, superficie, energía y alquileres). Solo un Gerente.</summary>
+    /// <summary>Cambia el perfil del monotributo (la categoría declarada). Solo un Gerente.</summary>
     /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
     /// <exception cref="FluentValidation.ValidationException">Algún dato no es válido.</exception>
     Task CambiarPerfilMonotributoAsync(int idActor, PerfilMonotributoDto dto, CancellationToken cancellationToken = default);

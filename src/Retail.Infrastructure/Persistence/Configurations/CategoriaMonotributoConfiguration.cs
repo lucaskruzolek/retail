@@ -15,9 +15,7 @@ public class CategoriaMonotributoConfiguration : IEntityTypeConfiguration<Catego
         builder.ToTable("CATEGORIAS_MONOTRIBUTO", tabla =>
         {
             tabla.HasCheckConstraint("CK_CATEGORIAS_MONOTRIBUTO_Letra", "[letra] BETWEEN 'A' AND 'K'");
-            tabla.HasCheckConstraint(
-                "CK_CATEGORIAS_MONOTRIBUTO_Valores",
-                "[tope_ingresos] > 0 AND [superficie_m2] > 0 AND [energia_kwh] > 0 AND [alquileres] > 0");
+            tabla.HasCheckConstraint("CK_CATEGORIAS_MONOTRIBUTO_Valores", "[tope_ingresos] > 0");
         });
 
         builder.HasKey(c => c.Id);
@@ -40,21 +38,6 @@ public class CategoriaMonotributoConfiguration : IEntityTypeConfiguration<Catego
 
         builder.Property(c => c.TopeIngresosAnuales)
             .HasColumnName("tope_ingresos")
-            .HasPrecision(18, 2)
-            .IsRequired();
-
-        builder.Property(c => c.SuperficieMaximaM2)
-            .HasColumnName("superficie_m2")
-            .HasPrecision(10, 2)
-            .IsRequired();
-
-        builder.Property(c => c.EnergiaMaximaKwh)
-            .HasColumnName("energia_kwh")
-            .HasPrecision(10, 2)
-            .IsRequired();
-
-        builder.Property(c => c.AlquileresMaximosAnuales)
-            .HasColumnName("alquileres")
             .HasPrecision(18, 2)
             .IsRequired();
 

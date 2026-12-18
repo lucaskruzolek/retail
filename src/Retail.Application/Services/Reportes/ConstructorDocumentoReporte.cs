@@ -1,6 +1,8 @@
 using System.Globalization;
+using Retail.Application.DTOs.Monotributo;
 using Retail.Application.DTOs.Reportes;
 using Retail.Application.DTOs.Reportes.Exportacion;
+using Retail.Application.Services.Monotributo;
 
 namespace Retail.Application.Services.Reportes;
 
@@ -37,6 +39,7 @@ internal static class ConstructorDocumentoReporte
             RentabilidadDto rentabilidad => ArmarRentabilidad(rentabilidad, nombres),
             StockCriticoDto stock => ArmarStockCritico(stock, nombres),
             SinMovimientoDto sinMovimiento => ArmarSinMovimiento(sinMovimiento, nombres),
+            ComprasFacturacionDto comprasFacturacion => ArmarComprasFacturacion(comprasFacturacion),
             _ => throw new ArgumentException(
                 $"No hay un documento definido para el reporte '{resultado.GetType().Name}'.",
                 nameof(resultado))
@@ -307,6 +310,105 @@ internal static class ConstructorDocumentoReporte
             TipoGraficoEnum.Lineas,
             puntos.Select(p => p.InicioPeriodo.ToString(formato, CultureInfo.InvariantCulture)).ToList(),
             [new SerieGrafico("Total vendido", puntos.Select(p => p.TotalVendido).ToList())]);
+    }
+
+    /// <summary>
+    /// "Compras y facturación" (MM-27). La relación va en la tabla y no en un gráfico: un período sin facturación no
+    /// tiene relación, y dibujarlo como 0 diría lo contrario de lo que pasó.
+    /// </summary>
+    private static Armado ArmarComprasFacturacion(ComprasFacturacionDto c)
+    {
+        var filtro = c.Filtro;
+        var filtros = new List<FiltroAplicado>
+        {
+            new("Período", Periodo(filtro.Desde, filtro.Hasta)),
+            new("Agrupación", NombreAgrupacion(filtro.Agrupacion)),
+            new("Acumulación", filtro.Modo == ModoAcumulacionEnum.VentanaMovil
+                ? $"{TextosMonotributo.NombreModo(filtro.Modo)} de {filtro.MesesVentana.ToString(CultureInfo.InvariantCulture)} meses"
+                : TextosMonotributo.NombreModo(filtro.Modo)),
+            new("Umbral", $"{filtro.UmbralPorcentaje.ToString("0.##", CultureInfo.InvariantCulture)} % de lo facturado"),
+            new("Remitos", filtro.IncluirRemitos ? "Se muestran aparte" : "No se muestran")
+        };
+
+        var columnasTotales = new List<ColumnaReporte> { Col("Facturado", TipoColumnaEnum.Moneda), Col("Compras facturadas", TipoColumnaEnum.Moneda) };
+        var valoresTotales = new List<object?> { c.TotalFacturado, c.TotalComprasFacturadas };
+        if (filtro.IncluirRemitos)
+        {
+            columnasTotales.Add(Col("Remitos", TipoColumnaEnum.Moneda));
+            valoresTotales.Add(c.TotalRemitos);
+        }
+
+        columnasTotales.Add(Col("Compras / facturado %", TipoColumnaEnum.Porcentaje));
+        columnasTotales.Add(Col("Períodos con alerta", TipoColumnaEnum.Entero));
+        valoresTotales.Add(c.RelacionTotal);
+        valoresTotales.Add(c.PeriodosConAlerta);
+
+        var columnasPeriodos = new List<ColumnaReporte>
+        {
+            Col("Período", TipoColumnaEnum.Fecha), Col("Facturado", TipoColumnaEnum.Moneda), Col("Compras facturadas", TipoColumnaEnum.Moneda)
+        };
+        if (filtro.IncluirRemitos)
+        {
+            columnasPeriodos.Add(Col("Remitos", TipoColumnaEnum.Moneda));
+        }
+
+        columnasPeriodos.Add(Col("Compras / facturado %", TipoColumnaEnum.Porcentaje));
+        columnasPeriodos.Add(Col("Estado", TipoColumnaEnum.Texto));
+        columnasPeriodos.Add(Col("Período incompleto", TipoColumnaEnum.Texto));
+
+        var filasPeriodos = c.Filas
+            .Select(f =>
+            {
+                var celdas = new List<object?> { f.InicioPeriodo, f.Facturado, f.ComprasFacturadas };
+                if (filtro.IncluirRemitos)
+                {
+                    celdas.Add(f.Remitos);
+                }
+
+                celdas.Add(f.RelacionPorcentual);
+                celdas.Add(TextosMonotributo.TituloRelacion(f.Estado));
+                celdas.Add(f.Parcial ? "Sí" : string.Empty);
+                return (IReadOnlyList<object?>)celdas;
+            })
+            .ToList();
+
+        var graficos = new List<GraficoReporte>();
+        if (c.Filas.Count > 0)
+        {
+            var formato = filtro.Agrupacion == AgrupacionTemporalEnum.Mes ? "MM/yyyy" : "dd/MM";
+            var series = new List<SerieGrafico>
+            {
+                new("Facturado", c.Filas.Select(f => f.Facturado).ToList()),
+                new("Compras facturadas", c.Filas.Select(f => f.ComprasFacturadas).ToList())
+            };
+            if (filtro.IncluirRemitos)
+            {
+                series.Add(new SerieGrafico("Remitos", c.Filas.Select(f => f.Remitos).ToList()));
+            }
+
+            if (c.TopeCategoriaDeclarada is decimal tope)
+            {
+                series.Add(new SerieGrafico("Tope de la categoría declarada", c.Filas.Select(_ => tope).ToList()));
+            }
+
+            // Mismo criterio que la pantalla: barras para períodos sueltos; líneas para lo acumulado y para los días.
+            var tipo = filtro.Modo == ModoAcumulacionEnum.PorPeriodo && filtro.Agrupacion != AgrupacionTemporalEnum.Dia
+                ? TipoGraficoEnum.Barras
+                : TipoGraficoEnum.Lineas;
+            graficos.Add(new GraficoReporte(
+                "Facturado y compras",
+                tipo,
+                c.Filas.Select(f => f.InicioPeriodo.ToString(formato, CultureInfo.InvariantCulture)).ToList(),
+                series));
+        }
+
+        return new Armado(
+            filtros,
+            [
+                new TablaReporte("Totales del período", columnasTotales, [valoresTotales]),
+                new TablaReporte("Compras y facturación por período", columnasPeriodos, filasPeriodos)
+            ],
+            graficos);
     }
 
     private static GraficoReporte GraficoMargen(string titulo, IReadOnlyList<RentabilidadFilaDto> filas)

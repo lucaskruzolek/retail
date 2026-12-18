@@ -30,13 +30,10 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
                 "CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion",
                 "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago')");
 
-            // Perfil del monotributo (Módulo 5.7): categoría de A a K y valores declarados no negativos.
+            // Perfil del monotributo (Módulo 5.7): categoría de A a K (MM-26: es el único dato declarado).
             tabla.HasCheckConstraint(
                 "CK_CONFIGURACION_COMERCIAL_PerfilMonotributo",
-                "([categoria_monotributo] IS NULL OR [categoria_monotributo] BETWEEN 'A' AND 'K') " +
-                "AND ([superficie_m2] IS NULL OR [superficie_m2] >= 0) " +
-                "AND ([energia_kwh] IS NULL OR [energia_kwh] >= 0) " +
-                "AND ([alquileres_anuales] IS NULL OR [alquileres_anuales] >= 0)");
+                "[categoria_monotributo] IS NULL OR [categoria_monotributo] BETWEEN 'A' AND 'K'");
         });
 
         builder.HasKey(c => c.Id);
@@ -105,18 +102,6 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             .HasMaxLength(1)
             .IsFixedLength()
             .IsUnicode(false);
-
-        builder.Property(c => c.SuperficieAfectadaM2)
-            .HasColumnName("superficie_m2")
-            .HasPrecision(10, 2);
-
-        builder.Property(c => c.EnergiaAnualKwh)
-            .HasColumnName("energia_kwh")
-            .HasPrecision(10, 2);
-
-        builder.Property(c => c.AlquileresAnuales)
-            .HasColumnName("alquileres_anuales")
-            .HasPrecision(18, 2);
 
         builder.Property(c => c.CreatedAt)
             .HasColumnName("created_at")

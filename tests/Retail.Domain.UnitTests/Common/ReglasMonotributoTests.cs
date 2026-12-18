@@ -9,150 +9,71 @@ using Xunit;
 namespace Retail.Domain.UnitTests.Common;
 
 /// <summary>
-/// Reglas puras del monotributo contra la escala sintética: categoría n tiene ingresos 100·n, superficie 10·n,
-/// energía 1.000·n y alquileres 50·n (A = 1 ... K = 11).
+/// Reglas puras del monotributo contra la escala sintética: la categoría n tiene un tope de ingresos de 100·n
+/// (A = 1 ... K = 11).
 /// </summary>
 public class ReglasMonotributoTests
 {
     private static readonly EscalaMonotributo Escala = EscalasMonotributoDePrueba.Sintetica();
 
-    // Valores que caben en la categoría A para los parámetros que no se están probando.
-    private const decimal IngresosA = 1m;
-    private const decimal SuperficieA = 1m;
-    private const decimal EnergiaA = 1m;
-    private const decimal AlquileresA = 1m;
-
-    [Fact]
-    public void DeterminarCategoria_ConTodoEnLaCategoriaA_DevuelveAConIngresosComoLimitante()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(100)]
+    public void DeterminarCategoria_ConIngresosDentroDelTopeDeA_DevuelveA(int ingresos)
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, IngresosA, SuperficieA, EnergiaA, AlquileresA);
+        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, ingresos);
 
         resultado.Letra.Should().Be('A');
         resultado.Excluido.Should().BeFalse();
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Ingresos);
     }
 
     [Fact]
-    public void DeterminarCategoria_ConIngresosQueExigenLaC_LimitaIngresos()
+    public void DeterminarCategoria_ConIngresosQueExigenLaC_DevuelveC()
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 250m, SuperficieA, EnergiaA, AlquileresA);
+        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 250m);
 
         resultado.Letra.Should().Be('C');
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Ingresos);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConSuperficieQueExigeLaD_LimitaSuperficie()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 150m, 35m, EnergiaA, AlquileresA);
-
-        resultado.Letra.Should().Be('D');
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Superficie);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConEnergiaQueExigeLaF_LimitaEnergia()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 150m, 15m, 5_500m, AlquileresA);
-
-        resultado.Letra.Should().Be('F');
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Energia);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConAlquileresQueExigenLaH_LimitaAlquileres()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 150m, 15m, 1_500m, 380m);
-
-        resultado.Letra.Should().Be('H');
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Alquileres);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConDosParametrosEnLaMismaCategoria_DesempataPorElOrdenDelEnum()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 250m, 25m, EnergiaA, AlquileresA);
-
-        resultado.Letra.Should().Be('C');
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Ingresos);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConEnergiaYAlquileresEmpatados_ElijeEnergia()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, IngresosA, SuperficieA, 2_500m, 120m);
-
-        resultado.Letra.Should().Be('C');
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Energia);
     }
 
     [Fact]
     public void DeterminarCategoria_ConUnValorIgualAlTope_EntraEnEsaCategoria()
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 300m, SuperficieA, EnergiaA, AlquileresA);
+        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 300m);
 
         resultado.Letra.Should().Be('C');
     }
 
     [Fact]
-    public void DeterminarCategoria_ConUnPesoMasQueElTope_SubeALaCategoriaSiguiente()
+    public void DeterminarCategoria_ConUnCentavoMasQueElTope_SubeALaCategoriaSiguiente()
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 300.01m, SuperficieA, EnergiaA, AlquileresA);
+        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 300.01m);
 
         resultado.Letra.Should().Be('D');
     }
 
     [Fact]
-    public void DeterminarCategoria_ConTodosLosParametrosIgualesALosDeLaK_NoEstaExcluido()
+    public void DeterminarCategoria_ConIngresosIgualesAlTopeDeLaK_NoEstaExcluido()
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 1_100m, 110m, 11_000m, 550m);
+        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 1_100m);
 
         resultado.Letra.Should().Be('K');
         resultado.Excluido.Should().BeFalse();
     }
 
     [Fact]
-    public void DeterminarCategoria_ConIngresosSobreElTopeDeLaK_EstaExcluidoPorIngresos()
+    public void DeterminarCategoria_ConIngresosSobreElTopeDeLaK_EstaExcluido()
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 1_100.01m, SuperficieA, EnergiaA, AlquileresA);
+        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, 1_100.01m);
 
         resultado.Excluido.Should().BeTrue();
         resultado.Letra.Should().BeNull();
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Ingresos);
     }
 
     [Fact]
-    public void DeterminarCategoria_ConSuperficieSobreLaDeLaK_EstaExcluidoPorSuperficie()
+    public void DeterminarCategoria_ConIngresosNegativos_LanzaDomainException()
     {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, IngresosA, 110.01m, EnergiaA, AlquileresA);
-
-        resultado.Excluido.Should().BeTrue();
-        resultado.Letra.Should().BeNull();
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Superficie);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConEnergiaSobreLaDeLaK_EstaExcluidoPorEnergia()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, IngresosA, SuperficieA, 11_000.01m, AlquileresA);
-
-        resultado.Excluido.Should().BeTrue();
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Energia);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConAlquileresSobreLosDeLaK_EstaExcluidoPorAlquileres()
-    {
-        var resultado = ReglasMonotributo.DeterminarCategoria(Escala, IngresosA, SuperficieA, EnergiaA, 550.01m);
-
-        resultado.Excluido.Should().BeTrue();
-        resultado.ParametroLimitante.Should().Be(ParametroMonotributoEnum.Alquileres);
-    }
-
-    [Fact]
-    public void DeterminarCategoria_ConUnParametroNegativo_LanzaDomainException()
-    {
-        var accion = () => ReglasMonotributo.DeterminarCategoria(Escala, -1m, SuperficieA, EnergiaA, AlquileresA);
+        var accion = () => ReglasMonotributo.DeterminarCategoria(Escala, -1m);
 
         accion.Should().Throw<DomainException>();
     }
@@ -241,5 +162,54 @@ public class ReglasMonotributoTests
         var nivel = ReglasMonotributo.NivelAlerta(950m, 1_000m, 1_000m);
 
         nivel.Should().Be(NivelAlertaMonotributoEnum.RiesgoExclusion);
+    }
+
+    // ---------- Relación entre compras y facturado (MM-27) ----------
+
+    [Theory]
+    [InlineData(1_000, 600, 100, EstadoRelacionComprasEnum.Ok)]
+    [InlineData(1_000, 1_000, 100, EstadoRelacionComprasEnum.Ok)]
+    [InlineData(1_000, 1_000.01, 100, EstadoRelacionComprasEnum.SuperaUmbral)]
+    [InlineData(1_000, 700, 70, EstadoRelacionComprasEnum.Ok)]
+    [InlineData(1_000, 701, 70, EstadoRelacionComprasEnum.SuperaUmbral)]
+    [InlineData(0, 0, 100, EstadoRelacionComprasEnum.SinMovimiento)]
+    [InlineData(0, 1, 100, EstadoRelacionComprasEnum.SinFacturacion)]
+    [InlineData(-50, 1, 100, EstadoRelacionComprasEnum.SinFacturacion)]
+    public void EvaluarRelacionCompras_SegunComprasYUmbral_DevuelveElEstado(
+        double facturado, double compras, double umbral, EstadoRelacionComprasEnum esperado)
+    {
+        var estado = ReglasMonotributo.EvaluarRelacionCompras((decimal)facturado, (decimal)compras, (decimal)umbral);
+
+        estado.Should().Be(esperado);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void EvaluarRelacionCompras_UmbralNoPositivo_LanzaDomainException(int umbral)
+    {
+        var accion = () => ReglasMonotributo.EvaluarRelacionCompras(1_000m, 500m, umbral);
+
+        accion.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void EvaluarRelacionCompras_ComprasNegativas_LanzaDomainException()
+    {
+        var accion = () => ReglasMonotributo.EvaluarRelacionCompras(1_000m, -1m, 100m);
+
+        accion.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void RelacionCompras_ConFacturacion_DevuelveElPorcentaje()
+    {
+        ReglasMonotributo.RelacionCompras(2_000m, 500m).Should().Be(25m);
+    }
+
+    [Fact]
+    public void RelacionCompras_SinFacturacion_EsNula()
+    {
+        ReglasMonotributo.RelacionCompras(0m, 500m).Should().BeNull();
     }
 }

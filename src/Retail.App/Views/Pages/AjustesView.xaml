@@ -378,8 +378,8 @@
                 </StackPanel>
             </Border>
 
-            <!-- Monotributo (solo Gerente con emisor Monotributo, Módulo 5.7, MM-06): lo que el comercio declara en ARCA y que
-                 ninguna operación del sistema produce. Con esto el monitor calcula qué categoría corresponde. -->
+            <!-- Monotributo (solo Gerente con emisor Monotributo, Módulo 5.7, MM-06): la categoría en la que el comercio está
+                 inscripto en ARCA. El monitor mide los ingresos contra su tope (MM-26: no se declaran parámetros físicos). -->
             <Border Style="{StaticResource DialogSectionStyle}"
                     Margin="{StaticResource StackLg}"
                     DataContext="{Binding PerfilMonotributo}"
@@ -387,7 +387,7 @@
                 <StackPanel>
                     <TextBlock Text="Monotributo" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
 
-                    <TextBlock Text="Son los datos que declarás en ARCA. Retail los usa para calcular qué categoría te corresponde."
+                    <TextBlock Text="Es la categoría en la que estás inscripto en ARCA. Retail mide tus ingresos contra su tope."
                                Style="{StaticResource TextBlockCaption}"
                                TextWrapping="Wrap"
                                Margin="{StaticResource StackMd}" />
@@ -400,54 +400,8 @@
                               Width="120"
                               HorizontalAlignment="Left"
                               Height="{StaticResource ControlHeight}"
-                              Margin="{StaticResource StackMd}"
+                              Margin="{StaticResource StackLg}"
                               AutomationProperties.Name="Categoría declarada del monotributo" />
-
-                    <Grid Margin="{StaticResource StackLg}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="Superficie afectada (m²)"
-                                       Style="{StaticResource TextBlockBodySecondary}"
-                                       Margin="{StaticResource StackSm}" />
-                            <ui:TextBox Text="{Binding Superficie, UpdateSourceTrigger=PropertyChanged}"
-                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                        TextAlignment="Right"
-                                        FontFamily="{StaticResource FontFamilyNumeric}"
-                                        Typography.NumeralAlignment="Tabular"
-                                        PlaceholderText="0"
-                                        AutomationProperties.Name="Superficie afectada en metros cuadrados" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="Energía anual (kWh)"
-                                       Style="{StaticResource TextBlockBodySecondary}"
-                                       Margin="{StaticResource StackSm}" />
-                            <ui:TextBox Text="{Binding Energia, UpdateSourceTrigger=PropertyChanged}"
-                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                        TextAlignment="Right"
-                                        FontFamily="{StaticResource FontFamilyNumeric}"
-                                        Typography.NumeralAlignment="Tabular"
-                                        PlaceholderText="0"
-                                        AutomationProperties.Name="Energía eléctrica anual en kilovatios hora" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="4">
-                            <TextBlock Text="Alquileres anuales ($)"
-                                       Style="{StaticResource TextBlockBodySecondary}"
-                                       Margin="{StaticResource StackSm}" />
-                            <ui:TextBox Text="{Binding Alquileres, UpdateSourceTrigger=PropertyChanged}"
-                                        helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                        TextAlignment="Right"
-                                        FontFamily="{StaticResource FontFamilyNumeric}"
-                                        Typography.NumeralAlignment="Tabular"
-                                        PlaceholderText="0,00"
-                                        AutomationProperties.Name="Alquileres anuales" />
-                        </StackPanel>
-                    </Grid>
 
                     <Button Command="{Binding GuardarCommand}"
                             Style="{StaticResource PrimaryActionButtonStyle}"
@@ -532,22 +486,15 @@
                               AutomationProperties.Name="Escala del monotributo a editar" />
 
                     <!-- Encabezados de la grilla: las mismas columnas que cada fila -->
+                    <!-- MM-26: la escala guarda solo el tope de ingresos de cada categoría -->
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="32" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="280" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="Cat." Style="{StaticResource TextBlockCaptionSecondary}" />
                         <TextBlock Grid.Column="1" Text="Ingresos brutos anuales ($)" Style="{StaticResource TextBlockCaptionSecondary}"
-                                   TextAlignment="Right" TextWrapping="Wrap" Margin="0,0,8,0" />
-                        <TextBlock Grid.Column="2" Text="Superficie (m²)" Style="{StaticResource TextBlockCaptionSecondary}"
-                                   TextAlignment="Right" TextWrapping="Wrap" Margin="0,0,8,0" />
-                        <TextBlock Grid.Column="3" Text="Energía (kWh)" Style="{StaticResource TextBlockCaptionSecondary}"
-                                   TextAlignment="Right" TextWrapping="Wrap" Margin="0,0,8,0" />
-                        <TextBlock Grid.Column="4" Text="Alquileres anuales ($)" Style="{StaticResource TextBlockCaptionSecondary}"
                                    TextAlignment="Right" TextWrapping="Wrap" />
                     </Grid>
 
@@ -557,9 +504,7 @@
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="32" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="280" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0"
@@ -573,31 +518,7 @@
                                                 TextAlignment="Right"
                                                 FontFamily="{StaticResource FontFamilyNumeric}"
                                                 Typography.NumeralAlignment="Tabular"
-                                                Margin="0,0,8,0"
                                                 AutomationProperties.Name="Ingresos brutos anuales máximos" />
-                                    <ui:TextBox Grid.Column="2"
-                                                Text="{Binding SuperficieM2, UpdateSourceTrigger=PropertyChanged}"
-                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                                TextAlignment="Right"
-                                                FontFamily="{StaticResource FontFamilyNumeric}"
-                                                Typography.NumeralAlignment="Tabular"
-                                                Margin="0,0,8,0"
-                                                AutomationProperties.Name="Superficie máxima en metros cuadrados" />
-                                    <ui:TextBox Grid.Column="3"
-                                                Text="{Binding EnergiaKwh, UpdateSourceTrigger=PropertyChanged}"
-                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                                TextAlignment="Right"
-                                                FontFamily="{StaticResource FontFamilyNumeric}"
-                                                Typography.NumeralAlignment="Tabular"
-                                                Margin="0,0,8,0"
-                                                AutomationProperties.Name="Energía eléctrica máxima en kilovatios hora" />
-                                    <ui:TextBox Grid.Column="4"
-                                                Text="{Binding Alquileres, UpdateSourceTrigger=PropertyChanged}"
-                                                helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                                TextAlignment="Right"
-                                                FontFamily="{StaticResource FontFamilyNumeric}"
-                                                Typography.NumeralAlignment="Tabular"
-                                                AutomationProperties.Name="Alquileres anuales máximos" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

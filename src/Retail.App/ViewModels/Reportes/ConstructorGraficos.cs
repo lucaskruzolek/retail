@@ -126,6 +126,12 @@ public static class ConstructorGraficos
     /// </summary>
     private static LineSeries<ObservablePoint> CrearTramoParcial(string nombreSerie, double[] datos, ColoresGrafico colores)
     {
+        return CrearTramoParcial(nombreSerie, datos, colores.Marca, colores.Fondo);
+    }
+
+    /// <summary>Igual que el tramo de la serie principal, en el color de cualquier serie (MM-27).</summary>
+    private static LineSeries<ObservablePoint> CrearTramoParcial(string nombreSerie, double[] datos, SKColor trazo, SKColor fondo)
+    {
         var ultimo = datos.Length - 1;
 
         return new LineSeries<ObservablePoint>
@@ -136,12 +142,12 @@ public static class ConstructorGraficos
                 new ObservablePoint(ultimo - 1, datos[ultimo - 1]),
                 new ObservablePoint(ultimo, datos[ultimo])
             ],
-            Stroke = new SolidColorPaint(colores.Marca, 2) { PathEffect = new DashEffect([6f, 4f]) },
+            Stroke = new SolidColorPaint(trazo, 2) { PathEffect = new DashEffect([6f, 4f]) },
             GeometrySize = 8,
-            GeometryStroke = new SolidColorPaint(colores.Marca, 2),
+            GeometryStroke = new SolidColorPaint(trazo, 2),
 
             // Punto hueco: el relleno es el fondo de la tarjeta.
-            GeometryFill = new SolidColorPaint(colores.Fondo),
+            GeometryFill = new SolidColorPaint(fondo),
             LineSmoothness = 0,
             Fill = null,
             ZIndex = 0
@@ -270,6 +276,213 @@ public static class ConstructorGraficos
         };
 
         return new GraficoPantalla(series.ToArray(), [ejeMeses], [CrearEjeValores(escala.ToArray(), colores, esBarra: false)]);
+    }
+
+    /// <summary>
+    /// Dos o más magnitudes por período en el mismo eje de pesos (MM-27: lo facturado, las compras facturadas y los
+    /// remitos). La primera serie va en carmín y las demás en el gris de contexto (la tercera, más clara), igual que en el
+    /// documento exportado. Con <paramref name="comoBarras"/> se agrupan barras: sirven para comparar períodos sueltos.
+    /// Sin él se dibujan líneas: sirven cuando cada punto incluye a los anteriores (acumulado, ventana móvil) o cuando hay
+    /// muchos puntos (días). La referencia opcional (el tope de la categoría) va en una línea de puntos.
+    /// </summary>
+    public static GraficoPantalla ComparacionPorPeriodo(
+        IReadOnlyList<string> etiquetas,
+        IReadOnlyList<SerieComparada> series,
+        bool comoBarras,
+        decimal? referencia = null,
+        string nombreReferencia = "",
+        bool ultimoPuntoParcial = false,
+        int maximoEtiquetas = 12)
+    {
+        ArgumentNullException.ThrowIfNull(etiquetas);
+        ArgumentNullException.ThrowIfNull(series);
+
+        if (series.Count == 0 || series.All(s => s.Valores.Count == 0))
+        {
+            return GraficoPantalla.Vacio;
+        }
+
+        var colores = LeerColores();
+        var dibujadas = new List<ISeries>();
+        var escala = new List<double>();
+
+        for (var i = 0; i < series.Count; i++)
+        {
+            var datos = series[i].Valores.Select(v => (double)v).ToArray();
+            var color = ColorDeSerie(i, colores);
+            escala.AddRange(datos);
+
+            if (comoBarras)
+            {
+                dibujadas.Add(new ColumnSeries<double>
+                {
+                    Name = series[i].Nombre,
+                    Values = datos,
+                    Fill = new SolidColorPaint(color),
+                    Rx = 3,
+                    Ry = 3,
+                    MaxBarWidth = 18,
+                    YToolTipLabelFormatter = punto => FormatoReporte.MonedaSinCentavos((decimal)punto.Model)
+                });
+                continue;
+            }
+
+            // Mismo criterio que Lineas: el período en curso se dibuja punteado para no leerse como una caída.
+            var hayTramoParcial = ultimoPuntoParcial && datos.Length >= 2;
+            dibujadas.Add(new LineSeries<double>
+            {
+                Name = series[i].Nombre,
+                Values = hayTramoParcial ? datos[..^1] : datos,
+                Stroke = new SolidColorPaint(color, 2),
+                GeometrySize = 6,
+                GeometryStroke = new SolidColorPaint(color, 2),
+                GeometryFill = new SolidColorPaint(color),
+                LineSmoothness = 0,
+                Fill = null,
+                ZIndex = 1,
+                YToolTipLabelFormatter = punto => FormatoReporte.MonedaSinCentavos((decimal)punto.Model)
+            });
+
+            if (hayTramoParcial)
+            {
+                dibujadas.Add(CrearTramoParcial(series[i].Nombre, datos, color, colores.Fondo));
+            }
+        }
+
+        var cantidad = series.Max(s => s.Valores.Count);
+        if (referencia is > 0)
+        {
+            var linea = (double)referencia.Value;
+            dibujadas.Add(CrearLineaDeReferencia(nombreReferencia, linea, cantidad, colores));
+            escala.Add(linea);
+        }
+
+        return new GraficoPantalla(
+            dibujadas.ToArray(),
+            [CrearEjePeriodos(etiquetas, maximoEtiquetas, colores)],
+            [CrearEjeValores(escala.ToArray(), colores, esBarra: false)]);
+    }
+
+    /// <summary>
+    /// Una relación en porcentaje por período (MM-27: compras sobre facturado) con la línea de puntos del umbral. Un
+    /// período sin facturación no tiene relación: queda como un hueco en la línea, no como un cero, porque un cero diría
+    /// "no compraste nada" y significa lo contrario. Se dibuja aparte de los importes: pesos y porcentajes en el mismo
+    /// gráfico obligarían a un doble eje con escalas arbitrarias.
+    /// </summary>
+    public static GraficoPantalla RelacionConUmbral(
+        string nombreSerie,
+        IReadOnlyList<string> etiquetas,
+        IReadOnlyList<decimal?> valores,
+        decimal umbral,
+        string nombreUmbral,
+        bool ultimoPuntoParcial = false,
+        int maximoEtiquetas = 12)
+    {
+        ArgumentNullException.ThrowIfNull(etiquetas);
+        ArgumentNullException.ThrowIfNull(valores);
+
+        if (valores.Count == 0)
+        {
+            return GraficoPantalla.Vacio;
+        }
+
+        var colores = LeerColores();
+        var puntos = valores
+            .Select((valor, indice) => new ObservablePoint(indice, valor is decimal v ? (double)v : null))
+            .ToArray();
+
+        var hayTramoParcial = ultimoPuntoParcial && valores.Count >= 2 && valores[^1] is not null && valores[^2] is not null;
+        var dibujadas = new List<ISeries>
+        {
+            new LineSeries<ObservablePoint>
+            {
+                Name = nombreSerie,
+                Values = hayTramoParcial ? puntos[..^1] : puntos,
+                Stroke = new SolidColorPaint(colores.Marca, 2),
+                GeometrySize = 6,
+                GeometryStroke = new SolidColorPaint(colores.Marca, 2),
+                GeometryFill = new SolidColorPaint(colores.Marca),
+                LineSmoothness = 0,
+                Fill = null,
+                ZIndex = 1,
+                YToolTipLabelFormatter = punto => punto.Model?.Y is double y
+                    ? FormatoReporte.Porcentaje((decimal)y)
+                    : "Sin facturación"
+            }
+        };
+
+        if (hayTramoParcial)
+        {
+            var datos = valores.Select(v => (double)(v ?? 0m)).ToArray();
+            dibujadas.Add(CrearTramoParcial(nombreSerie, datos, colores.Marca, colores.Fondo));
+        }
+
+        var linea = (double)umbral;
+        dibujadas.Add(CrearLineaDeReferencia(nombreUmbral, linea, valores.Count, colores, porcentaje: true));
+
+        var maximo = valores.Where(v => v is not null).Select(v => (double)v!.Value).Append(linea).Max();
+        var ejePorcentaje = new Axis
+        {
+            LabelsPaint = new SolidColorPaint(colores.Texto),
+            TextSize = TamanoTexto,
+            SeparatorsPaint = new SolidColorPaint(colores.Grilla, 1),
+            Labeler = valor => valor.ToString("N0", FormatoReporte.Cultura) + " %",
+            MinLimit = 0,
+            MinStep = PasoRedondo(maximo / SeparadoresEnLineas, soloEnteros: true),
+            ForceStepToMin = true
+        };
+
+        return new GraficoPantalla(dibujadas.ToArray(), [CrearEjePeriodos(etiquetas, maximoEtiquetas, colores)], [ejePorcentaje]);
+    }
+
+    /// <summary>Carmín para la primera serie, gris para la segunda y gris más claro para las siguientes.</summary>
+    private static SKColor ColorDeSerie(int indice, ColoresGrafico colores)
+    {
+        return indice switch
+        {
+            0 => colores.Marca,
+            1 => colores.Texto,
+            _ => colores.Texto.WithAlpha(0x80)
+        };
+    }
+
+    /// <summary>Línea horizontal de puntos, sin marcadores, que no compite con los datos.</summary>
+    private static LineSeries<double> CrearLineaDeReferencia(
+        string nombre,
+        double valor,
+        int cantidad,
+        ColoresGrafico colores,
+        bool porcentaje = false)
+    {
+        return new LineSeries<double>
+        {
+            Name = nombre,
+            Values = Enumerable.Repeat(valor, Math.Max(cantidad, 1)).ToArray(),
+            Stroke = new SolidColorPaint(colores.Texto, 2) { PathEffect = new DashEffect([2f, 4f]) },
+            GeometrySize = 0,
+            GeometryStroke = null,
+            GeometryFill = null,
+            LineSmoothness = 0,
+            Fill = null,
+            ZIndex = 2,
+            YToolTipLabelFormatter = punto => porcentaje
+                ? FormatoReporte.Porcentaje((decimal)punto.Model)
+                : FormatoReporte.MonedaSinCentavos((decimal)punto.Model)
+        };
+    }
+
+    /// <summary>Eje de categorías de los períodos, con a lo sumo <paramref name="maximoEtiquetas"/> etiquetas visibles.</summary>
+    private static Axis CrearEjePeriodos(IReadOnlyList<string> etiquetas, int maximoEtiquetas, ColoresGrafico colores)
+    {
+        return new Axis
+        {
+            Labels = EtiquetasEspaciadas(etiquetas, maximoEtiquetas),
+            LabelsPaint = new SolidColorPaint(colores.Texto),
+            TextSize = TamanoTexto,
+            LabelsRotation = 0,
+            MinStep = 1,
+            ForceStepToMin = true
+        };
     }
 
     /// <summary>Deja una etiqueta de cada <see cref="PasoEtiquetas"/> y vacía las demás, sin cambiar la cantidad de puntos.</summary>
