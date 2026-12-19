@@ -60,6 +60,8 @@ public class RetailDbContext : DbContext, IRetailDbContext
 
     public DbSet<DetalleCompra> DetallesCompra => Set<DetalleCompra>();
 
+    public DbSet<Gasto> Gastos => Set<Gasto>();
+
     public DbSet<Pedido> Pedidos => Set<Pedido>();
 
     public DbSet<ListaArticulos> Listas => Set<ListaArticulos>();

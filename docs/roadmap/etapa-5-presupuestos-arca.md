@@ -93,6 +93,17 @@
 * **Persistencia:** migración `MonitorMonotributo` (`ESCALAS_MONOTRIBUTO`, `CATEGORIAS_MONOTRIBUTO` y columnas nuevas en `CONFIGURACION_COMERCIAL`) y semillero de la escala vigente desde el 2026-08-01.
 * **Estado:** ✅ M0 a M6 hechas (2026-12-02), verificación Release completa en verde; PR #94.
 
+### Módulo 5.8: Gastos del Negocio
+**Responsable:** Lucas Kruzolek
+**Plan de diseño detallado:** [`etapa-5-modulo-5.8-gastos.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.8-gastos.md) (decisiones G-1 a G-10 y MM-29, fases F1 a F7) | **Requisitos:** RF-37, IU-17, IU-11 (tarjetas del Tablero), RF-35
+
+* **Objetivo:** registrar los gastos que sostienen el negocio (luz, alquiler, insumos, mantenimiento) para que el Tablero muestre la ganancia real del período y para que el control de exclusión del monotributo sume «compras más gastos» con factura.
+* **Interfaz Visual:** página **Gastos** (IU-17, solo Gerente) en la sección Compras, con filtro de período y categoría, total del período y formulario modal; tarjetas **Gastos del negocio** y **Resultado del período** en el Tablero (IU-11).
+* **Lógica y Casos de Uso:** `IGastoService` (registrar, corregir, anular y listar, solo Gerente), `IGastoQueryService` (lectura en SQL) y los indicadores nuevos de `IReporteService.ObtenerTableroAsync`.
+* **Dominio:** raíz `Gasto` (registro plano que no mueve stock ni costos) y `CategoriaGastoEnum`.
+* **Persistencia:** migración `AgregarGastos` (tabla `GASTOS`, solo agrega).
+* **Estado:** ✅ F1 a F6 escritas (2026-12-19); verificación Release completa pendiente en Windows.
+
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación

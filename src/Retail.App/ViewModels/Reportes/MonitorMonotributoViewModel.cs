@@ -40,7 +40,7 @@ public partial class MonitorMonotributoViewModel : ObservableObject, IDisposable
     public const string LeyendaSoloIngresos = TextosMonotributo.LeyendaSoloIngresos;
 
     public const string NotaCompras =
-        "La causal suma también los gastos; para servicios el porcentaje es 40 %.";
+        "La causal suma compras y gastos; para servicios el porcentaje es 40 %.";
 
     public const string NotaCobros =
         "ARCA ve las acreditaciones bancarias: si cobrás más de lo que facturás, puede pedirte explicaciones.";

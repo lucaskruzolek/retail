@@ -8,6 +8,7 @@ erDiagram
     USUARIOS ||--o{ VENTAS : "registra"
     USUARIOS ||--o{ PRESUPUESTOS : "confecciona"
     USUARIOS ||--o{ COMPRAS : "ingresa"
+    USUARIOS ||--o{ GASTOS : "registra"
     USUARIOS ||--o{ COBRANZAS_CLIENTES : "registra"
 
     CLIENTES |o--o{ VENTAS : "se_factura_a"
@@ -36,6 +37,7 @@ erDiagram
     ARTICULOS |o--o{ CATALOGOS_PROVEEDORES : "fuentes"
     ARTICULOS |o--o{ ARTICULOS : "presentacion_derivada"
     PROVEEDORES ||--o{ COMPRAS : "factura"
+    PROVEEDORES |o--o{ GASTOS : "cobra (opcional)"
 
     VENTAS ||--|{ DETALLE_VENTAS : "posee"
     VENTAS ||--o{ PAGOS_VENTA : "se_cancela_con"
@@ -375,6 +377,19 @@ erDiagram
         decimal total
         string estado
         int id_pedido_origen "FK nullable, UK (filtered) (RF-29)"
+        datetime deleted_at
+    }
+
+    GASTOS {
+        int id_gasto PK
+        int id_proveedor FK "nullable"
+        int id_usuario FK
+        string categoria "texto: Insumos, ServiciosPublicos, Mantenimiento, Alquiler, ImpuestosYTasas, Publicidad, Otros"
+        string descripcion
+        decimal monto "CHECK > 0"
+        string tipo_comprobante "FACTURA o REMITO"
+        string numero_comprobante "obligatorio en FACTURA; UK (filtered) con proveedor"
+        datetime fecha_emision
         datetime deleted_at
     }
 
