@@ -341,7 +341,7 @@
                                     <TextBlock Text="Límite" Style="{StaticResource TextBlockBodySecondary}" />
                                     <TextBlock Grid.Column="1" Text="{Binding LimiteComprasTexto}" Style="{StaticResource ValorFilaStyle}" />
                                 </Grid>
-                                <TextBlock Text="Compras con factura registradas en Retail (no incluye remitos ni gastos)"
+                                <TextBlock Text="Compras y gastos con factura registrados en Retail (no incluye remitos)"
                                            Style="{StaticResource TextBlockCaption}"
                                            TextWrapping="Wrap"
                                            Margin="0,4,0,2" />

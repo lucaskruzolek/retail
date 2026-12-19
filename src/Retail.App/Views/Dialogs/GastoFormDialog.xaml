@@ -1,0 +1,174 @@
+<ui:FluentWindow x:Class="Retail.App.Views.Dialogs.GastoFormDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:components="clr-namespace:Retail.App.Views.Components"
+                 xmlns:converters="clr-namespace:Retail.App.Converters"
+                 xmlns:helpers="clr-namespace:Retail.App.Helpers"
+                 xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
+                 Title="{Binding TituloVentana}"
+                 Width="520"
+                 Height="640"
+                 MinWidth="480"
+                 MinHeight="600"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 Background="{DynamicResource DialogBackgroundBrush}"
+                 ResizeMode="NoResize">
+
+    <ui:FluentWindow.Resources>
+        <ResourceDictionary>
+            <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+            <converters:IgualAParametroConverter x:Key="IgualAParametroConverter" />
+        </ResourceDictionary>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Barra de título: título y botones de ventana en la misma banda -->
+        <components:EncabezadoDialogo Titulo="{Binding TituloVentana}" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,12">
+            <StackPanel>
+                <!-- Alerta de validación -->
+                <Border Background="{DynamicResource DangerBackgroundBrush}"
+                        BorderBrush="{DynamicResource DangerBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="{StaticResource InsetCompact}"
+                        Margin="{StaticResource StackMd}"
+                        Visibility="{Binding TieneError, Converter={StaticResource BoolToVisConverter}}">
+                    <TextBlock Text="{Binding MensajeError}"
+                               Foreground="{DynamicResource DangerForegroundBrush}"
+                               FontSize="{StaticResource FontSizeSm}"
+                               TextWrapping="Wrap" />
+                </Border>
+
+                <Border Style="{StaticResource DialogSectionStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Datos del gasto" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
+
+                        <!-- Descripción -->
+                        <TextBlock Text="Descripción *"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ui:TextBox Text="{Binding Descripcion, UpdateSourceTrigger=PropertyChanged}"
+                                    PlaceholderText="ej. Luz de noviembre"
+                                    MaxLength="200"
+                                    Margin="{StaticResource StackMd}" />
+
+                        <!-- Categoría -->
+                        <TextBlock Text="Categoría *"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ComboBox ItemsSource="{Binding Categorias}"
+                                  SelectedItem="{Binding Categoria}"
+                                  DisplayMemberPath="Texto"
+                                  Height="{StaticResource ControlHeight}"
+                                  Margin="{StaticResource StackMd}"
+                                  AutomationProperties.Name="Categoría" />
+
+                        <!-- Monto: importe con cifras tabulares -->
+                        <TextBlock Text="Monto *"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ui:TextBox Text="{Binding Monto, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}"
+                                    helpers:EntradaNumericaHelper.SoloDecimal="True"
+                                    FontFamily="{StaticResource FontFamilyNumeric}"
+                                    Typography.NumeralAlignment="Tabular"
+                                    PlaceholderText="0.00"
+                                    Margin="{StaticResource StackMd}" />
+
+                        <!-- Fecha del comprobante -->
+                        <TextBlock Text="Fecha *"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <components:SelectorFechaUnica Fecha="{Binding FechaEmision, Mode=TwoWay}"
+                                                       NombreAutomatizacion="Fecha del gasto"
+                                                       HorizontalAlignment="Left"
+                                                       Margin="{StaticResource StackMd}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource DialogSectionStyle}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Comprobante" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
+
+                        <!-- Tipo: una factura suma en el control de compras del monotributo; un remito no -->
+                        <TextBlock Text="Tipo *"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <components:SelectorSegmentado HorizontalAlignment="Left" Margin="{StaticResource StackXs}">
+                            <UniformGrid Columns="2">
+                                <RadioButton IsChecked="{Binding TipoComprobante, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter=FACTURA}"
+                                             AutomationProperties.Name="Factura"
+                                             Style="{StaticResource SegmentedRadioButtonStyle}">
+                                    <TextBlock Text="Factura" VerticalAlignment="Center" />
+                                </RadioButton>
+                                <RadioButton IsChecked="{Binding TipoComprobante, Mode=TwoWay, Converter={StaticResource IgualAParametroConverter}, ConverterParameter=REMITO}"
+                                             AutomationProperties.Name="Remito"
+                                             Style="{StaticResource SegmentedRadioButtonStyle}">
+                                    <TextBlock Text="Remito" VerticalAlignment="Center" />
+                                </RadioButton>
+                            </UniformGrid>
+                        </components:SelectorSegmentado>
+                        <TextBlock Text="Las facturas suman al control de compras del monotributo; los remitos no."
+                                   Style="{StaticResource TextBlockCaption}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource StackMd}" />
+
+                        <!-- Número: es un código, va en monoespaciada -->
+                        <TextBlock Text="Número"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ui:TextBox Text="{Binding NumeroComprobante, UpdateSourceTrigger=PropertyChanged}"
+                                    PlaceholderText="0001-00000123"
+                                    MaxLength="50"
+                                    FontFamily="{StaticResource FontFamilyMonospace}"
+                                    Margin="{StaticResource StackMd}" />
+
+                        <!-- Proveedor (opcional) -->
+                        <TextBlock Text="Proveedor"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ComboBox ItemsSource="{Binding Proveedores}"
+                                  SelectedItem="{Binding Proveedor}"
+                                  DisplayMemberPath="Texto"
+                                  Height="{StaticResource ControlHeight}"
+                                  AutomationProperties.Name="Proveedor" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Barra inferior de acciones -->
+        <Border Grid.Row="2" Style="{StaticResource DialogFooterStyle}">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Command="{Binding CancelarCommand}"
+                        CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        Margin="{StaticResource InlineSm}"
+                        IsCancel="True">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Cancelar" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Button Command="{Binding GuardarCommand}"
+                        CommandParameter="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        IsDefault="True">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularSave" Width="14" Height="14" Margin="{StaticResource InlineSm}" VerticalAlignment="Center" />
+                        <TextBlock Text="Guardar gasto" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+    </Grid>
+</ui:FluentWindow>

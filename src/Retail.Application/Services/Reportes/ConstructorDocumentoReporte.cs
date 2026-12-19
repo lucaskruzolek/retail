@@ -63,6 +63,8 @@ internal static class ConstructorDocumentoReporte
                 Fila("Total vendido", t.TotalVendido.Valor, t.TotalVendido.ValorAnterior, t.TotalVendido.VariacionPorcentual),
                 Fila("Margen bruto (productos)", t.MargenBruto.Valor, t.MargenBruto.ValorAnterior, t.MargenBruto.VariacionPorcentual),
                 Fila("Ingresos por servicios", t.IngresosServicios.Valor, t.IngresosServicios.ValorAnterior, t.IngresosServicios.VariacionPorcentual),
+                Fila("Gastos del negocio", t.Gastos.Valor, t.Gastos.ValorAnterior, t.Gastos.VariacionPorcentual),
+                Fila("Resultado del período", t.ResultadoDelPeriodo.Valor, t.ResultadoDelPeriodo.ValorAnterior, t.ResultadoDelPeriodo.VariacionPorcentual),
                 Fila("Valorización del inventario a costo", t.ValorizacionInventarioCosto, null, null)
             ]);
 

@@ -418,6 +418,10 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="{StaticResource ColumnGap}" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="{StaticResource ColumnGap}" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="{StaticResource ColumnGap}" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
 
                         <!-- Total vendido -->
@@ -465,8 +469,30 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- Inventario: valorización a costo y artículos bajo el mínimo -->
+                        <!-- Gastos del negocio (G-9): luz, alquiler, insumos; con factura o remito -->
                         <Border Grid.Column="8" Style="{StaticResource DialogSectionStyle}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Text="Gastos del negocio" Style="{StaticResource TextBlockBodySecondary}" />
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding GastosTexto}" Style="{StaticResource TextBlockCurrencyLarge}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </Viewbox>
+                                <ContentControl Content="{Binding GastosVariacion}" ContentTemplate="{StaticResource VariacionTemplate}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Resultado del período (G-9): margen de productos + servicios - gastos; las compras no se restan -->
+                        <Border Grid.Column="10" Style="{StaticResource DialogSectionStyle}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Text="Resultado del período" Style="{StaticResource TextBlockBodySecondary}" />
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding ResultadoTexto}" Style="{StaticResource TextBlockCurrencyLarge}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </Viewbox>
+                                <ContentControl Content="{Binding ResultadoVariacion}" ContentTemplate="{StaticResource VariacionTemplate}" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Inventario: valorización a costo y artículos bajo el mínimo -->
+                        <Border Grid.Column="12" Style="{StaticResource DialogSectionStyle}" Padding="16,12">
                             <StackPanel>
                                 <TextBlock Text="Inventario a costo" Style="{StaticResource TextBlockBodySecondary}" />
                                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,4,0,0">
