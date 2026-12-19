@@ -15,7 +15,14 @@ public record class TableroDto : ResultadoReporteDto
 
     public required IndicadorDto CantidadVentas { get; init; }
 
+    /// <summary>
+    /// Margen bruto de los productos: el de los servicios no es calculable, así que no entra (ni en $ ni en %). Lo que
+    /// dejan los servicios se ve en <see cref="IngresosServicios"/>.
+    /// </summary>
     public required IndicadorDto MargenBruto { get; init; }
+
+    /// <summary>Ingreso neto de los servicios (fotocopias, anillados), comparado con el período anterior.</summary>
+    public IndicadorDto IngresosServicios { get; init; } = new();
 
     /// <summary>Margen sobre lo vendido en el período; <c>null</c> si no hubo ventas.</summary>
     public decimal? MargenPorcentual { get; init; }

@@ -218,7 +218,8 @@ public class InventarioService : IInventarioService
             stockActual: dto.StockActual,
             stockMinimo: dto.StockMinimo,
             esServicio: dto.EsServicio,
-            redondeo: redondeo);
+            redondeo: redondeo,
+            precioVenta: dto.PrecioVenta);
 
         // FE-06: un artículo nuevo nunca es derivado, así que el dominio acepta el tratamiento que elija el alta.
         articulo.CambiarTratamientoIva(dto.TratamientoIva);
@@ -299,7 +300,8 @@ public class InventarioService : IInventarioService
                 stockActual: dto.StockActual,
                 stockMinimo: dto.StockMinimo,
                 esServicio: dto.EsServicio,
-                redondeo: redondeo);
+                redondeo: redondeo,
+                precioVenta: dto.PrecioVenta);
 
             // Va después de los datos: si cambia la principal, su costo reemplaza al del formulario (A-2).
             await AplicarFuentesDelFormularioAsync(articulo, dto.IdsFuentes, dto.IdCatalogoProveedor, redondeo, cancellationToken);

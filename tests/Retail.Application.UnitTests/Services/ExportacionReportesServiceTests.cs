@@ -249,6 +249,30 @@ public class ExportacionReportesServiceTests
     }
 
     [Fact]
+    public async Task Exportar_RentabilidadConServicios_AgregaUnaTablaSoloConIngreso()
+    {
+        var resultado = new RentabilidadDto
+        {
+            GeneradoEl = Generado,
+            Filtro = new FiltroRentabilidadDto { Desde = Desde, Hasta = Hasta },
+            Total = new RentabilidadFilaDto { Grupo = "Total" },
+            Servicios =
+            [
+                new IngresoServicioFilaDto { IdArticulo = 8, Descripcion = "Fotocopia simple", Unidades = 100, IngresoNeto = 500m },
+                new IngresoServicioFilaDto { IdArticulo = 7, Descripcion = "Anillado", Unidades = 3, IngresoNeto = 150m }
+            ],
+            IngresoServicios = 650m
+        };
+
+        var documento = await ExportarComoGerenteAsync(resultado);
+
+        var servicios = documento.Tablas.Single(t => t.Titulo == "Servicios (ingreso, sin margen)");
+        servicios.Columnas.Should().HaveCount(3, "un servicio no tiene costo ni margen");
+        CeldasDe(servicios, 0).Should().Equal("Fotocopia simple", 100, 500m);
+        CeldasDe(servicios, 2).Should().Equal("Total servicios", 103, 650m);
+    }
+
+    [Fact]
     public async Task Exportar_StockCritico_ArmaTablasTipadasSinGrafico()
     {
         var resultado = new StockCriticoDto

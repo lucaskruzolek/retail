@@ -93,6 +93,89 @@ public class ArticuloFormViewModelTests
     }
 
     [Fact]
+    public void RecalcularPrecioVenta_Servicio_MuestraElPrecioManualSinUsarCostoNiMargen()
+    {
+        // Arrange: el costo de una fotocopia no es calculable, así que el precio se carga directo
+        _sut.ConfigurarAlta(_categorias, _marcas);
+        _sut.CostoReposicion = 1000m;
+        _sut.PorcentajeGanancia = 50m;
+
+        // Act
+        _sut.EsServicio = true;
+        _sut.PrecioManual = 120m;
+
+        // Assert
+        _sut.PrecioVentaCalculado.Should().Be(120m);
+        _sut.CalculaPrecioDesdeCosto.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Validar_ServicioSinPrecioManual_RetornaFalseYExplicaPorQue()
+    {
+        // Arrange
+        _sut.ConfigurarAlta(_categorias, _marcas);
+        _sut.Descripcion = "Fotocopia simple";
+        _sut.EsServicio = true;
+        _sut.PrecioManual = 0m;
+
+        // Act
+        var esValido = _sut.Validar();
+
+        // Assert
+        esValido.Should().BeFalse();
+        _sut.MensajeError.Should().Contain("precio de venta");
+    }
+
+    [Fact]
+    public void ObtenerCrearDto_Servicio_EnviaPrecioManualConCostoYMargenEnCero()
+    {
+        // Arrange
+        _sut.ConfigurarAlta(_categorias, _marcas);
+        _sut.Descripcion = "Fotocopia simple";
+        _sut.CostoReposicion = 500m;
+        _sut.PorcentajeGanancia = 40m;
+        _sut.EsServicio = true;
+        _sut.PrecioManual = 120m;
+
+        // Act
+        var dto = _sut.ObtenerCrearDto();
+
+        // Assert
+        dto.PrecioVenta.Should().Be(120m);
+        dto.CostoReposicion.Should().Be(0m);
+        dto.PorcentajeGanancia.Should().Be(0m);
+    }
+
+    [Fact]
+    public void ObtenerActualizarDto_Producto_NoEnviaPrecioManual()
+    {
+        // Arrange: el precio de un producto lo calcula el dominio desde el costo
+        _sut.ConfigurarEdicion(ArticuloConCosto(100m), [], _categorias, _marcas);
+        _sut.PrecioManual = 999m;
+
+        // Act
+        var dto = _sut.ObtenerActualizarDto();
+
+        // Assert
+        dto.PrecioVenta.Should().BeNull();
+        dto.CostoReposicion.Should().Be(100m);
+    }
+
+    [Fact]
+    public void ConfigurarEdicion_Servicio_CargaSuPrecioActualComoPrecioManual()
+    {
+        // Arrange
+        var servicio = ArticuloConCosto(0m) with { EsServicio = true, PrecioVenta = 250m };
+
+        // Act
+        _sut.ConfigurarEdicion(servicio, [], _categorias, _marcas);
+
+        // Assert
+        _sut.PrecioManual.Should().Be(250m);
+        _sut.PrecioVentaCalculado.Should().Be(250m);
+    }
+
+    [Fact]
     public void PuedeSerServicio_ConFuentes_EsFalsoYExplicaPorQue()
     {
         // Arrange
@@ -313,6 +396,7 @@ public class ArticuloFormViewModelTests
         _sut.IdCategoria = 0;
         _sut.IdMarca = 0;
         _sut.EsServicio = true;
+        _sut.PrecioManual = 100m;
 
         // Act
         var esValido = _sut.Validar();
