@@ -28,6 +28,13 @@ public record class CrearArticuloDto
     public required int StockMinimo { get; init; }
     public required bool EsServicio { get; init; }
 
+    /// <summary>
+    /// Precio de venta manual de un servicio: su costo no es calculable (tinta, electricidad, desgaste), así que se
+    /// carga directo. Es obligatorio y mayor a cero si <see cref="EsServicio"/>; en un producto debe ser nulo, porque
+    /// su precio se calcula desde el costo y el markup.
+    /// </summary>
+    public decimal? PrecioVenta { get; init; }
+
     /// <summary>Tratamiento frente al IVA (FE-06): Gravado 21 % salvo que se indique otro.</summary>
     public TratamientoIvaEnum TratamientoIva { get; init; } = TratamientoIvaEnum.Gravado21;
 }

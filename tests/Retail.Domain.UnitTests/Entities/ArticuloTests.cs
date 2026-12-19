@@ -1228,4 +1228,63 @@ public class ArticuloTests
 
         act.Should().Throw<ArgumentNullException>();
     }
+
+    [Fact]
+    public void ActualizarDatos_ServicioConPrecioManual_FijaElPrecioYDejaCostoYMarkupEnCero()
+    {
+        // Arrange: el costo de una fotocopia (tinta, electricidad, desgaste) no es calculable
+        var servicio = new Articulo();
+
+        // Act
+        servicio.ActualizarDatos(
+            descripcion: "Fotocopia simple",
+            idCategoria: null,
+            idMarca: null,
+            codigoBarras: "11",
+            costoReposicion: 30m,
+            porcentajeGanancia: 50m,
+            stockActual: 5,
+            stockMinimo: 2,
+            esServicio: true,
+            redondeo: RedondeoPrecioEnum.EnteroMasCercano,
+            precioVenta: 120.5m);
+
+        // Assert
+        servicio.PrecioVenta.Should().Be(120.5m); // el precio manual no pasa por la política de redondeo a pesos: se respeta lo cargado
+        servicio.CostoReposicion.Should().Be(0m);
+        servicio.PorcentajeGanancia.Should().Be(0m);
+        servicio.StockActual.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ActualizarDatos_ServicioConPrecioManualNoPositivo_LanzaDomainExceptionYNoModifica(int precio)
+    {
+        // Arrange
+        var servicio = new Articulo { Descripcion = "Anillado", PrecioVenta = 500m, EsServicio = true };
+
+        // Act
+        var act = () => servicio.ActualizarDatos(
+            "Anillado", null, null, null, 0m, 0m, 0, 0, true, RedondeoPrecioEnum.EnteroMasCercano, precio);
+
+        // Assert
+        act.Should().Throw<DomainException>().WithMessage("*mayor a cero*");
+        servicio.PrecioVenta.Should().Be(500m);
+    }
+
+    [Fact]
+    public void ActualizarDatos_ProductoConPrecioManual_LanzaDomainExceptionYNoModifica()
+    {
+        // Arrange: el precio de un producto siempre se deriva de su costo (RF-04)
+        var producto = new Articulo { Descripcion = "Cuaderno", PrecioVenta = 140m };
+
+        // Act
+        var act = () => producto.ActualizarDatos(
+            "Cuaderno", null, null, null, 100m, 40m, 1, 0, false, RedondeoPrecioEnum.EnteroMasCercano, 999m);
+
+        // Assert
+        act.Should().Throw<DomainException>().WithMessage("*Solo un servicio*");
+        producto.PrecioVenta.Should().Be(140m);
+    }
 }

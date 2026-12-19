@@ -74,6 +74,16 @@ public partial class ArticuloFormViewModel : ObservableObject
     [ObservableProperty]
     private decimal _precioVentaCalculado;
 
+    /// <summary>
+    /// Precio de venta que carga a mano quien da de alta o edita un servicio: su costo (tinta, electricidad, desgaste
+    /// de la máquina) no es calculable, así que no hay costo ni markup que lo expliquen. Un producto no lo usa.
+    /// </summary>
+    [ObservableProperty]
+    private decimal _precioManual;
+
+    /// <summary>Un producto deriva su precio de costo y markup; un servicio lo carga directo.</summary>
+    public bool CalculaPrecioDesdeCosto => !EsServicio;
+
     [ObservableProperty]
     private int _stockActual;
 
@@ -86,6 +96,7 @@ public partial class ArticuloFormViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ManejaStockFisico))]
+    [NotifyPropertyChangedFor(nameof(CalculaPrecioDesdeCosto))]
     [NotifyPropertyChangedFor(nameof(MostrarFuentes))]
     [NotifyPropertyChangedFor(nameof(PuedeAgregarFuentes))]
     [NotifyCanExecuteChangedFor(nameof(AgregarFuenteCommand))]
@@ -304,6 +315,16 @@ public partial class ArticuloFormViewModel : ObservableObject
         RecalcularPrecioVenta();
     }
 
+    partial void OnEsServicioChanged(bool value)
+    {
+        RecalcularPrecioVenta();
+    }
+
+    partial void OnPrecioManualChanged(decimal value)
+    {
+        RecalcularPrecioVenta();
+    }
+
     partial void OnCostoReposicionChanged(decimal value)
     {
         RecalcularPrecioVenta();
@@ -316,6 +337,12 @@ public partial class ArticuloFormViewModel : ObservableObject
 
     public void RecalcularPrecioVenta()
     {
+        if (EsServicio)
+        {
+            PrecioVentaCalculado = PrecioManual;
+            return;
+        }
+
         if (CostoReposicion < 0m || PorcentajeGanancia < 0m)
         {
             PrecioVentaCalculado = 0m;
@@ -333,6 +360,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         Descripcion = string.Empty;
         CostoReposicion = 0m;
         PorcentajeGanancia = 40m;
+        PrecioManual = 0m;
         _stockActualOriginal = 0;
         StockActual = 0;
         EstaAjustandoStock = false;
@@ -380,6 +408,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         }
 
         PorcentajeGanancia = articulo.PorcentajeGanancia;
+        PrecioManual = articulo.EsServicio ? articulo.PrecioVenta : 0m;
         _stockActualOriginal = articulo.StockActual;
         StockActual = articulo.StockActual;
         EstaAjustandoStock = false;
@@ -431,6 +460,12 @@ public partial class ArticuloFormViewModel : ObservableObject
         if (Descripcion.Trim().Length > 200)
         {
             MensajeError = "La descripción del artículo no puede exceder 200 caracteres.";
+            return false;
+        }
+
+        if (EsServicio && PrecioManual <= 0m)
+        {
+            MensajeError = "Un servicio necesita un precio de venta mayor a cero.";
             return false;
         }
 
@@ -596,11 +631,12 @@ public partial class ArticuloFormViewModel : ObservableObject
         IdMarca = (IdMarca.HasValue && IdMarca.Value > 0) ? IdMarca.Value : null,
         IdCatalogoProveedor = IdCatalogoProveedor,
         IdsFuentes = Fuentes.Select(f => f.IdCatalogoProveedor).ToList(),
-        CostoReposicion = CostoReposicion,
-        PorcentajeGanancia = PorcentajeGanancia,
+        CostoReposicion = EsServicio ? 0m : CostoReposicion,
+        PorcentajeGanancia = EsServicio ? 0m : PorcentajeGanancia,
         StockActual = EsServicio ? 0 : StockActual,
         StockMinimo = EsServicio ? 0 : StockMinimo,
         EsServicio = EsServicio,
+        PrecioVenta = EsServicio ? PrecioManual : null,
         TratamientoIva = TratamientoIva
     };
 
@@ -613,10 +649,11 @@ public partial class ArticuloFormViewModel : ObservableObject
         IdMarca = (IdMarca.HasValue && IdMarca.Value > 0) ? IdMarca.Value : null,
         IdCatalogoProveedor = IdCatalogoProveedor,
         IdsFuentes = Fuentes.Select(f => f.IdCatalogoProveedor).ToList(),
-        CostoReposicion = CostoReposicion,
-        PorcentajeGanancia = PorcentajeGanancia,
+        CostoReposicion = EsServicio ? 0m : CostoReposicion,
+        PorcentajeGanancia = EsServicio ? 0m : PorcentajeGanancia,
         StockActual = EsServicio ? 0 : StockActual,
         StockMinimo = EsServicio ? 0 : StockMinimo,
-        EsServicio = EsServicio
+        EsServicio = EsServicio,
+        PrecioVenta = EsServicio ? PrecioManual : null
     };
 }

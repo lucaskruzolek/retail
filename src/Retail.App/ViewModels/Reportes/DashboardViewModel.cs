@@ -325,6 +325,13 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private VariacionIndicador _margenBrutoVariacion = FormatoReporte.Variacion(null);
 
+    /// <summary>Lo que dejaron los servicios (fotocopias, anillados): su costo no es calculable, así que se ve el ingreso y no el margen.</summary>
+    [ObservableProperty]
+    private string _ingresosServiciosTexto = string.Empty;
+
+    [ObservableProperty]
+    private VariacionIndicador _ingresosServiciosVariacion = FormatoReporte.Variacion(null);
+
 
     [ObservableProperty]
     private string _valorizacionTexto = string.Empty;
@@ -386,6 +393,13 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private RentabilidadFilaDto? _totalRentabilidad;
+
+    /// <summary>Ingreso de los servicios del reporte de Rentabilidad, que no entran en la grilla porque no tienen margen.</summary>
+    [ObservableProperty]
+    private string _ingresoServiciosRentabilidadTexto = string.Empty;
+
+    [ObservableProperty]
+    private bool _hayIngresoServiciosRentabilidad;
 
     /// <summary>Totales del reporte visible en una franja al pie (stock crítico y sin movimiento).</summary>
     [ObservableProperty]
@@ -1075,6 +1089,11 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         FilasRentabilidad = (resultado as RentabilidadDto)?.Filas ?? [];
         TotalesVentas = resultado as VentasPorPeriodoDto;
         TotalRentabilidad = (resultado as RentabilidadDto)?.Total;
+        var rentabilidadServicios = resultado as RentabilidadDto;
+        HayIngresoServiciosRentabilidad = rentabilidadServicios is { Servicios.Count: > 0 };
+        IngresoServiciosRentabilidadTexto = rentabilidadServicios is null
+            ? string.Empty
+            : FormatoReporte.Moneda(rentabilidadServicios.IngresoServicios);
         FilasStockCritico = (resultado as StockCriticoDto)?.Filas ?? [];
         FilasSinMovimiento = (resultado as SinMovimientoDto)?.Filas ?? [];
 
@@ -1107,6 +1126,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
         MargenBrutoTexto = FormatoReporte.MonedaSinCentavos(tablero.MargenBruto.Valor);
         MargenBrutoVariacion = FormatoReporte.Variacion(tablero.MargenBruto.VariacionPorcentual);
+
+        IngresosServiciosTexto = FormatoReporte.MonedaSinCentavos(tablero.IngresosServicios.Valor);
+        IngresosServiciosVariacion = FormatoReporte.Variacion(tablero.IngresosServicios.VariacionPorcentual);
 
         var desdeAnterior = tablero.DesdeAnterior.ToString("dd/MM/yyyy", FormatoReporte.Cultura);
         var hastaAnterior = tablero.HastaAnterior.ToString("dd/MM/yyyy", FormatoReporte.Cultura);

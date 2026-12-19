@@ -259,6 +259,31 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Consultas_VentaConServicio_ElMargenEsDeProductosYElServicioSeInformaAparteSoloPorIngreso()
+    {
+        // Arrange: un libro (ingreso 300, costo 100) y 10 fotocopias a $50 cuyo costo no es calculable
+        var libro = await ArticuloAsync("Novela", 300m, 100m);
+        var fotocopia = await ArticuloAsync("Fotocopia simple", 50m, 0m, servicio: true);
+        await VenderAsync(Utc(2026, 10, 14, 15), _idCajero1, [(libro, 1), (fotocopia, 10)]);
+        var rango = RangoLocal(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31));
+
+        // Act
+        var resumen = await _sut.ObtenerResumenVentasAsync(rango);
+        var rentabilidad = await _sut.ObtenerRentabilidadAsync(rango, FiltroRent(AgrupacionRentabilidadEnum.Articulo));
+        var servicios = await _sut.ObtenerIngresosServiciosAsync(rango, FiltroRent(AgrupacionRentabilidadEnum.Articulo));
+
+        // Assert
+        resumen.TotalVendido.Should().Be(800m, "el total vendido incluye los servicios");
+        resumen.IngresoServicios.Should().Be(500m);
+        resumen.CostoTotal.Should().Be(100m);
+        rentabilidad.Should().ContainSingle().Which.IdGrupo.Should().Be(libro.Id, "el servicio no tiene margen");
+        var fila = servicios.Should().ContainSingle().Subject;
+        fila.IdGrupo.Should().Be(fotocopia.Id);
+        fila.Unidades.Should().Be(10);
+        fila.IngresoNeto.Should().Be(500m);
+    }
+
+    [Fact]
     public async Task ObtenerRentabilidad_PorCategoriaConArticuloSinCategoria_DevuelveFilaConGrupoNulo()
     {
         // Arrange: la categoría se da de baja después de vender: su nombre debe seguir saliendo

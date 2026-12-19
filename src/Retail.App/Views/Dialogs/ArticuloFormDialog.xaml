@@ -429,7 +429,24 @@
                         <StackPanel>
                             <TextBlock Text="Precio" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
 
-                            <Grid>
+                            <!-- Servicio: su costo no es calculable (tinta, electricidad, desgaste), el precio se carga directo -->
+                            <StackPanel Visibility="{Binding EsServicio, Converter={StaticResource BoolToVisConverter}}">
+                                <TextBlock Text="Precio de venta"
+                                           Style="{StaticResource TextBlockBodySecondary}"
+                                           Margin="{StaticResource StackXs}" />
+                                <ui:TextBox Text="{Binding PrecioManual, UpdateSourceTrigger=PropertyChanged, StringFormat={}{0:F2}}"
+                                            helpers:EntradaNumericaHelper.SoloDecimal="True"
+                                            FontFamily="{StaticResource FontFamilyNumeric}"
+                                            Typography.NumeralAlignment="Tabular"
+                                            AutomationProperties.Name="Precio de venta del servicio"
+                                            PlaceholderText="0.00" />
+                                <TextBlock Text="Un servicio no tiene costo ni margen: el precio se carga directo."
+                                           Style="{StaticResource TextBlockCaptionSecondary}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                            </StackPanel>
+
+                            <Grid Visibility="{Binding CalculaPrecioDesdeCosto, Converter={StaticResource BoolToVisConverter}}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="12" />
@@ -528,7 +545,8 @@
                                     BorderThickness="1"
                                     CornerRadius="6"
                                     Padding="16,10"
-                                    Margin="0,12,0,0">
+                                    Margin="0,12,0,0"
+                                    Visibility="{Binding CalculaPrecioDesdeCosto, Converter={StaticResource BoolToVisConverter}}">
                                 <DockPanel LastChildFill="False">
                                     <TextBlock Text="Precio de venta"
                                                Style="{StaticResource TextBlockBodySecondary}"

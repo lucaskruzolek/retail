@@ -43,6 +43,8 @@ public class ReporteServiceTests
             .Returns(new List<RankingFila>());
         _consultas.ObtenerRentabilidadAsync(Arg.Any<RangoUtcDto>(), Arg.Any<FiltroRentabilidadDto>(), Arg.Any<CancellationToken>())
             .Returns(new List<RentabilidadFila>());
+        _consultas.ObtenerIngresosServiciosAsync(Arg.Any<RangoUtcDto>(), Arg.Any<FiltroRentabilidadDto>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RentabilidadFila>());
         _consultas.ObtenerResumenInventarioAsync(Arg.Any<FiltroInventarioDto>(), Arg.Any<CancellationToken>())
             .Returns(new ResumenInventarioFila(0, 0, 0m, 0m));
         _consultas.ObtenerStockCriticoAsync(Arg.Any<FiltroInventarioDto>(), Arg.Any<CancellationToken>())
@@ -192,6 +194,47 @@ public class ReporteServiceTests
         await _consultas.Received(1).ObtenerResumenVentasAsync(
             Arg.Is<RangoUtcDto>(r => r.DesdeUtc == Utc(2026, 9, 1, 3) && r.HastaExclusivoUtc == Utc(2026, 10, 1, 3)),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ObtenerTablero_ConServicios_ElMargenEsSoloDeProductosYLosServiciosVanAparte()
+    {
+        // Arrange: de $1.000 vendidos, $200 fueron fotocopias (sin costo calculable) y los productos costaron $480
+        _consultas.ObtenerResumenVentasAsync(Arg.Any<RangoUtcDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ResumenVentasFila(5, 1000m, 0m, 480m, 200m), new ResumenVentasFila(4, 500m, 0m, 300m, 100m));
+
+        // Act
+        var tablero = await CrearServicio().ObtenerTableroAsync(
+            IdGerente, new FiltroPeriodoDto { Desde = Dia(2026, 10, 1), Hasta = Dia(2026, 10, 15) });
+
+        // Assert: margen de productos = (1000 - 200) - 480 = 320 sobre 800 vendidos de productos
+        tablero.TotalVendido.Valor.Should().Be(1000m);
+        tablero.MargenBruto.Valor.Should().Be(320m);
+        tablero.MargenPorcentual.Should().Be(40m);
+        tablero.MargenBruto.ValorAnterior.Should().Be(100m);
+        tablero.IngresosServicios.Valor.Should().Be(200m);
+        tablero.IngresosServicios.ValorAnterior.Should().Be(100m);
+        tablero.IngresosServicios.VariacionPorcentual.Should().Be(100m);
+    }
+
+    [Fact]
+    public async Task ObtenerRentabilidad_ConServicios_LosInformaConSuIngresoFueraDelMargen()
+    {
+        // Arrange
+        _consultas.ObtenerRentabilidadAsync(Arg.Any<RangoUtcDto>(), Arg.Any<FiltroRentabilidadDto>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RentabilidadFila> { new(1, "Libros", 4, 400m, 300m) });
+        _consultas.ObtenerIngresosServiciosAsync(Arg.Any<RangoUtcDto>(), Arg.Any<FiltroRentabilidadDto>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RentabilidadFila> { new(7, "Anillado", 3, 150m, 0m), new(8, "Fotocopia simple", 100, 500m, 0m) });
+
+        // Act
+        var resultado = await CrearServicio().ObtenerRentabilidadAsync(
+            IdGerente, new FiltroRentabilidadDto { Desde = Dia(2026, 10, 1), Hasta = Dia(2026, 10, 15) });
+
+        // Assert: el margen total sigue siendo el de los productos y los servicios van aparte, de mayor a menor ingreso
+        resultado.Total.MargenBruto.Should().Be(100m);
+        resultado.Servicios.Select(s => s.Descripcion).Should().Equal("Fotocopia simple", "Anillado");
+        resultado.Servicios[0].IngresoNeto.Should().Be(500m);
+        resultado.IngresoServicios.Should().Be(650m);
     }
 
     [Fact]

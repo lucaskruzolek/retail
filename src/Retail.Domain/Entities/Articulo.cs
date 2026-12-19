@@ -151,7 +151,8 @@ public class Articulo : BaseEntity, IAggregateRoot
         int stockActual,
         int stockMinimo,
         bool esServicio,
-        RedondeoPrecioEnum redondeo)
+        RedondeoPrecioEnum redondeo,
+        decimal? precioVenta = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(descripcion);
         ValidarIdentificadoresDeClasificacion(idCategoria, idMarca);
@@ -171,7 +172,25 @@ public class Articulo : BaseEntity, IAggregateRoot
 
         // Todas las validaciones y el cálculo ocurren antes de asignar el primer campo (H-08).
         var codigo = ReglasCodigoBarras.ExigirCodigoDeArticulo(codigoBarras);
-        var precioVenta = CalcularPrecioVenta(costoReposicion, porcentajeGanancia, redondeo);
+
+        // Precio manual de un servicio: su costo no es calculable (tinta, electricidad, desgaste de la máquina), así
+        // que el precio es un dato de entrada y no hay costo ni markup que lo expliquen. Un producto sigue derivando
+        // su precio del costo: aceptar uno manual dejaría un precio sin relación con su margen.
+        if (precioVenta.HasValue && !esServicio)
+        {
+            throw new DomainException("Solo un servicio admite un precio de venta manual: el de un producto se calcula desde su costo.");
+        }
+
+        if (precioVenta.HasValue && precioVenta.Value <= 0m)
+        {
+            throw new DomainException("El precio de venta de un servicio debe ser mayor a cero.");
+        }
+
+        var costo = precioVenta.HasValue ? 0m : costoReposicion;
+        var ganancia = precioVenta.HasValue ? 0m : porcentajeGanancia;
+        var precioFinal = precioVenta.HasValue
+            ? RedondearMoneda(precioVenta.Value)
+            : CalcularPrecioVenta(costoReposicion, porcentajeGanancia, redondeo);
 
         Descripcion = descripcion.Trim();
         IdCategoria = idCategoria;
@@ -179,9 +198,9 @@ public class Articulo : BaseEntity, IAggregateRoot
         IdMarca = idMarca;
         OrigenMarca = origenMarca;
         CodigoBarras = codigo;
-        CostoReposicion = costoReposicion;
-        PorcentajeGanancia = porcentajeGanancia;
-        PrecioVenta = precioVenta;
+        CostoReposicion = costo;
+        PorcentajeGanancia = ganancia;
+        PrecioVenta = precioFinal;
         EsServicio = esServicio;
         StockActual = esServicio ? 0 : Math.Max(0, stockActual);
         StockMinimo = esServicio ? 0 : Math.Max(0, stockMinimo);
