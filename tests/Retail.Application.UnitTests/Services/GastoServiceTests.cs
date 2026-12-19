@@ -1,4 +1,5 @@
 using FluentAssertions;
+using FluentValidation;
 using NSubstitute;
 using Retail.Application.DTOs.Gastos;
 using Retail.Application.Exceptions;
@@ -9,7 +10,6 @@ using Retail.Application.Validators.Gastos;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
-using FluentValidation;
 using Xunit;
 
 namespace Retail.Application.UnitTests.Services;
