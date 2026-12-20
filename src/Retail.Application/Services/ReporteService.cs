@@ -26,6 +26,7 @@ public class ReporteService : IReporteService
     private const int MaximoDiasEvolucionSemanal = 366;
 
     private readonly IReporteQueryService _consultas;
+    private readonly IGastoQueryService _gastos;
     private readonly IRepository<Usuario> _usuarios;
     private readonly TimeProvider _reloj;
     private readonly IValidator<FiltroPeriodoDto> _validadorPeriodo;
@@ -37,6 +38,7 @@ public class ReporteService : IReporteService
 
     public ReporteService(
         IReporteQueryService consultas,
+        IGastoQueryService gastos,
         IRepository<Usuario> usuarios,
         TimeProvider reloj,
         IValidator<FiltroPeriodoDto> validadorPeriodo,
@@ -47,6 +49,7 @@ public class ReporteService : IReporteService
         IValidator<FiltroSinMovimientoDto> validadorSinMovimiento)
     {
         _consultas = consultas ?? throw new ArgumentNullException(nameof(consultas));
+        _gastos = gastos ?? throw new ArgumentNullException(nameof(gastos));
         _usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _validadorPeriodo = validadorPeriodo ?? throw new ArgumentNullException(nameof(validadorPeriodo));
@@ -95,6 +98,8 @@ public class ReporteService : IReporteService
             },
             cancellationToken);
         var inventario = await _consultas.ObtenerResumenInventarioAsync(new FiltroInventarioDto(), cancellationToken);
+        var gastosActual = ReglasMonetarias.Redondear(await _gastos.ObtenerTotalAsync(filtro.Desde, filtro.Hasta, cancellationToken));
+        var gastosAnterior = ReglasMonetarias.Redondear(await _gastos.ObtenerTotalAsync(desdeAnterior, hastaAnterior, cancellationToken));
 
         var totalActual = ReglasMonetarias.Redondear(actual.TotalVendido);
         var totalAnterior = ReglasMonetarias.Redondear(anterior.TotalVendido);
@@ -106,6 +111,9 @@ public class ReporteService : IReporteService
         var productosAnterior = totalAnterior - serviciosAnterior;
         var margenActual = productosActual - ReglasMonetarias.Redondear(actual.CostoTotal);
         var margenAnterior = productosAnterior - ReglasMonetarias.Redondear(anterior.CostoTotal);
+        // G-9: resultado = margen de productos + servicios - gastos. Las compras no se restan (ya están en el costo vendido).
+        var resultadoActual = margenActual + serviciosActual - gastosActual;
+        var resultadoAnterior = margenAnterior + serviciosAnterior - gastosAnterior;
         var porcentajeActual = CalcularPorcentaje(margenActual, productosActual);
         var porcentajeAnterior = CalcularPorcentaje(margenAnterior, productosAnterior);
 
@@ -119,6 +127,8 @@ public class ReporteService : IReporteService
             CantidadVentas = CrearIndicador(actual.CantidadVentas, anterior.CantidadVentas),
             MargenBruto = CrearIndicador(margenActual, margenAnterior),
             IngresosServicios = CrearIndicador(serviciosActual, serviciosAnterior),
+            Gastos = CrearIndicador(gastosActual, gastosAnterior),
+            ResultadoDelPeriodo = CrearIndicador(resultadoActual, resultadoAnterior),
             MargenPorcentual = porcentajeActual,
             MargenPorcentualAnterior = porcentajeAnterior,
             VariacionMargenPuntos = porcentajeActual is null || porcentajeAnterior is null

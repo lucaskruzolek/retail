@@ -12,6 +12,7 @@ using Retail.App.ViewModels.Ayuda;
 using Retail.App.ViewModels.Backups;
 using Retail.App.ViewModels.Caja;
 using Retail.App.ViewModels.Clientes;
+using Retail.App.ViewModels.Gastos;
 using Retail.App.ViewModels.Proveedores;
 using Retail.App.ViewModels.Usuarios;
 using Retail.App.ViewModels.Ventas;
@@ -21,6 +22,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Backups;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Gastos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Usuarios;
 using Retail.Application.Interfaces.Services;
@@ -136,6 +138,35 @@ public class DialogosSnapshotTests
 
             var dialogo = new ProveedorFormDialog { DataContext = viewModel };
             return SnapshotRenderer.Guardar(dialogo, 480, 484, carpeta + "/ProveedorFormDialog");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void GastoFormDialog_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = new GastoFormViewModel(
+                Substitute.For<IGastoService>(),
+                Substitute.For<IProveedorService>(),
+                Substitute.For<ICurrentUserSession>());
+            viewModel.ConfigurarEdicion(new GastoDto
+            {
+                IdGasto = 5,
+                FechaEmision = new DateTime(2026, 12, 14),
+                Monto = 42300m,
+                Categoria = CategoriaGastoEnum.Insumos,
+                Descripcion = "Tinta y toner del mes",
+                TipoComprobante = "FACTURA",
+                NumeroComprobante = "0001-00098231"
+            });
+
+            var dialogo = new GastoFormDialog { DataContext = viewModel };
+            return SnapshotRenderer.Guardar(dialogo, 520, 640, carpeta + "/GastoFormDialog");
         });
 
         VerificarCaptura(ruta, error);

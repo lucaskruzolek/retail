@@ -332,6 +332,20 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private VariacionIndicador _ingresosServiciosVariacion = FormatoReporte.Variacion(null);
 
+    /// <summary>Gastos del negocio del período (luz, alquiler, insumos), con factura o remito (G-9).</summary>
+    [ObservableProperty]
+    private string _gastosTexto = string.Empty;
+
+    [ObservableProperty]
+    private VariacionIndicador _gastosVariacion = FormatoReporte.Variacion(null);
+
+    /// <summary>Margen de productos más servicios menos gastos: lo que dejó el negocio en el período (G-9).</summary>
+    [ObservableProperty]
+    private string _resultadoTexto = string.Empty;
+
+    [ObservableProperty]
+    private VariacionIndicador _resultadoVariacion = FormatoReporte.Variacion(null);
+
 
     [ObservableProperty]
     private string _valorizacionTexto = string.Empty;
@@ -1129,6 +1143,12 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
 
         IngresosServiciosTexto = FormatoReporte.MonedaSinCentavos(tablero.IngresosServicios.Valor);
         IngresosServiciosVariacion = FormatoReporte.Variacion(tablero.IngresosServicios.VariacionPorcentual);
+
+        GastosTexto = FormatoReporte.MonedaSinCentavos(tablero.Gastos.Valor);
+        GastosVariacion = FormatoReporte.Variacion(tablero.Gastos.VariacionPorcentual);
+
+        ResultadoTexto = FormatoReporte.MonedaSinCentavos(tablero.ResultadoDelPeriodo.Valor);
+        ResultadoVariacion = FormatoReporte.Variacion(tablero.ResultadoDelPeriodo.VariacionPorcentual);
 
         var desdeAnterior = tablero.DesdeAnterior.ToString("dd/MM/yyyy", FormatoReporte.Cultura);
         var hastaAnterior = tablero.HastaAnterior.ToString("dd/MM/yyyy", FormatoReporte.Cultura);

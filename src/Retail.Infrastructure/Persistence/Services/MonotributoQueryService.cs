@@ -99,9 +99,14 @@ public class MonotributoQueryService : IMonotributoQueryService
 
     public async Task<decimal> ComprasAsync(DateOnly desde, DateOnly hasta, CancellationToken cancellationToken = default)
     {
-        // MM-28: solo las facturas, que son lo que ARCA ve. Los remitos no cuentan para la causal.
-        return await ComprasDelRango(desde, hasta, Compra.TipoFactura)
+        // MM-28: solo las facturas, que son lo que ARCA ve. Los remitos no cuentan para la causal. MM-29: la causal es
+        // «compras más gastos», así que los gastos con factura suman junto a las compras.
+        var compras = await ComprasDelRango(desde, hasta, Compra.TipoFactura)
             .SumAsync(c => (decimal?)c.Total, cancellationToken) ?? 0m;
+        var gastos = await GastosDelRango(desde, hasta, Compra.TipoFactura)
+            .SumAsync(g => (decimal?)g.Monto, cancellationToken) ?? 0m;
+
+        return compras + gastos;
     }
 
     public async Task<IReadOnlyList<ImporteDiarioFila>> FacturadoPorDiaAsync(
@@ -138,7 +143,18 @@ public class MonotributoQueryService : IMonotributoQueryService
             .Select(g => new { Dia = g.Key, Importe = g.Sum(c => c.Total) })
             .ToListAsync(cancellationToken);
 
-        return filas.Select(f => new ImporteDiarioFila(DateOnly.FromDateTime(f.Dia), f.Importe)).ToList();
+        // MM-29: los gastos del mismo tipo de comprobante suman al día de su emisión. Ambas consultas ya vienen agregadas
+        // por día en SQL (a lo sumo una fila por día cada una); acá solo se juntan.
+        var filasGastos = await GastosDelRango(desde, hasta, tipoComprobante)
+            .GroupBy(g => g.FechaEmision.Date)
+            .Select(g => new { Dia = g.Key, Importe = g.Sum(x => x.Monto) })
+            .ToListAsync(cancellationToken);
+
+        return filas.Concat(filasGastos)
+            .GroupBy(f => f.Dia)
+            .OrderBy(g => g.Key)
+            .Select(g => new ImporteDiarioFila(DateOnly.FromDateTime(g.Key), g.Sum(f => f.Importe)))
+            .ToList();
     }
 
     /// <summary>
@@ -153,6 +169,20 @@ public class MonotributoQueryService : IMonotributoQueryService
         return _context.Compras
             .AsNoTracking()
             .Where(c => c.TipoComprobante == tipoComprobante && c.FechaEmision >= inicio && c.FechaEmision < finExclusivo);
+    }
+
+    /// <summary>
+    /// Gastos de un tipo de comprobante con <c>FechaEmision</c> entre dos días inclusive (mismo criterio de día que las
+    /// compras, MM-29).
+    /// </summary>
+    private IQueryable<Gasto> GastosDelRango(DateOnly desde, DateOnly hasta, string tipoComprobante)
+    {
+        DateTime inicio = desde.ToDateTime(TimeOnly.MinValue);
+        DateTime finExclusivo = hasta.AddDays(1).ToDateTime(TimeOnly.MinValue);
+
+        return _context.Gastos
+            .AsNoTracking()
+            .Where(g => g.TipoComprobante == tipoComprobante && g.FechaEmision >= inicio && g.FechaEmision < finExclusivo);
     }
 
     public async Task<(int Cantidad, IReadOnlyList<ArticuloSobrePrecioMaximoDto> Primeros)> ArticulosSobrePrecioMaximoAsync(

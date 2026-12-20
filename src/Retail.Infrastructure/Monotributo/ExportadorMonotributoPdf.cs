@@ -169,7 +169,7 @@ public sealed class ExportadorMonotributoPdf : IExportadorMonotributoPdf
 
             if (s.ControlComprasActivo)
             {
-                columna.Item().Text($"Compras registradas en Retail (12 meses, sin gastos): {Moneda(s.Compras12Meses)}. Límite: {Moneda(s.LimiteCompras)}."
+                columna.Item().Text($"Compras y gastos con factura registrados en Retail (12 meses): {Moneda(s.Compras12Meses)}. Límite: {Moneda(s.LimiteCompras)}."
                     + (s.AlertaCompras ? " ALERTA: alcanzó el límite." : string.Empty));
             }
 

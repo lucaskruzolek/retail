@@ -45,7 +45,9 @@ public static class RegistroNavegacion
         [
             new("pedidos", "Pedidos", typeof(PedidosView), AccesoPagina.Abastecimiento),
             new("ingresos", "Ingresos", typeof(ComprasView), AccesoPagina.Operadores),
-            new("proveedores", "Proveedores", typeof(ProveedoresView), AccesoPagina.Operadores)
+            new("proveedores", "Proveedores", typeof(ProveedoresView), AccesoPagina.Operadores),
+            // Gastos del negocio (G-1 a G-9): solo el Gerente, sin atajo global (F2, F4 y F5 los usa la propia página)
+            new("gastos", "Gastos", typeof(GastosView), AccesoPagina.Gerente)
         ]),
 
         new("administracion", "Administración", PackIconBoxIconsKind.RegularShield,

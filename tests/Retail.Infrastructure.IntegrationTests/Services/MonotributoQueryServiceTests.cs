@@ -280,6 +280,42 @@ public class MonotributoQueryServiceTests : IAsyncLifetime, IDisposable
         compras.Should().Be(100m);
     }
 
+    [Fact]
+    public async Task Compras_ConGastos_SumaLosGastosConFacturaYNoLosRemitosNiLosAnulados()
+    {
+        // MM-29: la causal es «compras más gastos»; igual que las compras, solo cuentan las facturas.
+        await CompraAsync(new DateTime(2026, 10, 5), cantidad: 1, costo: 100m);
+        await GastoAsync(new DateTime(2026, 10, 6), 40m);
+        await GastoAsync(new DateTime(2026, 10, 7), 900m, tipo: Compra.TipoRemito);
+        var anulado = await GastoAsync(new DateTime(2026, 10, 8), 700m);
+        await GastoAsync(new DateTime(2026, 11, 1), 5_000m);
+        var entidad = await _context.Gastos.SingleAsync(g => g.Id == anulado);
+        entidad.MarkAsDeleted();
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var total = await _sut.ComprasAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 31));
+
+        total.Should().Be(140m);
+    }
+
+    [Fact]
+    public async Task ComprasPorDia_ConGastos_SumaComprasYGastosDelMismoDiaYTipo()
+    {
+        await CompraAsync(new DateTime(2026, 10, 5), cantidad: 1, costo: 100m);
+        await GastoAsync(new DateTime(2026, 10, 5, 15, 0, 0), 25m);
+        await GastoAsync(new DateTime(2026, 10, 7), 30m);
+        await GastoAsync(new DateTime(2026, 10, 7), 60m, tipo: Compra.TipoRemito);
+
+        var facturas = await _sut.ComprasPorDiaAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9), Compra.TipoFactura);
+        var remitos = await _sut.ComprasPorDiaAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9), Compra.TipoRemito);
+
+        facturas.Select(f => (f.Dia, f.Importe)).Should().Equal(
+            (new DateOnly(2026, 10, 5), 125m),
+            (new DateOnly(2026, 10, 7), 30m));
+        remitos.Select(f => (f.Dia, f.Importe)).Should().Equal((new DateOnly(2026, 10, 7), 60m));
+    }
+
     // ---------- Compras y facturación por día (MM-27) ----------
 
     [Fact]
@@ -542,6 +578,16 @@ public class MonotributoQueryServiceTests : IAsyncLifetime, IDisposable
         await _context.SaveChangesAsync();
         _context.ChangeTracker.Clear();
         return compra.Id;
+    }
+
+    private async Task<int> GastoAsync(DateTime fechaEmision, decimal monto, string tipo = Compra.TipoFactura)
+    {
+        var gasto = Gasto.Registrar(
+            _idCajero, fechaEmision, monto, CategoriaGastoEnum.ServiciosPublicos, "Gasto de prueba", tipo, $"0002-{++_secuencia:D8}");
+        _context.Gastos.Add(gasto);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        return gasto.Id;
     }
 
     private async Task<EscalaMonotributo> EscalaAsync(DateOnly vigenteDesde)

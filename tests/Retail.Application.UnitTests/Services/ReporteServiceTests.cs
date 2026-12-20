@@ -24,6 +24,7 @@ public class ReporteServiceTests
     private static readonly DateTime? PrimeraVentaPorDefecto = new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly IReporteQueryService _consultas = Substitute.For<IReporteQueryService>();
+    private readonly IGastoQueryService _gastos = Substitute.For<IGastoQueryService>();
     private readonly IRepository<Usuario> _usuarios = Substitute.For<IRepository<Usuario>>();
 
     public ReporteServiceTests()
@@ -45,6 +46,7 @@ public class ReporteServiceTests
             .Returns(new List<RentabilidadFila>());
         _consultas.ObtenerIngresosServiciosAsync(Arg.Any<RangoUtcDto>(), Arg.Any<FiltroRentabilidadDto>(), Arg.Any<CancellationToken>())
             .Returns(new List<RentabilidadFila>());
+        _gastos.ObtenerTotalAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns(0m);
         _consultas.ObtenerResumenInventarioAsync(Arg.Any<FiltroInventarioDto>(), Arg.Any<CancellationToken>())
             .Returns(new ResumenInventarioFila(0, 0, 0m, 0m));
         _consultas.ObtenerStockCriticoAsync(Arg.Any<FiltroInventarioDto>(), Arg.Any<CancellationToken>())
@@ -75,6 +77,7 @@ public class ReporteServiceTests
 
         return new ReporteService(
             _consultas,
+            _gastos,
             _usuarios,
             reloj,
             new FiltroPeriodoValidator(reloj),
@@ -215,6 +218,41 @@ public class ReporteServiceTests
         tablero.IngresosServicios.Valor.Should().Be(200m);
         tablero.IngresosServicios.ValorAnterior.Should().Be(100m);
         tablero.IngresosServicios.VariacionPorcentual.Should().Be(100m);
+    }
+
+    [Fact]
+    public async Task ObtenerTablero_ConGastos_ElResultadoEsMargenMasServiciosMenosGastosSinRestarCompras()
+    {
+        // Arrange: margen de productos 320 y servicios 200 (como el caso anterior); gastos de 150 contra 50 del período previo
+        _consultas.ObtenerResumenVentasAsync(Arg.Any<RangoUtcDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ResumenVentasFila(5, 1000m, 0m, 480m, 200m), new ResumenVentasFila(4, 500m, 0m, 300m, 100m));
+        _gastos.ObtenerTotalAsync(Dia(2026, 10, 1), Dia(2026, 10, 15), Arg.Any<CancellationToken>()).Returns(150m);
+        _gastos.ObtenerTotalAsync(Dia(2026, 9, 1), Dia(2026, 9, 15), Arg.Any<CancellationToken>()).Returns(50m);
+
+        // Act
+        var tablero = await CrearServicio().ObtenerTableroAsync(
+            IdGerente, new FiltroPeriodoDto { Desde = Dia(2026, 10, 1), Hasta = Dia(2026, 10, 15) });
+
+        // Assert: resultado = 320 + 200 - 150 = 370; anterior = 100 + 100 - 50 = 150
+        tablero.Gastos.Valor.Should().Be(150m);
+        tablero.Gastos.ValorAnterior.Should().Be(50m);
+        tablero.Gastos.VariacionPorcentual.Should().Be(200m);
+        tablero.ResultadoDelPeriodo.Valor.Should().Be(370m);
+        tablero.ResultadoDelPeriodo.ValorAnterior.Should().Be(150m);
+    }
+
+    [Fact]
+    public async Task ObtenerTablero_SinGastos_ElResultadoEsMargenMasServicios()
+    {
+        _consultas.ObtenerResumenVentasAsync(Arg.Any<RangoUtcDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ResumenVentasFila(5, 1000m, 0m, 480m, 200m), new ResumenVentasFila(0, 0m, 0m, 0m, 0m));
+
+        var tablero = await CrearServicio().ObtenerTableroAsync(
+            IdGerente, new FiltroPeriodoDto { Desde = Dia(2026, 10, 1), Hasta = Dia(2026, 10, 15) });
+
+        tablero.Gastos.Valor.Should().Be(0m);
+        tablero.ResultadoDelPeriodo.Valor.Should().Be(520m);
+        tablero.ResultadoDelPeriodo.VariacionPorcentual.Should().BeNull();
     }
 
     [Fact]

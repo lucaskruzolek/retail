@@ -24,6 +24,15 @@ public record class TableroDto : ResultadoReporteDto
     /// <summary>Ingreso neto de los servicios (fotocopias, anillados), comparado con el período anterior.</summary>
     public IndicadorDto IngresosServicios { get; init; } = new();
 
+    /// <summary>Gastos del negocio del período (factura y remito), comparados con el período anterior (G-9).</summary>
+    public IndicadorDto Gastos { get; init; } = new();
+
+    /// <summary>
+    /// Resultado del período: margen bruto de los productos más ingresos por servicios menos los gastos. Las compras no
+    /// se restan: el margen ya descuenta el costo de lo vendido, y restarlas lo contaría dos veces (G-9).
+    /// </summary>
+    public IndicadorDto ResultadoDelPeriodo { get; init; } = new();
+
     /// <summary>Margen sobre lo vendido en el período; <c>null</c> si no hubo ventas.</summary>
     public decimal? MargenPorcentual { get; init; }
 
