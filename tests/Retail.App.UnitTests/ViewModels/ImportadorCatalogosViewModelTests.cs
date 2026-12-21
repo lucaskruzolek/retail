@@ -725,6 +725,27 @@ public class ImportadorCatalogosViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task InicializarAsync_AlAsignarElProveedor_ConsultaElCatalogoUnaSolaVez()
+    {
+        // Arrange: la pausa al avisar el cambio de proveedor deja que una carga lanzada desde el setter llegue a la base
+        // antes de que otra la cancele. Sin ella, que se consulte una o dos veces depende de la velocidad de la máquina.
+        _sut.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(_sut.ProveedorActivo))
+            {
+                Thread.Sleep(200);
+            }
+        };
+
+        // Act
+        await _sut.InicializarAsync(new ProveedorDto { IdProveedor = 8, RazonSocial = "Distribuidora Test", Cuit = "30-88888888-8" });
+
+        // Assert
+        await _inventarioService.Received(1).ListarCategoriasAsync(Arg.Any<CancellationToken>());
+        await _proveedorService.Received(1).ListarItemsCatalogoAsync(Arg.Any<ConsultaCatalogoProveedorDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CargarCatalogoAsync_CambiandoDePagina_NoVuelveACargarLasOpcionesDeFiltro()
     {
         // Arrange

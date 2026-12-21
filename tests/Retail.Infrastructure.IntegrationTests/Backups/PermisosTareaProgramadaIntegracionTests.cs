@@ -26,6 +26,10 @@ public class PermisosTareaProgramadaIntegracionTests
 {
     private const string Migracion = "20261013190351_AgregarRegistrosRestauracion";
 
+    // Se compara el número del error y no su texto, que SQL Server traduce según el idioma de la instalación.
+    private const int PermisoDenegadoSobreObjeto = 229;
+    private const int PermisoDenegadoSobreBase = 262;
+
     private readonly PermisosTareaProgramadaFixture _fixture;
 
     public PermisosTareaProgramadaIntegracionTests(PermisosTareaProgramadaFixture fixture)
@@ -86,9 +90,9 @@ public class PermisosTareaProgramadaIntegracionTests
         var gerentes = async () => await contexto.Usuarios.Where(u => u.IdRol == 1).ToListAsync();
 
         // Assert
-        (await hash.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("denied");
-        (await existencia.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("denied");
-        (await gerentes.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("denied");
+        (await hash.Should().ThrowAsync<SqlException>()).Which.Number.Should().BeOneOf(PermisoDenegadoSobreObjeto, PermisoDenegadoSobreBase);
+        (await existencia.Should().ThrowAsync<SqlException>()).Which.Number.Should().BeOneOf(PermisoDenegadoSobreObjeto, PermisoDenegadoSobreBase);
+        (await gerentes.Should().ThrowAsync<SqlException>()).Which.Number.Should().BeOneOf(PermisoDenegadoSobreObjeto, PermisoDenegadoSobreBase);
     }
 
     [Fact]
@@ -217,6 +221,6 @@ public class PermisosTareaProgramadaIntegracionTests
         var act = () => comando.ExecuteNonQueryAsync();
 
         // Assert
-        (await act.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("denied");
+        (await act.Should().ThrowAsync<SqlException>()).Which.Number.Should().BeOneOf(PermisoDenegadoSobreObjeto, PermisoDenegadoSobreBase);
     }
 }

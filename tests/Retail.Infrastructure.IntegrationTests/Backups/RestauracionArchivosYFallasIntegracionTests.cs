@@ -54,7 +54,7 @@ public sealed class RestauracionArchivosYFallasIntegracionTests : RestauracionIn
             var directa = () => verificacion.ExecuteNonQueryAsync();
 
             (await directa.Should().ThrowAsync<SqlException>("el motor corre con otra cuenta que no tiene permiso sobre la carpeta externa"))
-                .Which.Message.Should().Contain("error 5", "5 es ERROR_ACCESS_DENIED de Windows, en cualquier idioma");
+                .Which.Message.Should().MatchRegex(@"\b5\(", "5 es ERROR_ACCESS_DENIED de Windows; el texto que lo rodea depende del idioma");
         }
 
         // Act
