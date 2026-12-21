@@ -130,14 +130,14 @@ public class NavegadorSeccionTests
     }
 
     [Fact]
-    public void NavegadorSeccion_ConTresPaginas_MuestraTresOpcionesYMarcaLaActual()
+    public void NavegadorSeccion_ConCuatroPaginas_MuestraCuatroOpcionesYMarcaLaActual()
     {
         var navegacion = new NavegacionDoble(PaginasDeCompras(), "ingresos");
 
         ConNavegador(navegacion, navegador =>
         {
             navegador.Visibility.Should().Be(Visibility.Visible);
-            Opciones(navegador).Select(o => o.Content).Should().Equal("Pedidos", "Ingresos", "Proveedores");
+            Opciones(navegador).Select(o => o.Content).Should().Equal("Pedidos", "Ingresos", "Proveedores", "Gastos");
             Marcada(navegador).Should().Be("ingresos");
         });
     }

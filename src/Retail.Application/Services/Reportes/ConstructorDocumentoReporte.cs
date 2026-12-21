@@ -61,7 +61,10 @@ internal static class ConstructorDocumentoReporte
             [Col("Indicador", TipoColumnaEnum.Texto), Col("Actual", TipoColumnaEnum.Moneda), Col("Anterior", TipoColumnaEnum.Moneda), Col("Variación %", TipoColumnaEnum.Porcentaje)],
             [
                 Fila("Total vendido", t.TotalVendido.Valor, t.TotalVendido.ValorAnterior, t.TotalVendido.VariacionPorcentual),
-                Fila("Margen bruto", t.MargenBruto.Valor, t.MargenBruto.ValorAnterior, t.MargenBruto.VariacionPorcentual),
+                Fila("Margen bruto (productos)", t.MargenBruto.Valor, t.MargenBruto.ValorAnterior, t.MargenBruto.VariacionPorcentual),
+                Fila("Ingresos por servicios", t.IngresosServicios.Valor, t.IngresosServicios.ValorAnterior, t.IngresosServicios.VariacionPorcentual),
+                Fila("Gastos del negocio", t.Gastos.Valor, t.Gastos.ValorAnterior, t.Gastos.VariacionPorcentual),
+                Fila("Resultado del período", t.ResultadoDelPeriodo.Valor, t.ResultadoDelPeriodo.ValorAnterior, t.ResultadoDelPeriodo.VariacionPorcentual),
                 Fila("Valorización del inventario a costo", t.ValorizacionInventarioCosto, null, null)
             ]);
 
@@ -167,7 +170,13 @@ internal static class ConstructorDocumentoReporte
             graficos.Add(GraficoMargen("Margen bruto", r.Filas));
         }
 
-        return new Armado(filtros, [TablaRentabilidad("Rentabilidad", r.Filas, r.Total)], graficos);
+        var tablas = new List<TablaReporte> { TablaRentabilidad("Rentabilidad", r.Filas, r.Total) };
+        if (r.Servicios.Count > 0)
+        {
+            tablas.Add(TablaServicios(r));
+        }
+
+        return new Armado(filtros, tablas, graficos);
     }
 
     private static Armado ArmarStockCritico(StockCriticoDto s, NombresFiltro nombres)
@@ -290,6 +299,18 @@ internal static class ConstructorDocumentoReporte
                 Col("Ingreso neto", TipoColumnaEnum.Moneda), Col("Costo", TipoColumnaEnum.Moneda),
                 Col("Margen bruto", TipoColumnaEnum.Moneda), Col("Margen %", TipoColumnaEnum.Porcentaje)
             ],
+            celdas);
+    }
+
+    /// <summary>Servicios vendidos: solo ingreso, porque su costo no es calculable y no tienen margen.</summary>
+    private static TablaReporte TablaServicios(RentabilidadDto r)
+    {
+        var celdas = r.Servicios.Select(s => Fila(s.Descripcion, s.Unidades, s.IngresoNeto)).ToList();
+        celdas.Add(Fila("Total servicios", r.Servicios.Sum(s => s.Unidades), r.IngresoServicios));
+
+        return Tabla(
+            "Servicios (ingreso, sin margen)",
+            [Col("Servicio", TipoColumnaEnum.Texto), Col("Unidades", TipoColumnaEnum.Entero), Col("Ingreso neto", TipoColumnaEnum.Moneda)],
             celdas);
     }
 

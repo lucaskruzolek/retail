@@ -4,6 +4,7 @@ using Retail.App.ViewModels.Compras;
 using Retail.Application.DTOs.Backups;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Compras;
+using Retail.Application.DTOs.Gastos;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Sesiones;
@@ -18,6 +19,38 @@ namespace Retail.App.UnitTests.Snapshots;
 /// </summary>
 internal static class DatosDeMuestraPaginas
 {
+    /// <summary>Gastos de un mes con las tres clases de comprobante que ve la grilla: factura, remito con y sin número.</summary>
+    public static ListadoGastosDto Gastos()
+    {
+        GastoDto Gasto(int id, int dia, decimal monto, CategoriaGastoEnum categoria, string descripcion, string tipo, string numero, string? proveedor)
+        {
+            return new GastoDto
+            {
+                IdGasto = id,
+                FechaEmision = new DateTime(2026, 12, dia),
+                Monto = monto,
+                Categoria = categoria,
+                Descripcion = descripcion,
+                TipoComprobante = tipo,
+                NumeroComprobante = numero,
+                IdProveedor = proveedor is null ? null : id,
+                ProveedorRazonSocial = proveedor
+            };
+        }
+
+        IReadOnlyList<GastoDto> filas =
+        [
+            Gasto(6, 17, 18500m, CategoriaGastoEnum.Mantenimiento, "Service de la fotocopiadora", "FACTURA", "0003-00004512", "Servicio Técnico Copiax"),
+            Gasto(5, 14, 42300m, CategoriaGastoEnum.Insumos, "Tinta y toner del mes", "FACTURA", "0001-00098231", "Insumos de Oficina Cuyo"),
+            Gasto(4, 10, 9800m, CategoriaGastoEnum.Publicidad, "Carteles de promoción", "REMITO", "", null),
+            Gasto(3, 8, 215000m, CategoriaGastoEnum.Alquiler, "Alquiler del local", "FACTURA", "0001-00000087", "Inmobiliaria Centro"),
+            Gasto(2, 5, 31250m, CategoriaGastoEnum.ServiciosPublicos, "Luz de noviembre", "FACTURA", "0007-00123456", "Edenor S.A."),
+            Gasto(1, 2, 12400m, CategoriaGastoEnum.ServiciosPublicos, "Internet", "REMITO", "0002-00000311", "Fibra Hogar")
+        ];
+
+        return new ListadoGastosDto { Filas = filas, Total = filas.Sum(f => f.Monto) };
+    }
+
     public static IReadOnlyList<ProveedorDto> Proveedores()
     {
         return

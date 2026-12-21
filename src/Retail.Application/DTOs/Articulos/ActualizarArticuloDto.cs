@@ -25,4 +25,11 @@ public record class ActualizarArticuloDto
     public required int StockActual { get; init; }
     public required int StockMinimo { get; init; }
     public required bool EsServicio { get; init; }
+
+    /// <summary>
+    /// Precio de venta manual de un servicio: su costo no es calculable (tinta, electricidad, desgaste), así que se
+    /// carga directo. Es obligatorio y mayor a cero si <see cref="EsServicio"/>; en un producto debe ser nulo, porque
+    /// su precio se calcula desde el costo y el markup.
+    /// </summary>
+    public decimal? PrecioVenta { get; init; }
 }

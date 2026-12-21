@@ -34,6 +34,16 @@ public class ActualizarArticuloValidator : AbstractValidator<ActualizarArticuloD
         RuleFor(x => x.PorcentajeGanancia)
             .GreaterThanOrEqualTo(0m).WithMessage("El porcentaje de ganancia no puede ser negativo.");
 
+        // Un servicio fija su precio a mano (su costo no es calculable); un producto lo deriva del costo y el markup.
+        RuleFor(x => x.PrecioVenta)
+            .NotNull().WithMessage("Un servicio necesita un precio de venta.")
+            .GreaterThan(0m).WithMessage("El precio de venta de un servicio debe ser mayor a cero.")
+            .When(x => x.EsServicio);
+
+        RuleFor(x => x.PrecioVenta)
+            .Null().WithMessage("El precio de un producto se calcula desde su costo: solo un servicio admite precio manual.")
+            .When(x => !x.EsServicio);
+
         When(x => !string.IsNullOrWhiteSpace(x.CodigoBarras), () =>
         {
             RuleFor(x => x.CodigoBarras)

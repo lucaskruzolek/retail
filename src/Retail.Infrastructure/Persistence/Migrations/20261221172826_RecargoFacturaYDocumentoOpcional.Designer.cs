@@ -12,7 +12,7 @@ using Retail.Infrastructure.Persistence.Context;
 namespace Retail.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(RetailDbContext))]
-    [Migration("20261221170659_RecargoFacturaYDocumentoOpcional")]
+    [Migration("20261221172826_RecargoFacturaYDocumentoOpcional")]
     partial class RecargoFacturaYDocumentoOpcional
     {
         /// <inheritdoc />
@@ -1195,6 +1195,84 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.ToTable("ESCALAS_MONOTRIBUTO", null, t =>
                         {
                             t.HasCheckConstraint("CK_ESCALAS_MONOTRIBUTO_Valores", "[precio_unitario_maximo] > 0 AND ([porcentaje_compras_exclusion] IS NULL OR ([porcentaje_compras_exclusion] >= 1 AND [porcentaje_compras_exclusion] <= 100))");
+                        });
+                });
+
+            modelBuilder.Entity("Retail.Domain.Entities.Gasto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id_gasto");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("categoria");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<DateTime>("FechaEmision")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_emision");
+
+                    b.Property<int?>("IdProveedor")
+                        .HasColumnType("int")
+                        .HasColumnName("id_proveedor");
+
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("int")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("monto");
+
+                    b.Property<string>("NumeroComprobante")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("numero_comprobante");
+
+                    b.Property<string>("TipoComprobante")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_comprobante");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaEmision")
+                        .HasDatabaseName("IX_GASTOS_FechaEmision");
+
+                    b.HasIndex("IdUsuario");
+
+                    b.HasIndex("IdProveedor", "TipoComprobante", "NumeroComprobante")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GASTOS_Comprobante")
+                        .HasFilter("[id_proveedor] IS NOT NULL AND [numero_comprobante] <> '' AND [deleted_at] IS NULL");
+
+                    b.ToTable("GASTOS", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GASTOS_Monto", "[monto] > 0");
+
+                            t.HasCheckConstraint("CK_GASTOS_TipoComprobante", "[tipo_comprobante] IN ('FACTURA', 'REMITO')");
                         });
                 });
 
@@ -2718,6 +2796,24 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("Retail.Domain.Entities.Gasto", b =>
+                {
+                    b.HasOne("Retail.Domain.Entities.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("IdProveedor")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Retail.Domain.Entities.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Retail.Domain.Entities.ListaArticulos", b =>

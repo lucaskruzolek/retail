@@ -876,6 +876,9 @@ public class DashboardViewModelTests : IDisposable
         _sut.MargenBrutoTexto.Should().Be("$ 400.000");
         _sut.MargenBrutoVariacion.Estado.Should().Be(EstadoVariacionEnum.SinBase);
         _sut.MargenBrutoVariacion.Texto.Should().Be("Sin datos del período anterior");
+        _sut.GastosTexto.Should().Be("$ 120.000");
+        _sut.GastosVariacion.Estado.Should().Be(EstadoVariacionEnum.Sube);
+        _sut.ResultadoTexto.Should().Be("$ 280.000");
         _sut.ValorizacionTexto.Should().Be("$ 5.000.000");
         _sut.BajoMinimoTexto.Should().Be("3 bajo mínimo");
         _sut.HayBajoMinimo.Should().BeTrue();
@@ -1142,6 +1145,8 @@ public class DashboardViewModelTests : IDisposable
         TotalVendido = new IndicadorDto { Valor = 1234567.5m, ValorAnterior = 1097000m, VariacionPorcentual = 12.5m },
         CantidadVentas = new IndicadorDto { Valor = 1250m, ValorAnterior = 1290m, VariacionPorcentual = -3.1m },
         MargenBruto = new IndicadorDto { Valor = 400000m, ValorAnterior = 0m, VariacionPorcentual = null },
+        Gastos = new IndicadorDto { Valor = 120000m, ValorAnterior = 100000m, VariacionPorcentual = 20m },
+        ResultadoDelPeriodo = new IndicadorDto { Valor = 280000m, ValorAnterior = 0m, VariacionPorcentual = null },
         MargenPorcentual = 32.4m,
         MargenPorcentualAnterior = 30.3m,
         VariacionMargenPuntos = 2.1m,

@@ -207,11 +207,12 @@ public class InventarioServiceTests
             Descripcion = "Servicio de Plastificado",
             IdCategoria = null,
             IdMarca = null,
-            CostoReposicion = 100m,
-            PorcentajeGanancia = 100m,
+            CostoReposicion = 0m,
+            PorcentajeGanancia = 0m,
             StockActual = 0,
             StockMinimo = 0,
-            EsServicio = true
+            EsServicio = true,
+            PrecioVenta = 250m
         };
 
         // Act
@@ -228,6 +229,32 @@ public class InventarioServiceTests
             Arg.Is<Articulo>(a => a.IdCategoria == null && a.IdMarca == null),
             Arg.Any<CancellationToken>());
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearArticuloAsync_ServicioConPrecioManual_GuardaElPrecioConCostoYMarkupEnCero()
+    {
+        // Arrange: una fotocopia no tiene un costo calculable, el precio se carga directo
+        var dto = new CrearArticuloDto
+        {
+            Descripcion = "Fotocopia simple",
+            CostoReposicion = 0m,
+            PorcentajeGanancia = 0m,
+            StockActual = 0,
+            StockMinimo = 0,
+            EsServicio = true,
+            PrecioVenta = 120m
+        };
+
+        // Act
+        var resultado = await _sut.CrearArticuloAsync(dto);
+
+        // Assert
+        resultado.PrecioVenta.Should().Be(120m);
+        resultado.CostoReposicion.Should().Be(0m);
+        await _articuloRepository.Received(1).AddAsync(
+            Arg.Is<Articulo>(a => a.EsServicio && a.PrecioVenta == 120m && a.CostoReposicion == 0m && a.PorcentajeGanancia == 0m),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1257,6 +1284,7 @@ public class InventarioServiceTests
             StockActual = articulo.StockActual,
             StockMinimo = articulo.StockMinimo,
             EsServicio = esServicio,
+            PrecioVenta = esServicio ? 100m : null,
             IdCatalogoProveedor = idCatalogoProveedor,
             IdsFuentes = idsFuentes ?? (idCatalogoProveedor is int id ? [id] : [])
         };

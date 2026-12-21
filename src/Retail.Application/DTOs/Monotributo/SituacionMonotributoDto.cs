@@ -75,7 +75,7 @@ public record class SituacionMonotributoDto
     /// <summary>Lo cobrado por medios electrónicos supera lo facturado.</summary>
     public bool AlertaCoherencia { get; init; }
 
-    // Compras (MM-14, §13.R): solo las compras registradas en Retail, sin gastos
+    // Compras (MM-14, §13.R): compras y gastos con factura registrados en Retail (MM-29)
     public bool ControlComprasActivo { get; init; }
 
     public decimal Compras12Meses { get; init; }

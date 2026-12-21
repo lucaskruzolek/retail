@@ -94,6 +94,7 @@ public static class DependencyInjection
         services.AddScoped<ITurnoQueryService, Retail.Infrastructure.Persistence.Services.TurnoQueryService>();
         services.AddScoped<IReporteQueryService, Retail.Infrastructure.Persistence.Services.ReporteQueryService>();
         services.AddScoped<IMonotributoQueryService, Retail.Infrastructure.Persistence.Services.MonotributoQueryService>();
+        services.AddScoped<IGastoQueryService, Retail.Infrastructure.Persistence.Services.GastoQueryService>();
         services.AddScoped<IEsquemaBaseDatos, Retail.Infrastructure.Persistence.Services.EsquemaBaseDatos>();
 
         // Sesión única por usuario y aviso de mantenimiento (MT-3, MT-12): estado técnico fuera del modelo de EF Core.

@@ -47,9 +47,10 @@ public interface IMonotributoQueryService
     Task<decimal> VendidoSinFacturarAsync(RangoUtcDto rango, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Suma de <c>Compra.Total</c> de las compras con FACTURA y <c>FechaEmision</c> entre <paramref name="desde"/> y
-    /// <paramref name="hasta"/> inclusive (MM-14). Los remitos no cuentan: ARCA solo ve las facturas emitidas al CUIT
-    /// del comercio (MM-28). Las compras no tienen estado de anulación: una compra dada de baja lógica no cuenta.
+    /// Suma de <c>Compra.Total</c> de las compras con FACTURA y de <c>Gasto.Monto</c> de los gastos con FACTURA, con
+    /// <c>FechaEmision</c> entre <paramref name="desde"/> y <paramref name="hasta"/> inclusive (MM-14, MM-29: la causal
+    /// es «compras más gastos»). Los remitos no cuentan: ARCA solo ve las facturas emitidas al CUIT del comercio
+    /// (MM-28). Las compras y los gastos no tienen estado de anulación: los dados de baja lógica no cuentan.
     /// </summary>
     Task<decimal> ComprasAsync(DateOnly desde, DateOnly hasta, CancellationToken cancellationToken = default);
 
@@ -64,8 +65,8 @@ public interface IMonotributoQueryService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Compras por día (MM-27): suma de <c>Compra.Total</c> agrupada por el día de <c>FechaEmision</c>, con
-    /// <c>desde</c> y <c>hasta</c> inclusive y solo del tipo de comprobante pedido (<c>Compra.TipoFactura</c> o
+    /// Compras y gastos por día (MM-27, MM-29): suma de <c>Compra.Total</c> y de <c>Gasto.Monto</c> agrupada por el día de
+    /// <c>FechaEmision</c>, con <c>desde</c> y <c>hasta</c> inclusive y solo del tipo de comprobante pedido (<c>Compra.TipoFactura</c> o
     /// <c>Compra.TipoRemito</c>). Solo devuelve los días con datos.
     /// </summary>
     Task<IReadOnlyList<ImporteDiarioFila>> ComprasPorDiaAsync(

@@ -50,6 +50,12 @@ public class ReporteQueryService : IReporteQueryService
         public decimal IngresoNeto { get; init; }
 
         public decimal Costo { get; init; }
+
+        /// <summary>
+        /// El artículo es un servicio (fotocopias, anillados): su costo no es calculable, así que no tiene margen y
+        /// los reportes de rentabilidad lo informan aparte, solo por su ingreso.
+        /// </summary>
+        public bool EsServicio { get; init; }
     }
 
     public async Task<DateTime?> ObtenerFechaPrimeraVentaAsync(CancellationToken cancellationToken = default)
@@ -74,9 +80,15 @@ public class ReporteQueryService : IReporteQueryService
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        decimal costo = await ItemsVendidos(rango).SumAsync(i => (decimal?)i.Costo, cancellationToken) ?? 0m;
+        // El costo y el margen son de los productos; lo que dejan los servicios se informa aparte como ingreso.
+        decimal costo = await ItemsVendidos(rango)
+            .Where(i => !i.EsServicio)
+            .SumAsync(i => (decimal?)i.Costo, cancellationToken) ?? 0m;
+        decimal ingresoServicios = await ItemsVendidos(rango)
+            .Where(i => i.EsServicio)
+            .SumAsync(i => (decimal?)i.IngresoNeto, cancellationToken) ?? 0m;
 
-        return new ResumenVentasFila(totales?.Cantidad ?? 0, totales?.Total ?? 0m, totales?.Descuentos ?? 0m, costo);
+        return new ResumenVentasFila(totales?.Cantidad ?? 0, totales?.Total ?? 0m, totales?.Descuentos ?? 0m, costo, ingresoServicios);
     }
 
     public async Task<IReadOnlyList<VentasPeriodoFila>> ObtenerVentasPorPeriodoAsync(
@@ -305,6 +317,21 @@ public class ReporteQueryService : IReporteQueryService
             .ToList();
     }
 
+    public async Task<IReadOnlyList<RentabilidadFila>> ObtenerIngresosServiciosAsync(
+        RangoUtcDto rango,
+        FiltroRentabilidadDto filtro,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(rango);
+        ArgumentNullException.ThrowIfNull(filtro);
+
+        IQueryable<ItemVendido> items = FiltrarItems(ItemsVendidos(rango), filtro.IdCategoria, filtro.IdMarca)
+            .Where(i => i.EsServicio);
+
+        // El costo va en 0 a propósito: el ingreso es lo único que se puede medir de un servicio.
+        return await RentabilidadPorArticuloAsync(items, cancellationToken);
+    }
+
     public async Task<IReadOnlyList<RentabilidadFila>> ObtenerRentabilidadAsync(
         RangoUtcDto rango,
         FiltroRentabilidadDto filtro,
@@ -459,14 +486,16 @@ public class ReporteQueryService : IReporteQueryService
                    IdMarca = a.IdMarca,
                    Cantidad = d.Cantidad,
                    IngresoNeto = d.SubtotalItem - (v.Subtotal == 0m ? 0m : v.Descuento * d.SubtotalItem / v.Subtotal),
-                   Costo = d.CostoUnitario * d.Cantidad
+                   Costo = d.CostoUnitario * d.Cantidad,
+                   EsServicio = a.EsServicio
                };
     }
 
     /// <summary>Ítems vendidos del rango ya filtrados por categoría y marca, listos para agrupar la rentabilidad.</summary>
     internal IQueryable<ItemVendido> RentabilidadItems(RangoUtcDto rango, FiltroRentabilidadDto filtro)
     {
-        return FiltrarItems(ItemsVendidos(rango), filtro.IdCategoria, filtro.IdMarca);
+        // Los servicios no tienen costo calculable: entrar con costo 0 mostraría un margen del 100 % que no existe.
+        return FiltrarItems(ItemsVendidos(rango), filtro.IdCategoria, filtro.IdMarca).Where(i => !i.EsServicio);
     }
 
     /// <summary>Ventas no borradas del rango (misma excepción a la Ley 2 que <see cref="ItemsVendidos"/>).</summary>

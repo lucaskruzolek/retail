@@ -8,6 +8,7 @@ using Retail.App.UnitTests.Helpers;
 using Retail.App.ViewModels.Backups;
 using Retail.App.ViewModels.Caja;
 using Retail.App.ViewModels.Compras;
+using Retail.App.ViewModels.Gastos;
 using Retail.App.ViewModels.Pedidos;
 using Retail.App.ViewModels.Proveedores;
 using Retail.App.ViewModels.Reportes;
@@ -17,6 +18,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Compras;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Gastos;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Reportes;
@@ -54,6 +56,34 @@ public class PaginasSnapshotTests
 
             var vista = new ProveedoresView(viewModel);
             return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/ProveedoresView", () => viewModel.Proveedores.Count > 0);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void GastosView_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var gerente = Substitute.For<ICurrentUserSession>();
+            gerente.IdUsuario.Returns(1);
+
+            var servicio = Substitute.For<IGastoService>();
+            servicio.ListarAsync(Arg.Any<int>(), Arg.Any<FiltroGastosDto>(), Arg.Any<CancellationToken>())
+                .Returns(DatosDeMuestraPaginas.Gastos());
+
+            var viewModel = new GastosViewModel(
+                servicio,
+                Substitute.For<IGastoDialogService>(),
+                gerente,
+                TimeProvider.System,
+                Substitute.For<ILogger<GastosViewModel>>());
+
+            var vista = new GastosView(viewModel);
+            return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/GastosView", () => viewModel.Gastos.Count > 0);
         });
 
         VerificarCaptura(ruta, error);
@@ -911,6 +941,8 @@ public class PaginasSnapshotTests
             TotalVendido = new IndicadorDto { Valor = 1818400m, ValorAnterior = 1530000m, VariacionPorcentual = 18.8m },
             CantidadVentas = new IndicadorDto { Valor = 233m, ValorAnterior = 251m, VariacionPorcentual = -7.2m },
             MargenBruto = new IndicadorDto { Valor = 805400m, ValorAnterior = 640000m, VariacionPorcentual = 25.9m },
+            Gastos = new IndicadorDto { Valor = 312000m, ValorAnterior = 290000m, VariacionPorcentual = 7.6m },
+            ResultadoDelPeriodo = new IndicadorDto { Valor = 493400m, ValorAnterior = 350000m, VariacionPorcentual = 41m },
             MargenPorcentual = 44.3m,
             MargenPorcentualAnterior = 41.8m,
             DesdeAnterior = new DateOnly(2026, 10, 1),

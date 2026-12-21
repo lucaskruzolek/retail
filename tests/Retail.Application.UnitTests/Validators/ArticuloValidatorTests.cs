@@ -131,7 +131,8 @@ public class ArticuloValidatorTests
             PorcentajeGanancia = 100m,
             StockActual = 0,
             StockMinimo = 0,
-            EsServicio = true
+            EsServicio = true,
+            PrecioVenta = 100m
         };
 
         // Act
@@ -410,6 +411,7 @@ public class ArticuloValidatorTests
             StockActual = 0,
             StockMinimo = 0,
             EsServicio = esServicio,
+            PrecioVenta = esServicio ? 100m : null,
             IdsFuentes = idsFuentes
         };
 
@@ -436,11 +438,87 @@ public class ArticuloValidatorTests
             PorcentajeGanancia = 50m,
             StockActual = 0,
             StockMinimo = 0,
-            EsServicio = true
+            EsServicio = true,
+            PrecioVenta = 20m
         };
 
         // Act
         var result = _crearValidator.Validate(dto);
+
+        // Assert
+        result.IsValid.Should().Be(esValido);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void CrearArticuloValidator_ServicioSinPrecioPositivo_DebeFallar(int? precio)
+    {
+        // Arrange: el precio de un servicio es un dato de entrada, no se deriva de un costo
+        var dto = new CrearArticuloDto
+        {
+            Descripcion = "Fotocopia simple",
+            CostoReposicion = 0m,
+            PorcentajeGanancia = 0m,
+            StockActual = 0,
+            StockMinimo = 0,
+            EsServicio = true,
+            PrecioVenta = precio
+        };
+
+        // Act
+        var result = _crearValidator.Validate(dto);
+
+        // Assert
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == nameof(CrearArticuloDto.PrecioVenta));
+    }
+
+    [Fact]
+    public void CrearArticuloValidator_ProductoConPrecioManual_DebeFallar()
+    {
+        // Arrange: el precio de un producto se calcula desde el costo y el markup
+        var dto = new CrearArticuloDto
+        {
+            Descripcion = "Cuaderno",
+            CostoReposicion = 100m,
+            PorcentajeGanancia = 40m,
+            StockActual = 1,
+            StockMinimo = 0,
+            EsServicio = false,
+            PrecioVenta = 140m
+        };
+
+        // Act
+        var result = _crearValidator.Validate(dto);
+
+        // Assert
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == nameof(CrearArticuloDto.PrecioVenta));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(0, false)]
+    [InlineData(80, true)]
+    public void ActualizarArticuloValidator_Servicio_ExigePrecioPositivo(int? precio, bool esValido)
+    {
+        // Arrange
+        var dto = new ActualizarArticuloDto
+        {
+            IdArticulo = 10,
+            Descripcion = "Anillado",
+            CostoReposicion = 0m,
+            PorcentajeGanancia = 0m,
+            StockActual = 0,
+            StockMinimo = 0,
+            EsServicio = true,
+            PrecioVenta = precio
+        };
+
+        // Act
+        var result = _actualizarValidator.Validate(dto);
 
         // Assert
         result.IsValid.Should().Be(esValido);

@@ -53,6 +53,15 @@ public interface IReporteQueryService
         FiltroRentabilidadDto filtro,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Ingreso neto y unidades de cada servicio vendido (fotocopias, anillados), con los mismos filtros que la
+    /// rentabilidad. El costo de un servicio no es calculable, por eso <see cref="RentabilidadFila.Costo"/> no se usa.
+    /// </summary>
+    Task<IReadOnlyList<RentabilidadFila>> ObtenerIngresosServiciosAsync(
+        RangoUtcDto rango,
+        FiltroRentabilidadDto filtro,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Cantidad de artículos, los que están bajo el mínimo y la valorización del stock.</summary>
     Task<ResumenInventarioFila> ObtenerResumenInventarioAsync(
         FiltroInventarioDto filtro,

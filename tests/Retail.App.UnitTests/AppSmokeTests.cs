@@ -10,6 +10,7 @@ using Retail.App.ViewModels.Auth;
 using Retail.App.ViewModels.Backups;
 using Retail.App.ViewModels.Clientes;
 using Retail.App.ViewModels.Compras;
+using Retail.App.ViewModels.Gastos;
 using Retail.App.ViewModels.Pedidos;
 using Retail.App.ViewModels.Presupuestos;
 using Retail.App.ViewModels.Proveedores;
@@ -2072,6 +2073,74 @@ public class AppSmokeTests
 
         // Assert
         xamlException.Should().BeNull("el XAML de ProveedorFormDialog debe resolverse sin errores");
+        dialog.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void GastosView_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        GastosView? view = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                var viewModel = new GastosViewModel(
+                    Substitute.For<IGastoService>(),
+                    Substitute.For<IGastoDialogService>(),
+                    Substitute.For<ICurrentUserSession>(),
+                    TimeProvider.System,
+                    Substitute.For<ILogger<GastosViewModel>>());
+
+                view = new GastosView(viewModel);
+                view.Measure(new System.Windows.Size(1024, 768));
+                view.Arrange(new System.Windows.Rect(0, 0, 1024, 768));
+                view.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de GastosView debe resolverse sin errores");
+        view.Should().NotBeNull();
+        view!.ViewModel.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void GastoFormDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        GastoFormDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                var viewModel = new GastoFormViewModel(
+                    Substitute.For<IGastoService>(),
+                    Substitute.For<IProveedorService>(),
+                    Substitute.For<ICurrentUserSession>());
+                viewModel.ConfigurarAlta();
+
+                dialog = new GastoFormDialog { DataContext = viewModel };
+                dialog.Measure(new System.Windows.Size(520, 640));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 520, 640));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de GastoFormDialog debe resolverse sin errores");
         dialog.Should().NotBeNull();
     }
 
