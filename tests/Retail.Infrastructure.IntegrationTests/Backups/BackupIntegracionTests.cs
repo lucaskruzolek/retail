@@ -77,7 +77,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     public async Task CrearCopiaAsync_BaseReal_EscribeElArchivoConTamanoYHashCorrectosEInformaElAvance()
     {
         // Arrange
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var sut = new SqlServerEjecutorBackup(_context);
         var ruta = RutaNueva("real.bak");
         var progreso = new ProgresoSincronico();
@@ -95,7 +95,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task VerificarCopiaAsync_ArchivoIntacto_NoLanza()
     {
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var sut = new SqlServerEjecutorBackup(_context);
         var ruta = RutaNueva("intacta.bak");
         await sut.CrearCopiaAsync(ruta, progreso: null);
@@ -109,7 +109,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     public async Task VerificarCopiaAsync_ArchivoCorrupto_LanzaSqlException()
     {
         // Arrange: se dañan bytes en medio del archivo, como haría un disco defectuoso.
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var sut = new SqlServerEjecutorBackup(_context);
         var ruta = RutaNueva("corrupta.bak");
         await sut.CrearCopiaAsync(ruta, progreso: null);
@@ -144,7 +144,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     {
         // Arrange: se cancela en el primer aviso de avance del motor, con el BACKUP en marcha. El driver informa esa
         // cancelación como SqlException: el ejecutor debe traducirla.
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var sut = new SqlServerEjecutorBackup(_context);
         using var fuente = new CancellationTokenSource();
 
@@ -159,7 +159,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     public async Task CrearBackupDelSistemaAsync_CanceladaDuranteLaCopia_QuedaFallidaComoCopiaCanceladaYSinArchivo()
     {
         // Arrange
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         await using var servicios = ConstruirServicios();
         using var fuente = new CancellationTokenSource();
 
@@ -183,7 +183,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     public async Task CrearBackupDelSistemaAsync_RetencionConRutaAdulteradaFueraDelDirectorio_NoBorraElArchivoAjenoYLoInforma()
     {
         // Arrange: un registro viejo cuya ruta fue alterada para apuntar a un archivo ajeno al directorio de respaldos.
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var carpetaAjena = Path.Combine(Path.GetTempPath(), $"RetailAjena_{Guid.NewGuid():N}");
         Directory.CreateDirectory(carpetaAjena);
 
@@ -234,7 +234,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task EsquemaBaseDatos_BaseAlDia_TieneTablaDeHistorial()
     {
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var sut = new EsquemaBaseDatos(_context);
 
         (await sut.ExisteHistorialDeBackupsAsync()).Should().BeTrue();
@@ -296,7 +296,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     public async Task CrearBackupDelSistemaAsync_ConRetencionDeUna_ConservaSoloLaUltimaYRegistraElHistorial()
     {
         // Arrange
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         await using var servicios = ConstruirServicios(cantidadMaximaCopias: 1);
 
         // Act: dos copias seguidas, cada una en su propio scope (como dos ejecuciones de Retail.Cli backup).
@@ -327,7 +327,7 @@ public class BackupIntegracionTests : IAsyncLifetime, IDisposable
     public async Task CrearBackupDelSistemaAsync_ConUnaCopiaHuerfana_LaCierraComoFallidaYCopia()
     {
         // Arrange: una copia que quedó EnCurso porque su proceso murió; nadie sostiene el bloqueo compartido.
-        await _context.Database.MigrateAsync();
+        await _context.Database.CrearDesdePlantillaAsync();
         var huerfana = RegistroBackup.Iniciar(
             TipoBackupEnum.Automatico, null, null, RutaNueva("huerfana.bak"), _context.Database.GetMigrations().Last(), "1.0.0");
         _context.RegistrosBackup.Add(huerfana);
