@@ -28,6 +28,28 @@ public class IncorporarCatalogoArticulosValidatorTests
         _validator.Validate(dto).IsValid.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(1003)]
+    [InlineData(1003.5)]
+    [InlineData(1003.55)]
+    public void Validar_PrecioManualConHastaDosDecimales_EsValido(double precio)
+    {
+        var dto = Dto(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, PrecioVentaManual = (decimal)precio });
+
+        _validator.Validate(dto).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-10)]
+    [InlineData(1003.555)]
+    public void Validar_PrecioManualNoPositivoOConTresDecimales_EsInvalido(double precio)
+    {
+        var dto = Dto(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, PrecioVentaManual = (decimal)precio });
+
+        _validator.Validate(dto).IsValid.Should().BeFalse();
+    }
+
     [Fact]
     public void Validar_SinItems_EsInvalido()
     {

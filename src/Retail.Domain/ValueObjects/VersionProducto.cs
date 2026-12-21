@@ -76,41 +76,41 @@ public sealed partial class VersionProducto : IComparable<VersionProducto>, IEqu
         return true;
     }
 
-    public int CompareTo(VersionProducto? otra)
+    public int CompareTo(VersionProducto? other)
     {
-        if (otra is null)
+        if (other is null)
         {
             return 1;
         }
 
-        var porNumeros = Mayor.CompareTo(otra.Mayor);
+        var porNumeros = Mayor.CompareTo(other.Mayor);
         if (porNumeros != 0)
         {
             return porNumeros;
         }
 
-        porNumeros = Menor.CompareTo(otra.Menor);
+        porNumeros = Menor.CompareTo(other.Menor);
         if (porNumeros != 0)
         {
             return porNumeros;
         }
 
-        porNumeros = Parche.CompareTo(otra.Parche);
+        porNumeros = Parche.CompareTo(other.Parche);
         if (porNumeros != 0)
         {
             return porNumeros;
         }
 
         // Una versión final es mayor que la misma con sufijo preliminar.
-        if (Preliminar is null || otra.Preliminar is null)
+        if (Preliminar is null || other.Preliminar is null)
         {
-            return (Preliminar is null ? 1 : 0) - (otra.Preliminar is null ? 1 : 0);
+            return (Preliminar is null ? 1 : 0) - (other.Preliminar is null ? 1 : 0);
         }
 
-        return CompararPreliminares(Preliminar, otra.Preliminar);
+        return CompararPreliminares(Preliminar, other.Preliminar);
     }
 
-    public bool Equals(VersionProducto? otra) => otra is not null && CompareTo(otra) == 0;
+    public bool Equals(VersionProducto? other) => other is not null && CompareTo(other) == 0;
 
     public override bool Equals(object? obj) => Equals(obj as VersionProducto);
 

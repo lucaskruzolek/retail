@@ -118,7 +118,7 @@
                     <TextBlock Text="Ganancia global"
                                Style="{StaticResource CardHeaderTextStyle}"
                                Margin="0,0,24,0" />
-                    <ui:TextBox Text="{Binding PorcentajeGananciaGlobal, UpdateSourceTrigger=PropertyChanged, StringFormat=N1}"
+                    <ui:TextBox Text="{Binding PorcentajeGananciaGlobal, UpdateSourceTrigger=PropertyChanged, StringFormat=N2}"
                                 FontFamily="{StaticResource FontFamilyNumeric}"
                                 Typography.NumeralAlignment="Tabular"
                                 FontSize="{StaticResource FontSizeMd}"
@@ -566,10 +566,10 @@
                                         </DataGridTemplateColumn>
 
                                         <!-- % Ganancia Editable -->
-                                        <DataGridTemplateColumn Header="% Gan." HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="75">
+                                        <DataGridTemplateColumn Header="% Gan." HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="85">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <TextBox Text="{Binding PorcentajeGanancia, UpdateSourceTrigger=PropertyChanged, StringFormat=N1}"
+                                                    <TextBox Text="{Binding PorcentajeGanancia, UpdateSourceTrigger=PropertyChanged, StringFormat=N2}"
                                                              FontFamily="{StaticResource FontFamilyNumeric}"
                                                              Typography.NumeralAlignment="Tabular"
                                                              FontSize="{StaticResource FontSizeBase}"
@@ -582,18 +582,35 @@
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
 
-                                        <!-- Precio Venta Final Calculado -->
-                                        <DataGridTemplateColumn Header="Precio Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="105">
+                                        <!-- Precio final editable: se calcula desde el markup, pero si se escribe acá se guarda tal cual
+                                             y el markup se deriva de él. Se confirma al salir del campo para no reescribir el markup
+                                             con cada tecla. -->
+                                        <DataGridTemplateColumn Header="Precio Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="120">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <TextBlock Text="{Binding PrecioVenta, StringFormat=C0}"
-                                                               FontFamily="{StaticResource FontFamilyNumeric}"
-                                                               Typography.NumeralAlignment="Tabular"
-                                                               FontWeight="Bold"
-                                                               FontSize="{StaticResource FontSizeBase}"
-                                                               Foreground="{DynamicResource PrimaryBrush}"
-                                                               HorizontalAlignment="Right"
-                                                               VerticalAlignment="Center" />
+                                                    <TextBox Text="{Binding PrecioVenta, UpdateSourceTrigger=LostFocus, StringFormat=N2}"
+                                                             IsReadOnly="{Binding PrecioSoloLectura}"
+                                                             FontFamily="{StaticResource FontFamilyNumeric}"
+                                                             Typography.NumeralAlignment="Tabular"
+                                                             FontWeight="Bold"
+                                                             FontSize="{StaticResource FontSizeBase}"
+                                                             TextAlignment="Right"
+                                                             Padding="4,2"
+                                                             Height="28"
+                                                             VerticalContentAlignment="Center"
+                                                             Margin="0"
+                                                             AutomationProperties.Name="Precio final de venta">
+                                                        <TextBox.Style>
+                                                            <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding PrecioValido}" Value="False">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBox.Style>
+                                                    </TextBox>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
@@ -701,7 +718,7 @@
                                     <DataGridTemplateColumn Header="% Ganancia" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="120">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBox Text="{Binding PorcentajeGanancia, UpdateSourceTrigger=PropertyChanged, StringFormat=N1}"
+                                                <TextBox Text="{Binding PorcentajeGanancia, UpdateSourceTrigger=PropertyChanged, StringFormat=N2}"
                                                          FontFamily="{StaticResource FontFamilyNumeric}"
                                                          Typography.NumeralAlignment="Tabular"
                                                          FontSize="{StaticResource FontSizeBase}"
@@ -714,19 +731,34 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
 
-                                    <!-- Precio Venta Final Calculado -->
+                                    <!-- Precio final editable (ver la grilla con sugerencias): al escribirlo se guarda tal cual y el
+                                         markup se deriva de él. -->
                                     <DataGridTemplateColumn Header="Precio Venta Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="140">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding PrecioVenta, StringFormat=C0}"
-                                                           FontFamily="{StaticResource FontFamilyNumeric}"
-                                                           Typography.NumeralAlignment="Tabular"
-                                                           FontWeight="Bold"
-                                                           FontSize="{StaticResource FontSizeBase}"
-                                                           Foreground="{DynamicResource PrimaryBrush}"
-                                                           HorizontalAlignment="Right"
-                                                           VerticalAlignment="Center"
-                                                           Margin="12,0" />
+                                                <TextBox Text="{Binding PrecioVenta, UpdateSourceTrigger=LostFocus, StringFormat=N2}"
+                                                         IsReadOnly="{Binding PrecioSoloLectura}"
+                                                         FontFamily="{StaticResource FontFamilyNumeric}"
+                                                         Typography.NumeralAlignment="Tabular"
+                                                         FontWeight="Bold"
+                                                         FontSize="{StaticResource FontSizeBase}"
+                                                         TextAlignment="Right"
+                                                         Padding="4,2"
+                                                         Height="28"
+                                                         VerticalContentAlignment="Center"
+                                                         Margin="4,0"
+                                                         AutomationProperties.Name="Precio final de venta">
+                                                    <TextBox.Style>
+                                                        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding PrecioValido}" Value="False">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBox.Style>
+                                                </TextBox>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>

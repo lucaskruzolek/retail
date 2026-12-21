@@ -111,6 +111,56 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+
+                    <!-- Markup predeterminado: precarga el alta de artículos y el modal de incorporación. Es un porcentaje, no un
+                         precio: el redondeo de arriba no lo toca. Se guarda con "Aplicar", como el redondeo. -->
+                    <TextBlock Text="Ganancia predeterminada (%)"
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               Margin="0,16,0,4" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ui:TextBox Grid.Column="0"
+                                    Text="{Binding PorcentajeGananciaTexto, UpdateSourceTrigger=PropertyChanged}"
+                                    helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                    FontFamily="{StaticResource FontFamilyNumeric}"
+                                    Typography.NumeralAlignment="Tabular"
+                                    TextAlignment="Right"
+                                    PlaceholderText="40,00"
+                                    AutomationProperties.Name="Porcentaje de ganancia predeterminado" />
+                        <Button Grid.Column="1"
+                                Command="{Binding AplicarGananciaPredeterminadaCommand}"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                Margin="12,0,0,0"
+                                Content="Aplicar" />
+                    </Grid>
+
+                    <TextBlock Text="Es el markup con el que arrancan los artículos nuevos y los que se incorporan desde un catálogo; en cada artículo se puede cambiar. No se redondea: el redondeo es solo de precios. Los artículos existentes no cambian."
+                               Style="{StaticResource TextBlockCaption}"
+                               TextWrapping="Wrap"
+                               Margin="0,4,0,0" />
+
+                    <TextBlock Text="{Binding MensajeGanancia}"
+                               TextWrapping="Wrap"
+                               FontSize="{StaticResource FontSizeSm}"
+                               Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SuccessForegroundBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MensajeGananciaEsError}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding MensajeGanancia}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Border>
 

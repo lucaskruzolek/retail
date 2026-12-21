@@ -11,6 +11,7 @@ using Retail.App.ViewModels.Pedidos;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
@@ -139,6 +140,17 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         return _configuracionComercial is null
             ? RedondeoPrecioEnum.EnteroMasCercano
             : await _configuracionComercial.ObtenerRedondeoPrecioAsync();
+    }
+
+    /// <summary>
+    /// Markup predeterminado que el Gerente configuró en Ajustes, para precargar el alta. Se lee en cada apertura, igual
+    /// que el redondeo.
+    /// </summary>
+    private async Task<decimal> ObtenerPorcentajeGananciaPredeterminadoAsync()
+    {
+        return _configuracionComercial is null
+            ? ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica
+            : await _configuracionComercial.ObtenerPorcentajeGananciaPredeterminadoAsync();
     }
 
     public ArticulosViewModel(
@@ -410,6 +422,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
             }
 
             var redondeoPrecio = await ObtenerRedondeoPrecioAsync();
+            var porcentajeGanancia = await ObtenerPorcentajeGananciaPredeterminadoAsync();
             var nuevoDto = _dialogService.MostrarDialogoCrear(
                 _cacheCategorias,
                 _cacheMarcas,
@@ -417,7 +430,8 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
                 {
                     await _inventarioService.CrearArticuloAsync(crearDto);
                 },
-                redondeoPrecio);
+                redondeoPrecio,
+                porcentajeGanancia);
 
             if (nuevoDto != null)
             {

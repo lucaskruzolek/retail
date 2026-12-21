@@ -204,6 +204,28 @@ public class ArticuloFormViewModelTests
     }
 
     [Fact]
+    public void ConfigurarAlta_ConPorcentajePredeterminado_PrecargaElMarkupYCalculaElPrecio()
+    {
+        // Act
+        _sut.ConfigurarAlta(_categorias, _marcas, porcentajeGananciaPredeterminado: 25m);
+        _sut.CostoReposicion = 1000m;
+
+        // Assert
+        _sut.PorcentajeGanancia.Should().Be(25m);
+        _sut.PrecioVentaCalculado.Should().Be(1250m);
+    }
+
+    [Fact]
+    public void ConfigurarAlta_SinPorcentajePredeterminado_UsaElValorDeFabrica()
+    {
+        // Act
+        _sut.ConfigurarAlta(_categorias, _marcas);
+
+        // Assert
+        _sut.PorcentajeGanancia.Should().Be(40m);
+    }
+
+    [Fact]
     public void AgregarFuenteCommand_Servicio_NoSePuedeEjecutar()
     {
         // Arrange

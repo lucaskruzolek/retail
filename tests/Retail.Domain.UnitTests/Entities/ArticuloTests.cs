@@ -394,6 +394,95 @@ public class ArticuloTests
         resultado.Should().Be(5m);
     }
 
+    // ---------- Markup derivado del precio (el redondeo global es solo de precios, D-38) ----------
+
+    [Theory]
+    [InlineData(1000, 1250, 25)]
+    [InlineData(200, 300, 50)]
+    [InlineData(100, 100, 0)]
+    public void CalcularPorcentajeGanancia_PrecioMayorOIgualAlCosto_DevuelveElMarkupExacto(
+        decimal costo,
+        decimal precio,
+        decimal porcentajeEsperado)
+    {
+        var resultado = Articulo.CalcularPorcentajeGanancia(costo, precio);
+
+        resultado.Should().Be(porcentajeEsperado);
+    }
+
+    [Fact]
+    public void CalcularPorcentajeGanancia_PrecioQueNoDaMarkupRedondo_NoRedondeaElMarkup()
+    {
+        // 1000 / 833 - 1 = 20,0480...%: el markup conserva sus decimales, no se recorta a 20,05.
+        var resultado = Articulo.CalcularPorcentajeGanancia(833m, 1000m);
+
+        resultado.Should().BeInRange(20.048m, 20.049m);
+        resultado.Should().NotBe(Math.Round(resultado, 2));
+    }
+
+    [Fact]
+    public void CalcularPorcentajeGanancia_SiSeAplicaDeVueltaConElMarkupExacto_RecuperaElPrecioOriginal()
+    {
+        var porcentaje = Articulo.CalcularPorcentajeGanancia(833m, 1003m);
+
+        var precio = Articulo.CalcularPrecioVenta(833m, porcentaje, RedondeoPrecioEnum.EnteroMasCercano);
+
+        precio.Should().Be(1003m);
+    }
+
+    [Fact]
+    public void CalcularPorcentajeGanancia_PrecioMenorQueElCosto_LanzaArgumentOutOfRangeException()
+    {
+        var act = () => Articulo.CalcularPorcentajeGanancia(100m, 99m);
+
+        act.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("precioVenta");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void CalcularPorcentajeGanancia_CostoNoPositivo_LanzaArgumentOutOfRangeException(decimal costo)
+    {
+        var act = () => Articulo.CalcularPorcentajeGanancia(costo, 100m);
+
+        act.Should().Throw<ArgumentOutOfRangeException>().WithParameterName("costoReposicion");
+    }
+
+    [Fact]
+    public void FijarPrecioVenta_PrecioValido_ConservaElPrecioTalCualYDerivaElMarkup()
+    {
+        var articulo = new Articulo { CostoReposicion = 1000m, PorcentajeGanancia = 40m, PrecioVenta = 1400m };
+
+        // 1003 no es múltiplo de 5 ni de 10: ninguna política de redondeo lo toca.
+        articulo.FijarPrecioVenta(1003m);
+
+        articulo.PrecioVenta.Should().Be(1003m);
+        articulo.PorcentajeGanancia.Should().Be(Articulo.CalcularPorcentajeGanancia(1000m, 1003m));
+    }
+
+    [Fact]
+    public void FijarPrecioVenta_PrecioMenorQueElCosto_LanzaDomainExceptionSinCambiar()
+    {
+        var articulo = new Articulo { CostoReposicion = 1000m, PorcentajeGanancia = 40m, PrecioVenta = 1400m };
+
+        var act = () => articulo.FijarPrecioVenta(999m);
+
+        act.Should().Throw<DomainException>().WithMessage("*menor que el costo*");
+        articulo.PrecioVenta.Should().Be(1400m);
+        articulo.PorcentajeGanancia.Should().Be(40m);
+    }
+
+    [Fact]
+    public void FijarPrecioVenta_SinCosto_LanzaDomainExceptionSinCambiar()
+    {
+        var articulo = new Articulo { CostoReposicion = 0m, PorcentajeGanancia = 40m, PrecioVenta = 0m };
+
+        var act = () => articulo.FijarPrecioVenta(500m);
+
+        act.Should().Throw<DomainException>().WithMessage("*sin costo*");
+        articulo.PrecioVenta.Should().Be(0m);
+    }
+
     [Theory]
     [InlineData(45.0, 1000, 0.05)]  // 0,045: punto medio, con ToEven daría 0,04
     [InlineData(1000.0, 100, 10.0)]

@@ -6,6 +6,8 @@ using Retail.App.ViewModels.Proveedores;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Entities;
+using Retail.Domain.Enums;
 using Xunit;
 
 namespace Retail.App.UnitTests.ViewModels;
@@ -151,6 +153,179 @@ public class IncorporarArticulosModalViewModelTests : IDisposable
         // Assert
         item.StockInicial.Should().Be(12);
         item.StockMinimo.Should().Be(3);
+    }
+
+    // ---------- Markup predeterminado y precio editable (bidireccional) ----------
+
+    private void InicializarConUnItem(
+        decimal costo,
+        RedondeoPrecioEnum redondeo = RedondeoPrecioEnum.EnteroMasCercano,
+        decimal porcentajePredeterminado = 40m)
+    {
+        var items = new List<CatalogoProveedorDto>
+        {
+            new() { Id = 1, IdProveedor = 1, CodigoProveedor = "A1", DescripcionProveedor = "Item 1", CostoReposicion = costo }
+        };
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), items, redondeo, porcentajePredeterminado);
+    }
+
+    [Fact]
+    public void Inicializar_ConPorcentajePredeterminado_LoUsaEnElGlobalYEnLasFilas()
+    {
+        InicializarConUnItem(1000m, porcentajePredeterminado: 25m);
+
+        _sut.PorcentajeGananciaGlobal.Should().Be(25m);
+        _sut.Items[0].PorcentajeGanancia.Should().Be(25m);
+        _sut.Items[0].PrecioVenta.Should().Be(1250m);
+    }
+
+    [Fact]
+    public void Inicializar_SinPorcentajePredeterminado_UsaElValorDeFabrica()
+    {
+        var items = new List<CatalogoProveedorDto>
+        {
+            new() { Id = 1, IdProveedor = 1, CodigoProveedor = "A1", DescripcionProveedor = "Item 1", CostoReposicion = 1000m }
+        };
+
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), items);
+
+        _sut.PorcentajeGananciaGlobal.Should().Be(40m);
+        _sut.Items[0].PrecioVenta.Should().Be(1400m);
+    }
+
+    [Fact]
+    public void Inicializar_UnaSegundaApertura_VuelveAlPorcentajeQueSePide()
+    {
+        InicializarConUnItem(1000m, porcentajePredeterminado: 25m);
+        _sut.PorcentajeGananciaGlobal = 99m;
+
+        InicializarConUnItem(1000m, porcentajePredeterminado: 30m);
+
+        _sut.PorcentajeGananciaGlobal.Should().Be(30m);
+    }
+
+    [Fact]
+    public void EditarPrecio_PrecioValido_DerivaElMarkupYConservaElPrecio()
+    {
+        InicializarConUnItem(1000m);
+
+        _sut.Items[0].PrecioVenta = 1250m;
+
+        _sut.Items[0].PorcentajeGanancia.Should().Be(25m);
+        _sut.Items[0].PrecioVenta.Should().Be(1250m);
+        _sut.Items[0].PrecioEsManual.Should().BeTrue();
+    }
+
+    [Fact]
+    public void EditarPrecio_ConPoliticaDeRedondeoActiva_NoRedondeaNiElPrecioNiElMarkup()
+    {
+        // 833 → 1003 no es múltiplo de 100: la política es solo de precios calculados, no de lo que escribe la persona,
+        // y el markup (20,4...%) conserva sus decimales.
+        InicializarConUnItem(833m, RedondeoPrecioEnum.MultiploDe100Superior);
+
+        _sut.Items[0].PrecioVenta = 1003m;
+
+        _sut.Items[0].PrecioVenta.Should().Be(1003m);
+        _sut.Items[0].PorcentajeGanancia.Should().Be(Articulo.CalcularPorcentajeGanancia(833m, 1003m));
+        _sut.Items[0].PorcentajeGanancia.Should().NotBe(Math.Round(_sut.Items[0].PorcentajeGanancia, 2));
+    }
+
+    [Fact]
+    public void EditarMarkup_DespuesDeUnPrecioManual_VuelveAlPrecioCalculadoConRedondeo()
+    {
+        InicializarConUnItem(1234m, RedondeoPrecioEnum.MultiploDe10Superior);
+        _sut.Items[0].PrecioVenta = 1999m;
+
+        _sut.Items[0].PorcentajeGanancia = 25m;
+
+        // 1234 × 1,25 = 1542,5 → múltiplo de 10 superior.
+        _sut.Items[0].PrecioVenta.Should().Be(1550m);
+        _sut.Items[0].PrecioEsManual.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AplicarGananciaGlobal_DespuesDeUnPrecioManual_DescartaElPrecioManual()
+    {
+        InicializarConUnItem(1000m);
+        _sut.Items[0].PrecioVenta = 1999m;
+
+        _sut.PorcentajeGananciaGlobal = 50m;
+        _sut.AplicarGananciaGlobalCommand.Execute(null);
+
+        _sut.Items[0].PrecioVenta.Should().Be(1500m);
+        _sut.Items[0].PrecioEsManual.Should().BeFalse();
+    }
+
+    [Fact]
+    public void EditarPrecio_MenorAlCosto_QuedaInvalidoYNoCambiaElMarkup()
+    {
+        InicializarConUnItem(1000m);
+
+        _sut.Items[0].PrecioVenta = 900m;
+
+        _sut.Items[0].PrecioValido.Should().BeFalse();
+        _sut.Items[0].PorcentajeGanancia.Should().Be(40m);
+    }
+
+    [Fact]
+    public void EditarPrecio_DespuesDeUnoInvalido_ConUnValorValido_VuelveAEstarValido()
+    {
+        InicializarConUnItem(1000m);
+        _sut.Items[0].PrecioVenta = 900m;
+
+        _sut.Items[0].PrecioVenta = 1100m;
+
+        _sut.Items[0].PrecioValido.Should().BeTrue();
+        _sut.Items[0].PorcentajeGanancia.Should().Be(10m);
+    }
+
+    [Fact]
+    public void EditarMarkup_Negativo_ConservaElPrecioAnterior()
+    {
+        InicializarConUnItem(1000m);
+
+        _sut.Items[0].PorcentajeGanancia = -5m;
+
+        _sut.Items[0].PrecioVenta.Should().Be(1400m);
+    }
+
+    [Fact]
+    public void PrecioSoloLectura_ConCostoCero_EsVerdadero()
+    {
+        InicializarConUnItem(0m);
+
+        _sut.Items[0].PrecioSoloLectura.Should().BeTrue();
+        _sut.Items[0].PrecioValido.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ObtenerDto_ConPrecioManual_LoEnviaComoPrecioVentaManual(bool sugerirClasificacion)
+    {
+        InicializarConUnItem(833m);
+        _sut.SugerirClasificacion = sugerirClasificacion;
+        _sut.Items[0].PrecioVenta = 1003m;
+
+        var item = _sut.ObtenerDto().Items.Single();
+
+        item.PrecioVentaManual.Should().Be(1003m);
+        item.PorcentajeGanancia.Should().Be(Articulo.CalcularPorcentajeGanancia(833m, 1003m));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ObtenerDto_SinPrecioManual_NoEnviaPrecioVentaManual(bool sugerirClasificacion)
+    {
+        InicializarConUnItem(1000m);
+        _sut.SugerirClasificacion = sugerirClasificacion;
+        _sut.Items[0].PorcentajeGanancia = 30m;
+
+        var item = _sut.ObtenerDto().Items.Single();
+
+        item.PrecioVentaManual.Should().BeNull();
+        item.PorcentajeGanancia.Should().Be(30m);
     }
 
     [Fact]

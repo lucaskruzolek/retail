@@ -453,6 +453,69 @@ public class ProveedorServiceTests
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task IncorporarArticulosATiendaAsync_ConPrecioManual_GuardaElPrecioTalCualYDerivaElMarkup()
+    {
+        // Arrange: costo 833, el usuario fija $1003 (no es múltiplo de nada: la política de redondeo no debe tocarlo).
+        var catalogos = new List<CatalogoProveedor>
+        {
+            new() { Id = 1, IdProveedor = 5, CodigoProveedor = "P1", DescripcionProveedor = "Prod 1", CostoReposicion = 833m },
+            new() { Id = 2, IdProveedor = 5, CodigoProveedor = "P2", DescripcionProveedor = "Prod 2", CostoReposicion = 1000m }
+        };
+
+        _catalogoQueryMock.ObtenerPorIdsAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(catalogos);
+
+        var dto = new IncorporarCatalogoArticulosDto
+        {
+            Items = new List<ItemIncorporacionArticuloDto>
+            {
+                new() { IdCatalogo = 1, PorcentajeGanancia = 40m, PrecioVentaManual = 1003m },
+                new() { IdCatalogo = 2, PorcentajeGanancia = 40m }
+            }
+        };
+
+        var articulosAgregados = new List<Articulo>();
+        await _articuloRepoMock.AddAsync(Arg.Do<Articulo>(a => articulosAgregados.Add(a)), Arg.Any<CancellationToken>());
+
+        // Act
+        await _service.IncorporarArticulosATiendaAsync(dto);
+
+        // Assert
+        var manual = articulosAgregados.First(a => a.IdCatalogoProveedor == 1);
+        manual.PrecioVenta.Should().Be(1003m);
+        manual.PorcentajeGanancia.Should().Be(Articulo.CalcularPorcentajeGanancia(833m, 1003m));
+
+        var calculado = articulosAgregados.First(a => a.IdCatalogoProveedor == 2);
+        calculado.PorcentajeGanancia.Should().Be(40m);
+        calculado.PrecioVenta.Should().Be(1400m);
+    }
+
+    [Fact]
+    public async Task IncorporarArticulosATiendaAsync_ConPrecioManualMenorAlCosto_LanzaDomainExceptionSinGuardar()
+    {
+        var catalogos = new List<CatalogoProveedor>
+        {
+            new() { Id = 1, IdProveedor = 5, CodigoProveedor = "P1", DescripcionProveedor = "Prod 1", CostoReposicion = 1000m }
+        };
+
+        _catalogoQueryMock.ObtenerPorIdsAsync(Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>())
+            .Returns(catalogos);
+
+        var dto = new IncorporarCatalogoArticulosDto
+        {
+            Items = new List<ItemIncorporacionArticuloDto>
+            {
+                new() { IdCatalogo = 1, PorcentajeGanancia = 40m, PrecioVentaManual = 999m }
+            }
+        };
+
+        var accion = () => _service.IncorporarArticulosATiendaAsync(dto);
+
+        await accion.Should().ThrowAsync<DomainException>();
+        await _unitOfWorkMock.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

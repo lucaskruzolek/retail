@@ -122,6 +122,73 @@ public class ConfiguracionComercialServiceTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    // ---------- Markup predeterminado (solo precios se redondean, D-38) ----------
+
+    [Fact]
+    public async Task ObtenerPorcentajeGananciaPredeterminadoAsync_ConConfiguracion_DevuelveElValorGuardadoSinRedondear()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.MultiploDe100Superior);
+        configuracion.CambiarPorcentajeGananciaPredeterminado(32.55m);
+
+        var porcentaje = await _sut.ObtenerPorcentajeGananciaPredeterminadoAsync();
+
+        porcentaje.Should().Be(32.55m);
+    }
+
+    [Fact]
+    public async Task ObtenerPorcentajeGananciaPredeterminadoAsync_SinFilaDeConfiguracion_DevuelveElValorDeFabrica()
+    {
+        var porcentaje = await _sut.ObtenerPorcentajeGananciaPredeterminadoAsync();
+
+        porcentaje.Should().Be(ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica);
+    }
+
+    [Fact]
+    public async Task CambiarPorcentajeGananciaPredeterminadoAsync_PorUnGerente_LoCambiaYGuarda()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        await _sut.CambiarPorcentajeGananciaPredeterminadoAsync(IdGerente, 35m);
+
+        configuracion.PorcentajeGananciaPredeterminado.Should().Be(35m);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarPorcentajeGananciaPredeterminadoAsync_PorUnEncargado_LanzaOperacionNoAutorizadaSinGuardar()
+    {
+        var configuracion = RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        var accion = () => _sut.CambiarPorcentajeGananciaPredeterminadoAsync(IdEncargado, 35m);
+
+        await accion.Should().ThrowAsync<OperacionNoAutorizadaException>();
+        configuracion.PorcentajeGananciaPredeterminado.Should().Be(40m);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarPorcentajeGananciaPredeterminadoAsync_ValorInvalido_LanzaDomainExceptionSinGuardar()
+    {
+        RegistrarConfiguracion(RedondeoPrecioEnum.EnteroMasCercano);
+
+        var accion = () => _sut.CambiarPorcentajeGananciaPredeterminadoAsync(IdGerente, -1m);
+
+        await accion.Should().ThrowAsync<DomainException>();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarPorcentajeGananciaPredeterminadoAsync_SinFilaDeConfiguracion_LaCreaConElIdUnico()
+    {
+        await _sut.CambiarPorcentajeGananciaPredeterminadoAsync(IdGerente, 30m);
+
+        await _configuraciones.Received(1).AddAsync(
+            Arg.Is<ConfiguracionComercial>(c => c.Id == ConfiguracionComercial.IdUnico
+                && c.PorcentajeGananciaPredeterminado == 30m),
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     // ---------- Datos fiscales (FE-02, FE-03, FE-04, FE-20) ----------
 
     private const string CuitValido = "20123456786";

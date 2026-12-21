@@ -38,6 +38,41 @@ public class ConfiguracionComercialTests
     }
 
     [Fact]
+    public void Constructor_SinCambios_UsaElMarkupDeFabrica()
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.PorcentajeGananciaPredeterminado.Should().Be(40m);
+        ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica.Should().Be(40m);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(32.5)]
+    [InlineData(1000)]
+    public void CambiarPorcentajeGananciaPredeterminado_ValorEnRango_LoAsignaSinRedondearlo(double porcentaje)
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        configuracion.CambiarPorcentajeGananciaPredeterminado((decimal)porcentaje);
+
+        configuracion.PorcentajeGananciaPredeterminado.Should().Be((decimal)porcentaje);
+    }
+
+    [Theory]
+    [InlineData(-0.01)]
+    [InlineData(1000.01)]
+    public void CambiarPorcentajeGananciaPredeterminado_FueraDeRango_LanzaDomainExceptionSinCambiar(double porcentaje)
+    {
+        var configuracion = new ConfiguracionComercial();
+
+        var accion = () => configuracion.CambiarPorcentajeGananciaPredeterminado((decimal)porcentaje);
+
+        accion.Should().Throw<DomainException>();
+        configuracion.PorcentajeGananciaPredeterminado.Should().Be(40m);
+    }
+
+    [Fact]
     public void Constructor_SinCambios_UsaValoresFiscalesPorDefecto()
     {
         var configuracion = new ConfiguracionComercial();

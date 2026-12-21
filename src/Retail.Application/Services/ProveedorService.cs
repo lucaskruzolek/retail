@@ -557,6 +557,13 @@ public class ProveedorService : IProveedorService
             catalogo.AsignarArticulo(nuevoArticulo);
             nuevoArticulo.MarcarFuentePrincipal(catalogo, redondeo);
 
+            // Un precio fijado a mano manda sobre el calculado: se guarda tal cual y el markup se deriva de él. Va después
+            // de MarcarFuentePrincipal porque necesita el costo de la fuente.
+            if (item.PrecioVentaManual is decimal precioManual)
+            {
+                nuevoArticulo.FijarPrecioVenta(precioManual);
+            }
+
             await _articuloRepository.AddAsync(nuevoArticulo, cancellationToken);
             incorporados++;
         }

@@ -10,6 +10,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
@@ -40,8 +41,9 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
     private int _idProveedor;
     private bool _inicializando;
 
+    // Arranca en el valor de fábrica; Inicializar lo reemplaza por el que el Gerente configuró en Ajustes.
     [ObservableProperty]
-    private decimal _porcentajeGananciaGlobal = 40m;
+    private decimal _porcentajeGananciaGlobal = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica;
 
     public decimal PorcentajeGanancia
     {
@@ -281,11 +283,15 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         IEnumerable<CategoriaDto> categorias,
         IEnumerable<MarcaDto> marcas,
         IEnumerable<CatalogoProveedorDto>? items = null,
-        RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano)
+        RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano,
+        decimal porcentajeGananciaPredeterminado = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica)
     {
         // El ViewModel se reutiliza entre aperturas: se cancela y descarta todo lo de la anterior. Mientras se
         // reinicia, el interruptor no dispara el cálculo: lo pide quien abre el diálogo con IniciarAsync.
         _inicializando = true;
+
+        // El markup global y el de cada fila arrancan en el valor que configuró el Gerente (no en uno fijo del código).
+        PorcentajeGananciaGlobal = porcentajeGananciaPredeterminado;
         _cancelacion.Cancel();
         _cancelacion.Dispose();
         _cancelacion = new CancellationTokenSource();
@@ -495,6 +501,12 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
             return;
         }
 
+        if (Items.Any(i => !i.PrecioValido))
+        {
+            MensajeError = "Ningún artículo puede tener un precio de venta menor que su costo.";
+            return;
+        }
+
         if (Items.Any(i => i.StockInicial < 0 || i.StockMinimo < 0))
         {
             MensajeError = "El stock inicial y el stock mínimo no pueden ser negativos.";
@@ -568,6 +580,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         {
             IdCatalogo = item.IdCatalogo,
             PorcentajeGanancia = item.PorcentajeGanancia,
+            PrecioVentaManual = item.PrecioEsManual ? item.PrecioVenta : null,
             StockInicial = item.StockInicial,
             StockMinimo = item.StockMinimo,
             IdCategoria = CategoriaDelLote?.Id,
@@ -583,6 +596,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         {
             IdCatalogo = item.IdCatalogo,
             PorcentajeGanancia = item.PorcentajeGanancia,
+            PrecioVentaManual = item.PrecioEsManual ? item.PrecioVenta : null,
             StockInicial = item.StockInicial,
             StockMinimo = item.StockMinimo,
             IdCategoria = item.CategoriaSeleccionada?.Id,
