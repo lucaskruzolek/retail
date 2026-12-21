@@ -88,7 +88,8 @@ $fallos = @()
 $abortos = @()
 
 foreach ($archivo in $archivos) {
-    [xml]$trx = Get-Content -Path $archivo.FullName -Raw -Encoding UTF8
+    # -LiteralPath: si dos proyectos generan el mismo nombre, dotnet test agrega "[1]" y -Path lo leeria como comodin.
+    [xml]$trx = Get-Content -LiteralPath $archivo.FullName -Raw -Encoding UTF8
     $corrida = $trx.TestRun
 
     $nombre = $archivo.BaseName
