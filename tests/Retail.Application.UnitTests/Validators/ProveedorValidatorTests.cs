@@ -25,6 +25,41 @@ public class ProveedorValidatorTests
     }
 
     [Theory]
+    [InlineData(-1)]
+    [InlineData(100.5)]
+    public void CrearProveedorValidator_RecargoFueraDeRango_DebeFallar(double recargo)
+    {
+        var result = _crearValidator.Validate(AltaValida with { RecargoFacturaPorcentaje = (decimal)recargo });
+
+        result.Errors.Should().ContainSingle(e => e.PropertyName == nameof(CrearProveedorDto.RecargoFacturaPorcentaje));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12.5)]
+    [InlineData(100)]
+    public void CrearProveedorValidator_RecargoEnRango_DebePasarValidacion(double recargo)
+    {
+        _crearValidator.Validate(AltaValida with { RecargoFacturaPorcentaje = (decimal)recargo }).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ActualizarProveedorValidator_RecargoFueraDeRango_DebeFallar()
+    {
+        var dto = new ActualizarProveedorDto
+        {
+            IdProveedor = 1,
+            RazonSocial = "López & Hnos. S.R.L.",
+            Cuit = "30-71234567-1",
+            RecargoFacturaPorcentaje = 101m
+        };
+
+        var result = _actualizarValidator.Validate(dto);
+
+        result.Errors.Should().ContainSingle(e => e.PropertyName == nameof(ActualizarProveedorDto.RecargoFacturaPorcentaje));
+    }
+
+    [Theory]
     [InlineData("12345")]
     [InlineData("@@@")]
     [InlineData("😀 S.A.")]

@@ -89,6 +89,54 @@ public class ProveedorFormViewModelTests
     }
 
     [Fact]
+    public void ConfigurarEdicion_CargaElRecargoDelProveedor()
+    {
+        _sut.ConfigurarEdicion(new ProveedorDto
+        {
+            IdProveedor = 42,
+            RazonSocial = "Distribuidora Mayor",
+            Cuit = "30-55555555-5",
+            RecargoFacturaPorcentaje = 7.5m
+        });
+
+        _sut.RecargoFacturaPorcentaje.Should().Be(7.5m);
+    }
+
+    [Fact]
+    public async Task GuardarCommand_ModoAltaConRecargo_EnviaElRecargoAlServicio()
+    {
+        _sut.ConfigurarAlta();
+        _sut.RazonSocial = "Librería Santa Fe";
+        _sut.Cuit = "30-77777777-7";
+        _sut.RecargoFacturaPorcentaje = 5m;
+
+        await _sut.GuardarCommand.ExecuteAsync(null);
+
+        await _proveedorService.Received(1).CrearProveedorAsync(
+            Arg.Is<CrearProveedorDto>(d => d.RecargoFacturaPorcentaje == 5m),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GuardarCommand_ModoEdicionConRecargo_EnviaElRecargoAlServicio()
+    {
+        _sut.ConfigurarEdicion(new ProveedorDto
+        {
+            IdProveedor = 10,
+            RazonSocial = "Distribuidora Original",
+            Cuit = "30-99999999-9",
+            RecargoFacturaPorcentaje = 2m
+        });
+        _sut.RecargoFacturaPorcentaje = 9m;
+
+        await _sut.GuardarCommand.ExecuteAsync(null);
+
+        await _proveedorService.Received(1).ActualizarProveedorAsync(
+            Arg.Is<ActualizarProveedorDto>(d => d.IdProveedor == 10 && d.RecargoFacturaPorcentaje == 9m),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task GuardarCommand_ModoEdicion_LlamaActualizarProveedorAsync()
     {
         // Arrange

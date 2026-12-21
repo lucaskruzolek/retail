@@ -17,7 +17,7 @@ public class ReceptorNoIdentificadoException : DomainException
     public ReceptorNoIdentificadoException(decimal total, decimal tope)
         : base(string.Create(
             Cultura,
-            $"El importe {total:N2} alcanza el tope de {tope:N2} a partir del cual es obligatorio identificar al comprador. Asociá un cliente (DNI, CUIL o CUIT) a la venta."))
+            $"El importe {total:N2} alcanza el tope de {tope:N2} a partir del cual es obligatorio identificar al comprador. Asociá a la venta un cliente con DNI, CUIL o CUIT."))
     {
         Total = total;
         Tope = tope;

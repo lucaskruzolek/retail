@@ -36,6 +36,68 @@ public class ClienteValidatorTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void CrearClienteValidator_SinNumeroDeDocumento_DebePasarValidacion(string? numero)
+    {
+        var dto = new CrearClienteDto
+        {
+            RazonSocialONombre = "Ana Pérez",
+            TipoDocumento = TipoDocumentoEnum.Dni,
+            NumeroDocumento = numero,
+            CondicionIva = CondicionIvaEnum.ConsumidorFinal
+        };
+
+        _crearValidator.Validate(dto).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void CrearClienteValidator_DocumentoCompletadoConFormatoInvalido_DebeFallar()
+    {
+        var dto = new CrearClienteDto
+        {
+            RazonSocialONombre = "Ana Pérez",
+            TipoDocumento = TipoDocumentoEnum.Dni,
+            NumeroDocumento = "123",
+            CondicionIva = CondicionIvaEnum.ConsumidorFinal
+        };
+
+        _crearValidator.Validate(dto).Errors.Should().ContainSingle(e => e.PropertyName == nameof(CrearClienteDto.NumeroDocumento));
+    }
+
+    [Fact]
+    public void CrearClienteValidator_ResponsableInscriptoSinDocumento_DebeFallar()
+    {
+        var dto = new CrearClienteDto
+        {
+            RazonSocialONombre = "Acme S.R.L.",
+            TipoDocumento = TipoDocumentoEnum.Cuit,
+            NumeroDocumento = "",
+            CondicionIva = CondicionIvaEnum.ResponsableInscripto
+        };
+
+        _crearValidator.Validate(dto).Errors.Should().ContainSingle(e => e.PropertyName == nameof(CrearClienteDto.CondicionIva));
+    }
+
+    [Fact]
+    public void ActualizarClienteValidator_SinNumeroDeDocumento_DebePasarValidacion()
+    {
+        var dto = new ActualizarClienteDto
+        {
+            IdCliente = 1,
+            RazonSocialONombre = "Ana Pérez",
+            TipoDocumento = TipoDocumentoEnum.Dni,
+            NumeroDocumento = null,
+            CondicionIva = CondicionIvaEnum.ConsumidorFinal,
+            TieneCuentaCorriente = false,
+            LimiteCredito = 0m
+        };
+
+        _actualizarValidator.Validate(dto).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("   ")]
     public void CrearClienteValidator_RazonSocialVacia_DebeFallar(string razonSocialInvalida)
@@ -60,8 +122,8 @@ public class ClienteValidatorTests
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("123")] // Menos de 7 caracteres
+    [InlineData("1234567890123")] // Más de 8 dígitos para un DNI
     public void CrearClienteValidator_NumeroDocumentoInvalido_DebeFallar(string docInvalido)
     {
         // Arrange

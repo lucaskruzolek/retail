@@ -14,6 +14,7 @@ public class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
         builder.ToTable("PROVEEDORES", t =>
         {
             t.HasCheckConstraint("CK_PROVEEDORES_Cuit", "LEN([cuit]) = 11 AND [cuit] NOT LIKE '%[^0-9]%'");
+            t.HasCheckConstraint("CK_PROVEEDORES_RecargoFactura", "[recargo_factura_porcentaje] BETWEEN 0 AND 100");
         });
 
         builder.HasKey(p => p.Id);
@@ -42,6 +43,13 @@ public class ProveedorConfiguration : IEntityTypeConfiguration<Proveedor>
         builder.Property(p => p.Email)
             .HasColumnName("email")
             .HasMaxLength(100);
+
+        // Recargo porcentual que el proveedor suma al total de sus facturas (0 a 100).
+        builder.Property(p => p.RecargoFacturaPorcentaje)
+            .HasColumnName("recargo_factura_porcentaje")
+            .HasPrecision(5, 2)
+            .HasDefaultValue(0m)
+            .IsRequired();
 
         // Preferencia de clasificar el catálogo en cada importación (Track 6.6, M-75).
         builder.Property(p => p.ClasificaCatalogo)

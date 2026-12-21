@@ -46,6 +46,15 @@ public class Compra : BaseEntity, IAggregateRoot
     public decimal Total { get; private set; }
 
     /// <summary>
+    /// Recargo porcentual del proveedor que se aplicó a esta compra. Es una copia congelada al registrarla: si el
+    /// proveedor cambia después su recargo, las compras ya registradas conservan el que tuvieron. Es 0 en los remitos.
+    /// </summary>
+    public decimal RecargoPorcentaje { get; private set; }
+
+    /// <summary>Importe del recargo incluido en <see cref="Total"/> (<see cref="Subtotal"/> × recargo / 100).</summary>
+    public decimal RecargoMonto { get; private set; }
+
+    /// <summary>
     /// Estado del comprobante. Valor inicial: "INGRESADA".
     /// Queda reservado para una futura máquina de estados (Etapa 4 avanzada).
     /// </summary>
@@ -61,13 +70,18 @@ public class Compra : BaseEntity, IAggregateRoot
     /// <summary>
     /// Crea y devuelve una nueva compra válida. Único punto de instanciación del agregado.
     /// </summary>
+    /// <param name="recargoPorcentaje">
+    /// Recargo del proveedor (0 a 100). Solo se aplica si el comprobante es una factura; en un remito se ignora y la
+    /// compra queda con recargo 0.
+    /// </param>
     public static Compra Registrar(
         int idProveedor,
         int idUsuario,
         string tipoComprobante,
         string numeroComprobante,
         DateTime fechaEmision,
-        int? idPedidoOrigen = null)
+        int? idPedidoOrigen = null,
+        decimal recargoPorcentaje = 0m)
     {
         if (idProveedor <= 0)
         {
@@ -100,6 +114,9 @@ public class Compra : BaseEntity, IAggregateRoot
             throw new ArgumentOutOfRangeException(nameof(idPedidoOrigen), "El identificador del pedido de origen debe ser mayor a cero.");
         }
 
+        // Se valida siempre, también en un remito: un porcentaje inválido es un error del llamador, no algo a ignorar.
+        var recargoValidado = ReglasMonetarias.ExigirPorcentajeDeRecargo(recargoPorcentaje);
+
         return new Compra
         {
             IdProveedor = idProveedor,
@@ -108,6 +125,7 @@ public class Compra : BaseEntity, IAggregateRoot
             NumeroComprobante = numeroComprobante.Trim(),
             FechaEmision = fechaEmision,
             IdPedidoOrigen = idPedidoOrigen,
+            RecargoPorcentaje = tipoRecortado == TipoFactura ? recargoValidado : 0m,
         };
     }
 
@@ -152,6 +170,10 @@ public class Compra : BaseEntity, IAggregateRoot
         _detalles.Add(detalle);
 
         Subtotal = ReglasMonetarias.Redondear(Subtotal + subtotalItem);
-        Total = Subtotal; // Sin IVA discriminado en esta etapa; extensible a Total = Subtotal * (1 + alicuota).
+
+        // El recargo se calcula sobre el subtotal acumulado, así que se recalcula con cada renglón.
+        // Sin IVA discriminado en esta etapa.
+        RecargoMonto = ReglasMonetarias.Redondear(Subtotal * RecargoPorcentaje / 100m);
+        Total = Subtotal + RecargoMonto;
     }
 }

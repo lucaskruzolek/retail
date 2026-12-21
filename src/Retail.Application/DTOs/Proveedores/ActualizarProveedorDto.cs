@@ -12,4 +12,7 @@ public record class ActualizarProveedorDto
     public required string Cuit { get; init; }
     public string? Telefono { get; init; }
     public string? Email { get; init; }
+
+    /// <summary>Recargo porcentual (0 a 100) que el proveedor suma al total de sus facturas.</summary>
+    public decimal RecargoFacturaPorcentaje { get; init; }
 }

@@ -24,5 +24,8 @@ public class CrearProveedorValidator : AbstractValidator<CrearProveedorDto>
 
         RuleFor(x => x.Email)
             .EmailOpcional();
+
+        RuleFor(x => x.RecargoFacturaPorcentaje)
+            .InclusiveBetween(0m, 100m).WithMessage("El recargo en facturas debe estar entre 0 y 100 %.");
     }
 }

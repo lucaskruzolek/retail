@@ -435,6 +435,27 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,32,0">
+                    <!-- Solo con recargo (factura de un proveedor que lo cobra): subtotal y recargo antes del total -->
+                    <StackPanel Visibility="{Binding TieneRecargo, Converter={StaticResource BoolToVisConverter}}"
+                                Margin="{StaticResource StackXs}">
+                        <TextBlock Style="{StaticResource TextBlockCaption}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontFamily="{StaticResource FontFamilyNumeric}"
+                                   Typography.NumeralAlignment="Tabular"
+                                   Language="es-AR">
+                            <Run Text="Subtotal" />
+                            <Run Text="{Binding SubtotalCompra, StringFormat=C2, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource TextBlockCaption}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontFamily="{StaticResource FontFamilyNumeric}"
+                                   Typography.NumeralAlignment="Tabular"
+                                   Language="es-AR">
+                            <Run Text="Recargo" />
+                            <Run Text="{Binding RecargoPorcentajeAplicado, StringFormat={}{0:N2}%, Mode=OneWay}" />
+                            <Run Text="{Binding RecargoMontoCompra, StringFormat=C2, Mode=OneWay}" />
+                        </TextBlock>
+                    </StackPanel>
                     <TextBlock Text="Total" Style="{StaticResource TextBlockCaption}" Foreground="{DynamicResource TextSecondaryBrush}" />
                     <TextBlock Text="{Binding TotalCompra, StringFormat=C2}"
                                Style="{StaticResource TextBlockCurrencyLarge}"

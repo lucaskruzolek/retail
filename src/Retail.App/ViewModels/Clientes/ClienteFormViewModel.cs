@@ -311,8 +311,9 @@ public partial class ClienteFormViewModel : ObservableObject
         EsModoEdicion = true;
         IdCliente = cliente.IdCliente;
         RazonSocialONombre = cliente.RazonSocialONombre;
-        TipoDocumento = cliente.TipoDocumento;
-        NumeroDocumento = cliente.NumeroDocumento;
+        // Un cliente sin documento abre el formulario con el tipo por defecto y el número vacío.
+        TipoDocumento = cliente.TipoDocumento ?? TipoDocumentoEnum.Dni;
+        NumeroDocumento = cliente.NumeroDocumento ?? string.Empty;
         CondicionIva = cliente.CondicionIva;
         DomicilioFiscal = cliente.DomicilioFiscal;
         Telefono = cliente.Telefono;

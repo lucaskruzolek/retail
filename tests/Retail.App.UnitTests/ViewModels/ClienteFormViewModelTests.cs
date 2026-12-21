@@ -33,6 +33,30 @@ public class ClienteFormViewModelTests
     }
 
     [Fact]
+    public void ConfigurarEdicion_ClienteSinDocumento_AbreConTipoPorDefectoYNumeroVacio()
+    {
+        // Arrange
+        var cliente = new ClienteDto
+        {
+            IdCliente = 7,
+            RazonSocialONombre = "Ana Pérez",
+            TipoDocumento = null,
+            NumeroDocumento = null,
+            CondicionIva = CondicionIvaEnum.ConsumidorFinal,
+            TieneCuentaCorriente = false,
+            LimiteCredito = 0m,
+            SaldoCuentaCorriente = 0m
+        };
+
+        // Act
+        _sut.ConfigurarEdicion(cliente);
+
+        // Assert
+        _sut.TipoDocumento.Should().Be(TipoDocumentoEnum.Dni);
+        _sut.NumeroDocumento.Should().BeEmpty();
+    }
+
+    [Fact]
     public void ConfigurarEdicion_CargaDatosDelClienteCorrectamente()
     {
         // Arrange

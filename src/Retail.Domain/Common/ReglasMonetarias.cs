@@ -1,4 +1,5 @@
 using Retail.Domain.Enums;
+using Retail.Domain.Exceptions;
 
 namespace Retail.Domain.Common;
 
@@ -20,6 +21,23 @@ public static class ReglasMonetarias
     public static decimal Redondear(decimal importe)
     {
         return Math.Round(importe, 2, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Valida el recargo porcentual que un proveedor agrega a sus facturas: entre 0 y 100, ambos incluidos. Lo comparten
+    /// el proveedor (que lo configura) y la compra (que lo congela al registrarse), para que ambos acepten lo mismo.
+    /// </summary>
+    /// <param name="porcentaje">Recargo ingresado, por ejemplo 5 para un 5 %.</param>
+    /// <returns>El porcentaje redondeado a 2 decimales.</returns>
+    /// <exception cref="DomainException">El porcentaje es negativo o supera 100.</exception>
+    public static decimal ExigirPorcentajeDeRecargo(decimal porcentaje)
+    {
+        if (porcentaje < 0m || porcentaje > 100m)
+        {
+            throw new DomainException("El recargo en facturas debe estar entre 0 y 100 %.");
+        }
+
+        return Redondear(porcentaje);
     }
 
     /// <summary>

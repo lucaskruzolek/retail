@@ -36,8 +36,6 @@ public class ClienteTests
     [Theory]
     [InlineData("", "12345678")]
     [InlineData("   ", "12345678")]
-    [InlineData("Cliente Valido", "")]
-    [InlineData("Cliente Valido", "   ")]
     public void ActualizarDatos_CamposObligatoriosVacios_LanzaDomainException(string razonSocial, string numeroDocumento)
     {
         // Arrange

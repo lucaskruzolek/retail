@@ -38,6 +38,12 @@ public class Proveedor : BaseEntity, IAggregateRoot
     public bool ClasificaCatalogo { get; private set; }
 
     /// <summary>
+    /// Recargo porcentual que este proveedor suma al total de sus facturas (por ejemplo 5 para un 5 %). Entre 0 y 100;
+    /// 0 significa sin recargo. Las compras tipo remito no lo aplican.
+    /// </summary>
+    public decimal RecargoFacturaPorcentaje { get; private set; }
+
+    /// <summary>
     /// Formato de la última planilla importada con éxito; <c>null</c> si nunca se importó. Precarga el diálogo de
     /// importación.
     /// </summary>
@@ -54,25 +60,37 @@ public class Proveedor : BaseEntity, IAggregateRoot
     /// <summary>
     /// Método de creación del agregado: es la única forma de dar de alta un proveedor.
     /// </summary>
-    public static Proveedor Crear(string razonSocial, string cuit, string? telefono = null, string? email = null)
+    public static Proveedor Crear(
+        string razonSocial,
+        string cuit,
+        string? telefono = null,
+        string? email = null,
+        decimal recargoFacturaPorcentaje = 0m)
     {
         var proveedor = new Proveedor();
-        proveedor.ActualizarDatos(razonSocial, cuit, telefono, email);
+        proveedor.ActualizarDatos(razonSocial, cuit, telefono, email, recargoFacturaPorcentaje);
         return proveedor;
     }
 
-    public void ActualizarDatos(string razonSocial, string cuit, string? telefono = null, string? email = null)
+    public void ActualizarDatos(
+        string razonSocial,
+        string cuit,
+        string? telefono = null,
+        string? email = null,
+        decimal recargoFacturaPorcentaje = 0m)
     {
         // Se validan todos los valores antes de asignar alguno: el agregado nunca queda a medio actualizar.
         var razonSocialNormalizada = ReglasTexto.ExigirRazonSocial(razonSocial, "razón social del proveedor");
         var cuitNormalizado = ReglasDocumento.Exigir(Enums.TipoDocumentoEnum.Cuit, cuit);
         var telefonoNormalizado = ReglasContacto.ExigirTelefonoOpcional(telefono);
         var emailNormalizado = ReglasContacto.ExigirEmailOpcional(email);
+        var recargoNormalizado = ReglasMonetarias.ExigirPorcentajeDeRecargo(recargoFacturaPorcentaje);
 
         RazonSocial = razonSocialNormalizada;
         Cuit = cuitNormalizado;
         Telefono = telefonoNormalizado;
         Email = emailNormalizado;
+        RecargoFacturaPorcentaje = recargoNormalizado;
     }
 
     /// <summary>

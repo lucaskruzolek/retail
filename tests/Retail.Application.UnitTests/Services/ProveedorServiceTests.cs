@@ -111,6 +111,57 @@ public class ProveedorServiceTests
     }
 
     [Fact]
+    public async Task CrearProveedorAsync_ConRecargo_LoGuardaYLoDevuelve()
+    {
+        // Arrange
+        var dto = new CrearProveedorDto
+        {
+            RazonSocial = "Papelera Central",
+            Cuit = "30-11223344-6",
+            RecargoFacturaPorcentaje = 8m
+        };
+
+        _proveedorRepoMock.FindAsync(Arg.Any<Expression<Func<Proveedor, bool>>>(), false, Arg.Any<CancellationToken>())
+            .Returns(new List<Proveedor>());
+
+        // Act
+        var resultado = await _service.CrearProveedorAsync(dto);
+
+        // Assert
+        resultado.RecargoFacturaPorcentaje.Should().Be(8m);
+        await _proveedorRepoMock.Received(1).AddAsync(
+            Arg.Is<Proveedor>(p => p.RecargoFacturaPorcentaje == 8m),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ActualizarProveedorAsync_ConRecargo_ActualizaElRecargoDelProveedor()
+    {
+        // Arrange
+        var proveedorExistente = ProveedoresDePrueba.ConId(5, Proveedor.Crear("Nombre Anterior", "30-99999999-5", recargoFacturaPorcentaje: 3m));
+
+        _proveedorRepoMock.GetByIdAsync(5, false, Arg.Any<CancellationToken>())
+            .Returns(proveedorExistente);
+
+        _proveedorRepoMock.FindAsync(Arg.Any<Expression<Func<Proveedor, bool>>>(), false, Arg.Any<CancellationToken>())
+            .Returns(new List<Proveedor>());
+
+        var dto = new ActualizarProveedorDto
+        {
+            IdProveedor = 5,
+            RazonSocial = "Nombre Anterior",
+            Cuit = "30-99999999-5",
+            RecargoFacturaPorcentaje = 6.5m
+        };
+
+        // Act
+        await _service.ActualizarProveedorAsync(dto);
+
+        // Assert
+        proveedorExistente.RecargoFacturaPorcentaje.Should().Be(6.5m);
+    }
+
+    [Fact]
     public async Task ActualizarProveedorAsync_ConDatosValidos_ActualizaProveedorYGuarda()
     {
         // Arrange

@@ -11,6 +11,7 @@ public class CompraConfiguration : IEntityTypeConfiguration<Compra>
         builder.ToTable("COMPRAS", t =>
         {
             t.HasCheckConstraint("CK_COMPRAS_Totales", "[subtotal] >= 0 AND [total] >= 0");
+            t.HasCheckConstraint("CK_COMPRAS_Recargo", "[recargo_porcentaje] BETWEEN 0 AND 100 AND [recargo_monto] >= 0");
         });
 
         builder.HasKey(c => c.Id);
@@ -48,6 +49,19 @@ public class CompraConfiguration : IEntityTypeConfiguration<Compra>
         builder.Property(c => c.Total)
             .HasColumnName("total")
             .HasPrecision(18, 2)
+            .IsRequired();
+
+        // Recargo del proveedor congelado al registrar la compra; el monto ya está incluido en el total.
+        builder.Property(c => c.RecargoPorcentaje)
+            .HasColumnName("recargo_porcentaje")
+            .HasPrecision(5, 2)
+            .HasDefaultValue(0m)
+            .IsRequired();
+
+        builder.Property(c => c.RecargoMonto)
+            .HasColumnName("recargo_monto")
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m)
             .IsRequired();
 
         builder.Property(c => c.Estado)

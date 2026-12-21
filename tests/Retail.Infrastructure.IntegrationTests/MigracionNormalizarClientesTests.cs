@@ -67,9 +67,9 @@ public class MigracionNormalizarClientesTests : IAsyncLifetime, IDisposable
             .ToListAsync();
 
         clientes.Should().Equal(
-            new { NumeroDocumento = "12345678", Email = (string?)"ana@mail.com", Telefono = (string?)"01145551234" },
-            new { NumeroDocumento = "23456789", Email = (string?)null, Telefono = (string?)null },
-            new { NumeroDocumento = "23.456.789", Email = (string?)null, Telefono = (string?)null },
-            new { NumeroDocumento = "AAA123456", Email = (string?)null, Telefono = (string?)null });
+            new { NumeroDocumento = (string?)"12345678", Email = (string?)"ana@mail.com", Telefono = (string?)"01145551234" },
+            new { NumeroDocumento = (string?)"23456789", Email = (string?)null, Telefono = (string?)null },
+            new { NumeroDocumento = (string?)"23.456.789", Email = (string?)null, Telefono = (string?)null },
+            new { NumeroDocumento = (string?)"AAA123456", Email = (string?)null, Telefono = (string?)null });
     }
 }

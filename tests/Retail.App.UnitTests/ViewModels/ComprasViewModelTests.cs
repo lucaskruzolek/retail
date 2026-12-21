@@ -340,6 +340,46 @@ public sealed class ComprasViewModelTests : IDisposable
     }
 
     [Fact]
+    public void TotalCompra_FacturaDeProveedorConRecargo_SumaElRecargoAlSubtotal()
+    {
+        // Arrange: renglón de 2 × 150 = 300 y proveedor con 10 % de recargo.
+        ConfigurarFormularioConProveedorConRecargo(10m);
+
+        // Assert
+        _sut.SubtotalCompra.Should().Be(300m);
+        _sut.RecargoPorcentajeAplicado.Should().Be(10m);
+        _sut.RecargoMontoCompra.Should().Be(30m);
+        _sut.TotalCompra.Should().Be(330m);
+        _sut.TieneRecargo.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TotalCompra_CambiarARemito_QuitaElRecargoYNotifica()
+    {
+        // Arrange
+        ConfigurarFormularioConProveedorConRecargo(10m);
+        var notificadas = new List<string?>();
+        _sut.PropertyChanged += (_, e) => notificadas.Add(e.PropertyName);
+
+        // Act
+        _sut.TipoComprobante = "REMITO";
+
+        // Assert
+        _sut.TotalCompra.Should().Be(300m);
+        _sut.TieneRecargo.Should().BeFalse();
+        notificadas.Should().Contain(nameof(ComprasViewModel.TotalCompra));
+    }
+
+    [Fact]
+    public void TotalCompra_ProveedorSinRecargo_NoMuestraRecargo()
+    {
+        ConfigurarFormularioConUnItem();
+
+        _sut.TieneRecargo.Should().BeFalse();
+        _sut.TotalCompra.Should().Be(300m);
+    }
+
+    [Fact]
     public void TotalCompra_AlLimpiarLaGrilla_VuelveACero()
     {
         // Arrange
@@ -959,6 +999,21 @@ public sealed class ComprasViewModelTests : IDisposable
             ArticulosActualizados = 1,
             Items = [],
         };
+    }
+
+    private void ConfigurarFormularioConProveedorConRecargo(decimal recargo)
+    {
+        // El proveedor se elige antes de cargar renglones: cambiarlo después los quitaría.
+        _sut.ProveedorSeleccionado = Proveedor with { RecargoFacturaPorcentaje = recargo };
+        _sut.TipoComprobante = "FACTURA";
+        _sut.NumeroComprobante = "0001-00000099";
+        _sut.DetalleCompraItems.Add(new DetalleCompraItemViewModel
+        {
+            IdArticulo = 10,
+            DescripcionArticulo = "Lapicera",
+            Cantidad = 2,
+            CostoUnitario = 150m,
+        });
     }
 
     private void ConfigurarFormularioConUnItem()

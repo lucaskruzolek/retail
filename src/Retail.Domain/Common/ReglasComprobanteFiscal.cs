@@ -70,8 +70,8 @@ public static class ReglasComprobanteFiscal
     }
 
     /// <summary>
-    /// Verifica que el receptor sea facturable: sin cliente, el total debe estar por debajo del tope de
-    /// identificación (FE-20); y un emisor Responsable Inscripto no puede facturar a un cliente Responsable
+    /// Verifica que el receptor sea facturable: sin cliente, o con un cliente sin documento, el total debe estar por
+    /// debajo del tope de identificación (FE-20); y un emisor Responsable Inscripto no puede facturar a un cliente Responsable
     /// Inscripto sin CUIT (FE-21, cubre clientes cargados antes de esa invariante).
     /// </summary>
     /// <exception cref="ReceptorNoIdentificadoException">Sin cliente y el total alcanza el tope.</exception>
@@ -82,7 +82,8 @@ public static class ReglasComprobanteFiscal
         decimal topeConsumidorFinalAnonimo,
         Cliente? cliente)
     {
-        if (cliente is null)
+        // Un cliente sin documento tampoco identifica al receptor: cargarlo no puede esquivar el tope (FE-20).
+        if (cliente is null || cliente.NumeroDocumento is null)
         {
             if (total >= topeConsumidorFinalAnonimo)
             {

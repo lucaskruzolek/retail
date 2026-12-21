@@ -9,7 +9,9 @@ public record class CrearClienteDto
 {
     public required string RazonSocialONombre { get; init; }
     public required TipoDocumentoEnum TipoDocumento { get; init; }
-    public required string NumeroDocumento { get; init; }
+
+    /// <summary>Número de documento. Es opcional: en blanco o nulo significa cliente sin documento.</summary>
+    public string? NumeroDocumento { get; init; }
     public required CondicionIvaEnum CondicionIva { get; init; }
     public string? DomicilioFiscal { get; init; }
     public string? Telefono { get; init; }

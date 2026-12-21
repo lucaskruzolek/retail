@@ -81,7 +81,7 @@ public static class ReglasComunesExtensions
     /// </summary>
     public static IRuleBuilderOptions<T, string> NombreDeCliente<T>(
         this IRuleBuilder<T, string> ruleBuilder,
-        Func<T, TipoDocumentoEnum> tipoDocumento)
+        Func<T, TipoDocumentoEnum?> tipoDocumento)
     {
         return ruleBuilder
             .NotEmpty().WithMessage("Complete el nombre o la razón social del cliente.")
@@ -100,7 +100,7 @@ public static class ReglasComunesExtensions
     /// </summary>
     public static IRuleBuilderOptions<T, CondicionIvaEnum> ResponsableInscriptoConCuit<T>(
         this IRuleBuilder<T, CondicionIvaEnum> ruleBuilder,
-        Func<T, TipoDocumentoEnum> tipoDocumento)
+        Func<T, TipoDocumentoEnum?> tipoDocumento)
     {
         return ruleBuilder
             .Must((dto, condicion) => condicion != CondicionIvaEnum.ResponsableInscripto
@@ -108,13 +108,16 @@ public static class ReglasComunesExtensions
             .WithMessage("Un cliente Responsable Inscripto debe identificarse con su CUIT: elija CUIT como tipo de documento.");
     }
 
-    public static IRuleBuilderOptions<T, string> DocumentoSegunTipo<T>(
-        this IRuleBuilder<T, string> ruleBuilder,
+    /// <summary>
+    /// El documento del cliente es opcional: en blanco es válido (cliente sin documento). Si se completa, debe tener
+    /// el formato de su tipo.
+    /// </summary>
+    public static IRuleBuilderOptions<T, string?> DocumentoOpcionalSegunTipo<T>(
+        this IRuleBuilder<T, string?> ruleBuilder,
         Func<T, TipoDocumentoEnum> tipoDocumento)
     {
         return ruleBuilder
-            .NotEmpty().WithMessage("Complete el número de documento.")
-            .Must((dto, valor) => ReglasDocumento.EsValido(tipoDocumento(dto), valor))
+            .Must((dto, valor) => string.IsNullOrWhiteSpace(valor) || ReglasDocumento.EsValido(tipoDocumento(dto), valor))
             .WithMessage((dto, _) => $"Revise el número de documento: no es un {ReglasDocumento.DescribirFormato(tipoDocumento(dto))}.");
     }
 

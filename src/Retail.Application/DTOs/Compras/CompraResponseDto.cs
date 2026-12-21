@@ -14,6 +14,12 @@ public record class CompraResponseDto
     public required DateTime FechaEmision { get; init; }
     public required decimal Subtotal { get; init; }
     public required decimal Total { get; init; }
+
+    /// <summary>Recargo del proveedor aplicado a la compra (0 en un remito).</summary>
+    public decimal RecargoPorcentaje { get; init; }
+
+    /// <summary>Importe del recargo incluido en <see cref="Total"/>.</summary>
+    public decimal RecargoMonto { get; init; }
     public required int ArticulosActualizados { get; init; }
     public required IReadOnlyList<DetalleCompraDto> Items { get; init; }
 }

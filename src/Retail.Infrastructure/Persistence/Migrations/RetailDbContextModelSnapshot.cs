@@ -434,7 +434,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnName("limite_credito");
 
                     b.Property<string>("NumeroDocumento")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("numero_documento");
@@ -467,7 +466,6 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnName("tiene_cuenta_corriente");
 
                     b.Property<string>("TipoDocumento")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasColumnName("tipo_documento");
@@ -476,7 +474,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NumeroDocumento")
                         .IsUnique()
-                        .HasFilter("[deleted_at] IS NULL");
+                        .HasFilter("[deleted_at] IS NULL AND [numero_documento] IS NOT NULL");
 
                     b.ToTable("CLIENTES", null, t =>
                         {
@@ -594,6 +592,20 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(50)")
                         .HasColumnName("numero_comprobante");
 
+                    b.Property<decimal>("RecargoMonto")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("recargo_monto");
+
+                    b.Property<decimal>("RecargoPorcentaje")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("recargo_porcentaje");
+
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -626,6 +638,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("COMPRAS", null, t =>
                         {
+                            t.HasCheckConstraint("CK_COMPRAS_Recargo", "[recargo_porcentaje] BETWEEN 0 AND 100 AND [recargo_monto] >= 0");
+
                             t.HasCheckConstraint("CK_COMPRAS_Totales", "[subtotal] >= 0 AND [total] >= 0");
                         });
                 });
@@ -1646,6 +1660,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(150)")
                         .HasColumnName("razon_social");
 
+                    b.Property<decimal>("RecargoFacturaPorcentaje")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("recargo_factura_porcentaje");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
@@ -1660,6 +1681,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.ToTable("PROVEEDORES", null, t =>
                         {
                             t.HasCheckConstraint("CK_PROVEEDORES_Cuit", "LEN([cuit]) = 11 AND [cuit] NOT LIKE '%[^0-9]%'");
+
+                            t.HasCheckConstraint("CK_PROVEEDORES_RecargoFactura", "[recargo_factura_porcentaje] BETWEEN 0 AND 100");
                         });
                 });
 
