@@ -80,6 +80,39 @@ public class ConfiguracionComercialService : IConfiguracionComercialService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<decimal> ObtenerPorcentajeGananciaPredeterminadoAsync(CancellationToken cancellationToken = default)
+    {
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+
+        return configuracion?.PorcentajeGananciaPredeterminado
+            ?? ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica;
+    }
+
+    public async Task CambiarPorcentajeGananciaPredeterminadoAsync(
+        int idActor,
+        decimal porcentaje,
+        CancellationToken cancellationToken = default)
+    {
+        await AutorizacionGerente.ExigirAsync(
+            _usuarios,
+            idActor,
+            "Solo un Gerente puede cambiar el porcentaje de ganancia predeterminado.",
+            cancellationToken);
+
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        var esNueva = configuracion is null;
+        configuracion ??= new ConfiguracionComercial { Id = ConfiguracionComercial.IdUnico };
+
+        configuracion.CambiarPorcentajeGananciaPredeterminado(porcentaje);
+
+        if (esNueva)
+        {
+            await _configuraciones.AddAsync(configuracion, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<DatosFiscalesComercioDto> ObtenerDatosFiscalesAsync(CancellationToken cancellationToken = default)
     {
         // Sin fila, rigen los valores por defecto del dominio: sin CUIT, la facturación está inactiva (FE-31).

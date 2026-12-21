@@ -23,11 +23,13 @@ public interface IArticuloDialogService
     /// </summary>
     void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null);
 
+    /// <param name="porcentajeGananciaPredeterminado">Markup con el que arranca el alta (el que configuró el Gerente).</param>
     CrearArticuloDto? MostrarDialogoCrear(
         IReadOnlyList<CategoriaDto> categorias,
         IReadOnlyList<MarcaDto> marcas,
         Func<CrearArticuloDto, Task>? onGuardarAsync = null,
-        RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano);
+        RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano,
+        decimal porcentajeGananciaPredeterminado = Domain.Entities.ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica);
 
     /// <summary>
     /// Edición del artículo con sus fuentes de la base (Track 4.3, A-19, M5). Devuelve los datos guardados o null si

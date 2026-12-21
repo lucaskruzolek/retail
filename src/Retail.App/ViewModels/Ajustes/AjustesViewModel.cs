@@ -172,6 +172,115 @@ public partial class AjustesViewModel : ObservableObject
         }
     }
 
+    // ------------------------------------------------------------------ Markup predeterminado
+
+    /// <summary>
+    /// Markup predeterminado en texto con el formato es-AR del usuario ("40,00"); se interpreta al aplicar, igual que el
+    /// tope de facturación. Es un valor sugerido: no pasa por la política de redondeo, que es solo de precios.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AplicarGananciaPredeterminadaCommand))]
+    private string _porcentajeGananciaTexto = string.Empty;
+
+    /// <summary>Valor guardado en la base, para saber si el campo tiene un cambio sin aplicar.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AplicarGananciaPredeterminadaCommand))]
+    private decimal? _porcentajeGananciaGuardado;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AplicarGananciaPredeterminadaCommand))]
+    private bool _estaGuardandoGanancia;
+
+    /// <summary>Resultado de la última operación sobre el markup (confirmación o error), para mostrar bajo el campo.</summary>
+    [ObservableProperty]
+    private string? _mensajeGanancia;
+
+    [ObservableProperty]
+    private bool _mensajeGananciaEsError;
+
+    private bool PuedeAplicarGanancia()
+    {
+        return !EstaGuardandoGanancia
+            && decimal.TryParse(PorcentajeGananciaTexto, NumberStyles.Number, CulturaArgentina, out var porcentaje)
+            && porcentaje != PorcentajeGananciaGuardado;
+    }
+
+    private async Task CargarGananciaPredeterminadaAsync()
+    {
+        if (!MostrarPrecios || _configuracionComercial is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var vigente = await _configuracionComercial.ObtenerPorcentajeGananciaPredeterminadoAsync();
+            PorcentajeGananciaGuardado = vigente;
+            PorcentajeGananciaTexto = vigente.ToString("N2", CulturaArgentina);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo leer el porcentaje de ganancia predeterminado.");
+            MostrarMensajeGanancia("No se pudo leer el porcentaje de ganancia predeterminado.", esError: true);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(PuedeAplicarGanancia))]
+    private async Task AplicarGananciaPredeterminadaAsync()
+    {
+        if (_configuracionComercial is null || _session?.IdUsuario is not int idActor)
+        {
+            return;
+        }
+
+        if (!decimal.TryParse(PorcentajeGananciaTexto, NumberStyles.Number, CulturaArgentina, out var nuevo))
+        {
+            MostrarMensajeGanancia("Ingrese un porcentaje válido, por ejemplo 40,00.", esError: true);
+            return;
+        }
+
+        EstaGuardandoGanancia = true;
+        try
+        {
+            var anterior = PorcentajeGananciaGuardado;
+            await _configuracionComercial.CambiarPorcentajeGananciaPredeterminadoAsync(idActor, nuevo);
+
+            // Auditoría: cambia el valor con el que se precargan los artículos nuevos de todo el comercio.
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                _logger.LogInformation(
+                    "El usuario {IdUsuario} cambió el porcentaje de ganancia predeterminado de {Anterior} a {Nuevo}.",
+                    idActor,
+                    anterior,
+                    nuevo);
+            }
+
+            PorcentajeGananciaGuardado = nuevo;
+            MostrarMensajeGanancia(
+                "Guardado. Se precarga en el alta de artículos y en la incorporación desde catálogos; los artículos existentes no cambian.",
+                esError: false);
+        }
+        catch (Exception ex) when (ex is OperacionNoAutorizadaException or DomainException)
+        {
+            MostrarMensajeGanancia(ex.Message, esError: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "No se pudo guardar el porcentaje de ganancia predeterminado.");
+            MostrarMensajeGanancia("No se pudo guardar el porcentaje de ganancia. Intente nuevamente.", esError: true);
+        }
+        finally
+        {
+            EstaGuardandoGanancia = false;
+        }
+    }
+
+    private void MostrarMensajeGanancia(string mensaje, bool esError)
+    {
+        MensajeGanancia = mensaje;
+        MensajeGananciaEsError = esError;
+    }
+
     // ------------------------------------------------------------------ Facturación electrónica (módulo 5.2)
 
     /// <summary>Datos fiscales del comercio (condición, CUIT, tope). Nulo si no hay servicio o sesión.</summary>
@@ -198,6 +307,7 @@ public partial class AjustesViewModel : ObservableObject
     public async Task CargarAsync()
     {
         await CargarRedondeoAsync();
+        await CargarGananciaPredeterminadaAsync();
 
         if (DatosFiscales is not null)
         {

@@ -17,6 +17,13 @@ public record class ItemIncorporacionArticuloDto
     public required decimal PorcentajeGanancia { get; init; }
 
     /// <summary>
+    /// Precio de venta que la persona fijó a mano; nulo si dejó el que resulta del markup. Con valor, el servidor lo
+    /// guarda tal cual (sin política de redondeo) y deriva el markup de él: <see cref="PorcentajeGanancia"/> solo sirve
+    /// cuando este campo es nulo.
+    /// </summary>
+    public decimal? PrecioVentaManual { get; init; }
+
+    /// <summary>
     /// Unidades que ya hay en el local al dar de alta el artículo (inventario inicial). La mercadería que llega con
     /// factura del proveedor no entra por acá: se registra en Compras, que deja trazado el comprobante.
     /// </summary>

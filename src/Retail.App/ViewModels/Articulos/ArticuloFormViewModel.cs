@@ -69,7 +69,7 @@ public partial class ArticuloFormViewModel : ObservableObject
     private decimal _costoReposicion;
 
     [ObservableProperty]
-    private decimal _porcentajeGanancia = 40m;
+    private decimal _porcentajeGanancia = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica;
 
     [ObservableProperty]
     private decimal _precioVentaCalculado;
@@ -352,14 +352,20 @@ public partial class ArticuloFormViewModel : ObservableObject
         PrecioVentaCalculado = Articulo.CalcularPrecioVenta(CostoReposicion, PorcentajeGanancia, RedondeoPrecio);
     }
 
-    public void ConfigurarAlta(IReadOnlyList<CategoriaDto> categorias, IReadOnlyList<MarcaDto> marcas)
+    /// <param name="categorias">Categorías disponibles.</param>
+    /// <param name="marcas">Marcas disponibles.</param>
+    /// <param name="porcentajeGananciaPredeterminado">Markup con el que arranca el alta: el que configuró el Gerente.</param>
+    public void ConfigurarAlta(
+        IReadOnlyList<CategoriaDto> categorias,
+        IReadOnlyList<MarcaDto> marcas,
+        decimal porcentajeGananciaPredeterminado = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica)
     {
         EsModoEdicion = false;
         IdArticulo = 0;
         CodigoBarras = null;
         Descripcion = string.Empty;
         CostoReposicion = 0m;
-        PorcentajeGanancia = 40m;
+        PorcentajeGanancia = porcentajeGananciaPredeterminado;
         PrecioManual = 0m;
         _stockActualOriginal = 0;
         StockActual = 0;

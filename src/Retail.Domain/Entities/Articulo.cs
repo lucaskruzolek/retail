@@ -115,6 +115,54 @@ public class Articulo : BaseEntity, IAggregateRoot
     }
 
     /// <summary>
+    /// Inversa de <see cref="CalcularPrecioVenta"/>: el markup en porcentaje que lleva del costo al precio, exacto y
+    /// sin política de redondeo. El redondeo global es solo de precios (D-38): nunca se aplica al markup.
+    /// </summary>
+    /// <param name="costoReposicion">Costo de reposición; mayor que cero (con costo cero el markup no está definido).</param>
+    /// <param name="precioVenta">Precio de venta; no menor que el costo (no se admite un markup negativo).</param>
+    public static decimal CalcularPorcentajeGanancia(decimal costoReposicion, decimal precioVenta)
+    {
+        if (costoReposicion <= 0m)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(costoReposicion),
+                "El costo de reposición debe ser mayor que cero para calcular el porcentaje de ganancia.");
+        }
+
+        if (precioVenta < costoReposicion)
+        {
+            throw new ArgumentOutOfRangeException(nameof(precioVenta), "El precio de venta no puede ser menor que el costo.");
+        }
+
+        return ((precioVenta / costoReposicion) - 1m) * 100m;
+    }
+
+    /// <summary>
+    /// Fija el precio de venta que eligió una persona y deriva el markup que lo explica. El precio queda tal cual: es un
+    /// dato explícito, no un resultado calculado, así que la política de redondeo no lo toca. Un recálculo posterior
+    /// (cambio de costo) vuelve a aplicar el markup derivado y, ahí sí, la política.
+    /// </summary>
+    /// <exception cref="DomainException">El costo no es mayor que cero o el precio es menor que el costo.</exception>
+    public void FijarPrecioVenta(decimal precioVenta)
+    {
+        if (CostoReposicion <= 0m)
+        {
+            throw new DomainException("No se puede fijar el precio de un artículo sin costo de reposición.");
+        }
+
+        if (precioVenta < CostoReposicion)
+        {
+            throw new DomainException("El precio de venta no puede ser menor que el costo.");
+        }
+
+        // Se calcula antes de asignar: el artículo no queda con un precio nuevo y un markup viejo (H-08).
+        var porcentaje = CalcularPorcentajeGanancia(CostoReposicion, precioVenta);
+
+        PorcentajeGanancia = porcentaje;
+        PrecioVenta = precioVenta;
+    }
+
+    /// <summary>
     /// Costo de reposición de una presentación derivada: costo del origen dividido por las unidades que contiene (RF-21).
     /// </summary>
     public static decimal CalcularCostoPresentacion(decimal costoOrigen, int unidadesPorOrigen)

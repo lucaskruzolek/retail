@@ -34,6 +34,32 @@ public class ConfiguracionComercial : BaseEntity, IAggregateRoot
         RedondeoPrecio = redondeo;
     }
 
+    /// <summary>Markup (en %) con el que arranca un comercio nuevo, igual al que antes estaba fijo en el código.</summary>
+    public const decimal PorcentajeGananciaPredeterminadoDeFabrica = 40m;
+
+    /// <summary>Tope del markup predeterminado: evita un valor tipeado por error (por ejemplo, 4000 en lugar de 40).</summary>
+    public const decimal PorcentajeGananciaMaximo = 1_000m;
+
+    /// <summary>
+    /// Markup (en %) con el que se precargan el alta de artículos y la incorporación desde el catálogo del proveedor (el
+    /// usuario puede cambiarlo en cada artículo). Es un valor sugerido: no pasa por la política de redondeo, que solo
+    /// aplica a los precios (D-38), y cambiarlo no reescribe los artículos existentes.
+    /// </summary>
+    public decimal PorcentajeGananciaPredeterminado { get; private set; } = PorcentajeGananciaPredeterminadoDeFabrica;
+
+    /// <summary>Cambia el markup predeterminado.</summary>
+    /// <exception cref="DomainException">El valor es negativo o supera <see cref="PorcentajeGananciaMaximo"/>.</exception>
+    public void CambiarPorcentajeGananciaPredeterminado(decimal porcentaje)
+    {
+        if (porcentaje < 0m || porcentaje > PorcentajeGananciaMaximo)
+        {
+            throw new DomainException(
+                $"El porcentaje de ganancia predeterminado debe estar entre 0 y {PorcentajeGananciaMaximo:0}.");
+        }
+
+        PorcentajeGananciaPredeterminado = porcentaje;
+    }
+
     /// <summary>
     /// Importe desde el cual ARCA exige identificar al consumidor final (RG 5700/2025, consolidada por la RG 5866/2026).
     /// Es solo el valor inicial: el tope es editable porque ARCA lo actualiza (FE-20).

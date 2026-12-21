@@ -34,6 +34,11 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             tabla.HasCheckConstraint(
                 "CK_CONFIGURACION_COMERCIAL_PerfilMonotributo",
                 "[categoria_monotributo] IS NULL OR [categoria_monotributo] BETWEEN 'A' AND 'K'");
+
+            // Markup predeterminado: el mismo rango que valida el Dominio (0 a PorcentajeGananciaMaximo).
+            tabla.HasCheckConstraint(
+                "CK_CONFIGURACION_COMERCIAL_PorcentajeGananciaPredeterminado",
+                "[porcentaje_ganancia_predeterminado] BETWEEN 0 AND 1000");
         });
 
         builder.HasKey(c => c.Id);
@@ -103,6 +108,15 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             .IsFixedLength()
             .IsUnicode(false);
 
+        // Markup predeterminado de los formularios de artículos. Las filas existentes quedan en el valor de fábrica (40).
+        // El centinela es -1 y no 0: un markup predeterminado de 0 % es válido y EF no debe tomarlo por "sin asignar".
+        builder.Property(c => c.PorcentajeGananciaPredeterminado)
+            .HasColumnName("porcentaje_ganancia_predeterminado")
+            .HasPrecision(18, 4)
+            .HasSentinel(-1m)
+            .HasDefaultValue(ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica)
+            .IsRequired();
+
         builder.Property(c => c.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();
@@ -116,6 +130,7 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             RedondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano,
             CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
             TopeConsumidorFinalAnonimo = ConfiguracionComercial.TopeConsumidorFinalAnonimoPorDefecto,
+            PorcentajeGananciaPredeterminado = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica,
             CreatedAt = FechaSiembra,
             DeletedAt = (DateTime?)null
         });

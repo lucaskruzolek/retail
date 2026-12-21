@@ -26,6 +26,21 @@ public interface IConfiguracionComercialService
     Task CambiarRedondeoPrecioAsync(int idActor, RedondeoPrecioEnum redondeo, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Markup (en %) con el que se precargan el alta de artículos y la incorporación desde el catálogo del proveedor. Lo
+    /// consulta cualquier operador. Si la fila de configuración no existe, rige el valor de fábrica
+    /// (<see cref="Domain.Entities.ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica"/>).
+    /// </summary>
+    Task<decimal> ObtenerPorcentajeGananciaPredeterminadoAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cambia el markup predeterminado. Solo un Gerente. Es un valor sugerido: no reescribe los artículos existentes y no
+    /// pasa por la política de redondeo, que es solo de precios.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.OperacionNoAutorizadaException">El actor no existe, está dado de baja o no es Gerente.</exception>
+    /// <exception cref="Domain.Exceptions.DomainException">El porcentaje es negativo o supera el máximo.</exception>
+    Task CambiarPorcentajeGananciaPredeterminadoAsync(int idActor, decimal porcentaje, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Datos fiscales del comercio (FE-02, FE-03, FE-20). Si la fila de configuración no existe, los valores por
     /// defecto del dominio: sin CUIT, y por lo tanto con la facturación inactiva (FE-31).
     /// </summary>

@@ -125,8 +125,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnName("origen_marca");
 
                     b.Property<decimal>("PorcentajeGanancia")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
                         .HasColumnName("porcentaje_ganancia");
 
                     b.Property<decimal>("PrecioVenta")
@@ -802,6 +802,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("SiempreFacturar")
                         .HasColumnName("politica_facturacion");
 
+                    b.Property<decimal>("PorcentajeGananciaPredeterminado")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(40m)
+                        .HasColumnName("porcentaje_ganancia_predeterminado");
+
                     b.Property<string>("RazonSocialEmisor")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)")
@@ -828,6 +835,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion", "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago')");
 
+                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PorcentajeGananciaPredeterminado", "[porcentaje_ganancia_predeterminado] BETWEEN 0 AND 1000");
+
                             t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_RedondeoPrecio", "[redondeo_precio] IN ('EnteroMasCercano', 'MultiploDe5Superior', 'MultiploDe5Inferior', 'MultiploDe10Superior', 'MultiploDe10Inferior', 'MultiploDe100Superior', 'MultiploDe100Inferior')");
                         });
 
@@ -837,6 +846,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
                             Id = 1,
                             CondicionFiscalEmisor = "ResponsableInscripto",
                             CreatedAt = new DateTime(2026, 11, 11, 0, 0, 0, 0, DateTimeKind.Utc),
+                            PorcentajeGananciaPredeterminado = 40m,
                             RedondeoPrecio = "EnteroMasCercano",
                             TopeConsumidorFinalAnonimo = 10000000m
                         });

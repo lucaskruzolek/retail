@@ -480,6 +480,7 @@ public class PaginasSnapshotTests
 
             var configuracion = Substitute.For<IConfiguracionComercialService>();
             configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
+            configuracion.ObtenerPorcentajeGananciaPredeterminadoAsync(Arg.Any<CancellationToken>()).Returns(40m);
             configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
             {
                 CondicionFiscalEmisor = CondicionFiscalEmisorEnum.ResponsableInscripto,
@@ -536,6 +537,7 @@ public class PaginasSnapshotTests
 
             var configuracion = Substitute.For<IConfiguracionComercialService>();
             configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
+            configuracion.ObtenerPorcentajeGananciaPredeterminadoAsync(Arg.Any<CancellationToken>()).Returns(40m);
             configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(new DatosFiscalesComercioDto
             {
                 CondicionFiscalEmisor = CondicionFiscalEmisorEnum.Monotributo,

@@ -162,4 +162,73 @@ public class AjustesViewModelTests
         viewModel.MensajeRedondeo.Should().Be("Solo un Gerente puede cambiar el redondeo de los precios.");
         viewModel.HayCambioDeRedondeo.Should().BeTrue();
     }
+
+    // ------------------------------------------------------------------ Markup predeterminado
+
+    [Fact]
+    public async Task CargarAsync_Gerente_MuestraElPorcentajeGuardadoSinCambiosPendientes()
+    {
+        var viewModel = CrearViewModelConPrecios(esGerente: true);
+        _configuracion.ObtenerPorcentajeGananciaPredeterminadoAsync(Arg.Any<CancellationToken>()).Returns(32.5m);
+
+        await viewModel.CargarAsync();
+
+        viewModel.PorcentajeGananciaTexto.Should().Be("32,50");
+        viewModel.AplicarGananciaPredeterminadaCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CargarAsync_NoGerente_NoConsultaElPorcentajePredeterminado()
+    {
+        var viewModel = CrearViewModelConPrecios(esGerente: false);
+
+        await viewModel.CargarAsync();
+
+        await _configuracion.DidNotReceive().ObtenerPorcentajeGananciaPredeterminadoAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task AplicarGananciaPredeterminada_ConUnValorNuevo_LoGuardaConElActor()
+    {
+        var viewModel = CrearViewModelConPrecios(esGerente: true);
+        _configuracion.ObtenerPorcentajeGananciaPredeterminadoAsync(Arg.Any<CancellationToken>()).Returns(40m);
+        await viewModel.CargarAsync();
+        viewModel.PorcentajeGananciaTexto = "35,5";
+
+        await viewModel.AplicarGananciaPredeterminadaCommand.ExecuteAsync(null);
+
+        await _configuracion.Received(1).CambiarPorcentajeGananciaPredeterminadoAsync(IdGerente, 35.5m, Arg.Any<CancellationToken>());
+        viewModel.MensajeGananciaEsError.Should().BeFalse();
+        viewModel.MensajeGanancia.Should().StartWith("Guardado.");
+        viewModel.AplicarGananciaPredeterminadaCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    public async Task AplicarGananciaPredeterminada_TextoNoNumerico_NoSePuedeAplicar(string texto)
+    {
+        var viewModel = CrearViewModelConPrecios(esGerente: true);
+        await viewModel.CargarAsync();
+        viewModel.PorcentajeGananciaTexto = texto;
+
+        viewModel.AplicarGananciaPredeterminadaCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AplicarGananciaPredeterminada_ElDominioLoRechaza_MuestraElErrorYConservaElCambioPendiente()
+    {
+        var viewModel = CrearViewModelConPrecios(esGerente: true);
+        _configuracion.ObtenerPorcentajeGananciaPredeterminadoAsync(Arg.Any<CancellationToken>()).Returns(40m);
+        await viewModel.CargarAsync();
+        viewModel.PorcentajeGananciaTexto = "5000";
+        _configuracion.CambiarPorcentajeGananciaPredeterminadoAsync(Arg.Any<int>(), Arg.Any<decimal>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new DomainException("El porcentaje de ganancia predeterminado debe estar entre 0 y 1000.")));
+
+        await viewModel.AplicarGananciaPredeterminadaCommand.ExecuteAsync(null);
+
+        viewModel.MensajeGananciaEsError.Should().BeTrue();
+        viewModel.MensajeGanancia.Should().Contain("entre 0 y 1000");
+        viewModel.AplicarGananciaPredeterminadaCommand.CanExecute(null).Should().BeTrue();
+    }
 }

@@ -7,6 +7,7 @@ using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 
 namespace Retail.App.Services;
@@ -70,10 +71,11 @@ public class ArticuloDialogService : IArticuloDialogService
         IReadOnlyList<CategoriaDto> categorias,
         IReadOnlyList<MarcaDto> marcas,
         Func<CrearArticuloDto, Task>? onGuardarAsync = null,
-        RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano)
+        RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano,
+        decimal porcentajeGananciaPredeterminado = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica)
     {
         var vm = new ArticuloFormViewModel { RedondeoPrecio = redondeoPrecio };
-        vm.ConfigurarAlta(categorias, marcas);
+        vm.ConfigurarAlta(categorias, marcas, porcentajeGananciaPredeterminado);
         vm.OnAbrirSelectorProveedorAsync = async (texto, idsEnFormulario) =>
         {
             return await AbrirSelectorCatalogoProveedorAsync(

@@ -12,6 +12,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
@@ -950,7 +951,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
     /// </remarks>
     private async Task<bool> IncorporarAsync(IList<CatalogoProveedorDto> items)
     {
-        (IReadOnlyList<CategoriaDto> Categorias, IReadOnlyList<MarcaDto> Marcas, RedondeoPrecioEnum Redondeo)? diccionarios = null;
+        (IReadOnlyList<CategoriaDto> Categorias, IReadOnlyList<MarcaDto> Marcas, RedondeoPrecioEnum Redondeo, decimal PorcentajeGanancia)? diccionarios = null;
         Exception? error = null;
         await _cargaCatalogo.EjecutarOperacionAsync(
             token => Task.Run(
@@ -964,7 +965,12 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
                     var redondeo = _configuracionComercial is null
                         ? RedondeoPrecioEnum.EnteroMasCercano
                         : await _configuracionComercial.ObtenerRedondeoPrecioAsync(token);
-                    return (Categorias: categorias, Marcas: marcas, Redondeo: redondeo);
+
+                    // Markup predeterminado que el Gerente configuró en Ajustes: precarga el modal.
+                    var porcentajeGanancia = _configuracionComercial is null
+                        ? ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica
+                        : await _configuracionComercial.ObtenerPorcentajeGananciaPredeterminadoAsync(token);
+                    return (Categorias: categorias, Marcas: marcas, Redondeo: redondeo, PorcentajeGanancia: porcentajeGanancia);
                 },
                 token),
             d => diccionarios = d,
@@ -977,7 +983,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         }
 
         var modalVm = _incorporarModalViewModel;
-        modalVm.Inicializar(d.Categorias, d.Marcas, items, d.Redondeo);
+        modalVm.Inicializar(d.Categorias, d.Marcas, items, d.Redondeo, d.PorcentajeGanancia);
 
         if (!_dialogService.MostrarIncorporacion(modalVm))
         {

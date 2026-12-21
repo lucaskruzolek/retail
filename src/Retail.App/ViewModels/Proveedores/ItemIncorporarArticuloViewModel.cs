@@ -34,11 +34,42 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
         ? CodigoProveedor
         : $"{CodigoProveedor} · {CodigoBarras}";
 
+    /// <summary>
+    /// Markup en porcentaje. Editarlo recalcula el precio (con la política de redondeo); editar el precio lo recalcula a
+    /// él, exacto y sin redondeo: la política es solo de precios (D-38).
+    /// </summary>
     [ObservableProperty]
     private decimal _porcentajeGanancia;
 
+    /// <summary>
+    /// Precio de venta final. Editable: lo que escribe la persona se guarda tal cual y el markup se deriva de él.
+    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrecioValido))]
     private decimal _precioVenta;
+
+    /// <summary>
+    /// La persona fijó el precio a mano. Sigue así hasta que vuelva a editar el markup (o se aplique la ganancia global),
+    /// que devuelve el precio al que resulta del cálculo. Solo un precio manual viaja al servidor como tal.
+    /// </summary>
+    [ObservableProperty]
+    private bool _precioEsManual;
+
+    // Quien origina el cambio (markup o precio) actualiza al otro dentro de esta guarda: sin ella, cada actualización
+    // dispararía la contraria y las dos propiedades se pisarían en un ciclo.
+    private bool _sincronizando;
+
+    /// <summary>
+    /// Con costo cero el markup no está definido, así que el precio no se puede derivar ni fijar a mano: queda de solo
+    /// lectura (y en cero).
+    /// </summary>
+    public bool PrecioSoloLectura => CostoReposicion <= 0m;
+
+    /// <summary>
+    /// El precio no puede quedar por debajo del costo (no hay markup negativo). Una fila con precio inválido impide
+    /// confirmar el modal.
+    /// </summary>
+    public bool PrecioValido => PrecioVenta >= CostoReposicion;
 
     /// <summary>
     /// Unidades que ya hay en el local (inventario inicial); la mercadería que llega con factura va por Compras.
@@ -163,7 +194,51 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
 
     partial void OnPorcentajeGananciaChanged(decimal value)
     {
-        PrecioVenta = Articulo.CalcularPrecioVenta(CostoReposicion, value, _redondeoPrecio);
+        if (_sincronizando)
+        {
+            return;
+        }
+
+        // Un markup negativo no se puede traducir en precio: se conserva el precio anterior y el modal rechaza la
+        // confirmación (la validación del ViewModel del modal informa el motivo).
+        if (value < 0m)
+        {
+            return;
+        }
+
+        PrecioEsManual = false;
+        Sincronizando(() => PrecioVenta = Articulo.CalcularPrecioVenta(CostoReposicion, value, _redondeoPrecio));
+    }
+
+    partial void OnPrecioVentaChanged(decimal value)
+    {
+        if (_sincronizando)
+        {
+            return;
+        }
+
+        PrecioEsManual = true;
+
+        // Un precio por debajo del costo (o sin costo) no tiene markup: se marca como inválido y el markup no cambia.
+        if (CostoReposicion <= 0m || value < CostoReposicion)
+        {
+            return;
+        }
+
+        Sincronizando(() => PorcentajeGanancia = Articulo.CalcularPorcentajeGanancia(CostoReposicion, value));
+    }
+
+    private void Sincronizando(Action actualizar)
+    {
+        _sincronizando = true;
+        try
+        {
+            actualizar();
+        }
+        finally
+        {
+            _sincronizando = false;
+        }
     }
 
     /// <summary>

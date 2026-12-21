@@ -120,9 +120,11 @@ public class ArticuloConfiguration : IEntityTypeConfiguration<Articulo>
             .HasPrecision(18, 2)
             .IsRequired();
 
+        // Escala 4: un precio fijado a mano deriva un markup con decimales, y recortarlo a 2 haría que un recálculo
+        // posterior (cambio de costo) se desviara del precio que eligió la persona. El markup no pasa por el redondeo.
         builder.Property(a => a.PorcentajeGanancia)
             .HasColumnName("porcentaje_ganancia")
-            .HasPrecision(18, 2)
+            .HasPrecision(18, 4)
             .IsRequired();
 
         builder.Property(a => a.PrecioVenta)

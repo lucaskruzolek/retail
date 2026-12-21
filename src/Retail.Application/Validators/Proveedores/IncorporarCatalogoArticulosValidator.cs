@@ -23,6 +23,13 @@ public class IncorporarCatalogoArticulosValidator : AbstractValidator<Incorporar
                 item.RuleFor(i => i.PorcentajeGanancia)
                     .GreaterThanOrEqualTo(0m).WithMessage("El porcentaje de ganancia no puede ser negativo.");
 
+                // Los pesos tienen centavos como máximo: es la escala de la columna precio_venta.
+                item.RuleFor(i => i.PrecioVentaManual)
+                    .GreaterThan(0m).WithMessage("El precio de venta debe ser mayor a cero.")
+                    .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+                    .WithMessage("El precio de venta admite hasta 2 decimales.")
+                    .When(i => i.PrecioVentaManual.HasValue);
+
                 item.RuleFor(i => i.StockInicial)
                     .GreaterThanOrEqualTo(0).WithMessage("El stock inicial no puede ser negativo.");
 

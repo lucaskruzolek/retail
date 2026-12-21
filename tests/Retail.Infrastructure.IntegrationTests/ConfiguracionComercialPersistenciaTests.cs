@@ -105,6 +105,91 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
             .Which.Message.Should().Contain("CK_CONFIGURACION_COMERCIAL_RedondeoPrecio");
     }
 
+    // ---------- Markup predeterminado ----------
+
+    private static ConfiguracionComercialService CrearServicio(RetailDbContext contexto)
+    {
+        return new ConfiguracionComercialService(
+            new Repository<ConfiguracionComercial>(contexto),
+            new Repository<Usuario>(contexto),
+            new Repository<ComprobanteFiscal>(contexto),
+            new UnitOfWork(contexto),
+            new CambiarDatosFiscalesValidator(TimeProvider.System),
+            new Retail.Application.Validators.Monotributo.PerfilMonotributoDtoValidator(),
+            TimeProvider.System);
+    }
+
+    [Fact]
+    public async Task Migracion_LaFilaSembradaQuedaConElMarkupDeFabrica()
+    {
+        var fila = await _context.ConfiguracionesComerciales.AsNoTracking().SingleAsync();
+
+        fila.PorcentajeGananciaPredeterminado.Should().Be(ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(32.5)]
+    [InlineData(1000)]
+    public async Task CambiarPorcentajeGananciaPredeterminadoAsync_PorUnGerente_LoPersisteIncluidoCeroYOtroContextoLoLee(double porcentaje)
+    {
+        // Arrange: el cero es el caso delicado, porque EF toma el valor CLR por defecto como "sin asignar" salvo que el
+        // centinela de la columna sea otro.
+        var gerente = Usuario.Crear("gerente.markup", "Ana", "López", "hash", RolUsuarioEnum.Gerente, "ana.markup@libreria.com");
+        _context.Usuarios.Add(gerente);
+        await _context.SaveChangesAsync();
+
+        // Act
+        await CrearServicio(_context).CambiarPorcentajeGananciaPredeterminadoAsync(gerente.Id, (decimal)porcentaje);
+
+        // Assert
+        await using var otraTerminal = CrearContexto();
+        var leido = await CrearServicio(otraTerminal).ObtenerPorcentajeGananciaPredeterminadoAsync();
+        leido.Should().Be((decimal)porcentaje);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1000.01)]
+    public async Task PorcentajeGananciaPredeterminado_FueraDeRango_LoRechazaElCheck(double porcentaje)
+    {
+        // Act: un script externo que salta el Dominio
+        var valor = (decimal)porcentaje;
+        var accion = () => _context.Database.ExecuteSqlAsync(
+            $"UPDATE CONFIGURACION_COMERCIAL SET porcentaje_ganancia_predeterminado = {valor} WHERE id_configuracion_comercial = 1");
+
+        // Assert
+        (await accion.Should().ThrowAsync<Microsoft.Data.SqlClient.SqlException>())
+            .Which.Message.Should().Contain("CK_CONFIGURACION_COMERCIAL_PorcentajeGananciaPredeterminado");
+    }
+
+    [Fact]
+    public async Task PorcentajeGananciaDelArticulo_ConPrecioFijadoAMano_ConservaCuatroDecimales()
+    {
+        // Arrange: 1003 sobre un costo de 833 deriva un markup de 20,4...% que la columna debe guardar sin recortar a 2
+        // decimales, para que un recálculo posterior por cambio de costo no se desvíe del precio elegido.
+        var articulo = new Articulo
+        {
+            Descripcion = "Cuaderno",
+            CostoReposicion = 833m,
+            PorcentajeGanancia = 40m,
+            PrecioVenta = 1166m,
+            StockMinimo = 5
+        };
+        articulo.FijarPrecioVenta(1003m);
+        _context.Articulos.Add(articulo);
+        await _context.SaveChangesAsync();
+
+        // Act
+        await using var otraTerminal = CrearContexto();
+        var leido = await otraTerminal.Articulos.AsNoTracking().SingleAsync(a => a.Id == articulo.Id);
+
+        // Assert
+        leido.PrecioVenta.Should().Be(1003m);
+        leido.PorcentajeGanancia.Should().Be(Math.Round(Articulo.CalcularPorcentajeGanancia(833m, 1003m), 4));
+        leido.PorcentajeGanancia.Should().NotBe(Math.Round(leido.PorcentajeGanancia, 2));
+    }
+
     [Fact]
     public async Task Migracion_LaFilaSembradaQuedaConSiempreFacturarYSinDatosDelEmisor()
     {
