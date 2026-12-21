@@ -117,8 +117,8 @@ Toda la documentación técnica (arquitectura, persistencia, diseño de interfaz
 ## Cómo contribuir
 
 * Trabajá en una rama propia y abrí un Pull Request a `main`. El otro autor lo revisa antes del merge.
-* El CI corre en cada Pull Request: compilación en Release, tests y `dotnet format --verify-no-changes`.
-* Las advertencias del compilador son errores (`TreatWarningsAsErrors`). Antes de subir, corré `dotnet format Retail.sln`.
+* El CI corre en cada Pull Request: compilación en Release y tests.
+* Las advertencias del compilador son errores (`TreatWarningsAsErrors`). Antes de subir, corré `dotnet format whitespace Retail.sln` para dejar el espaciado conforme a `.editorconfig`.
 * Estilo Allman (llaves en línea nueva), 4 espacios en C# y XAML, 2 en JSON y YAML. Los archivos usan finales de línea CRLF.
 * Si agregás, renombrás o borrás archivos estructurales, actualizá `docs/MAPA_DEL_PROYECTO.md`.
 

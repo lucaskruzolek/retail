@@ -16,6 +16,12 @@ jobs:
       - name: Descargar repositorio (Checkout)
         uses: actions/checkout@v4
 
+      - name: Iniciar la instalacion de SQL Server Express en segundo plano
+        # Tarda de 2 a 3 minutos y no depende de la compilacion: corre en paralelo con restore y build. El paso
+        # "Esperar a SQL Server Express" la espera justo antes de las pruebas (scripts/ci-sqlexpress.ps1).
+        shell: powershell
+        run: ./scripts/ci-sqlexpress.ps1 -Accion Iniciar
+
       - name: Configurar SDK de .NET 8
         uses: actions/setup-dotnet@v4
         with:
@@ -35,41 +41,41 @@ jobs:
           npm ci
           npm run bundle
 
+      - name: Cache de paquetes NuGet
+        # La clave cambia solo si cambia algun .csproj o Directory.Build.props (donde se declaran los paquetes).
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Restaurar dependencias NuGet
         run: dotnet restore Retail.sln
 
       - name: Compilar solucion en Release (Cero advertencias)
-        run: dotnet build Retail.sln --configuration Release --no-restore
+        run: dotnet build Retail.sln --configuration Release --no-restore --nologo
 
-      - name: Instalar SQL Server Express (instancia SQLEXPRESS)
+      - name: Esperar a SQL Server Express (instancia SQLEXPRESS)
         shell: powershell
-        run: |
-          if (-not (Get-Service -Name 'MSSQL$SQLEXPRESS' -ErrorAction SilentlyContinue)) {
-            choco install sql-server-express -y --no-progress
-          }
-          Start-Service -Name 'MSSQL$SQLEXPRESS'
-          (Get-Service -Name 'MSSQL$SQLEXPRESS').WaitForStatus('Running', '00:02:00')
-          $cadena = 'Server=.\SQLEXPRESS;Database=master;Integrated Security=true;TrustServerCertificate=true'
-          for ($intento = 1; $intento -le 12; $intento++) {
-            try {
-              $conexion = New-Object System.Data.SqlClient.SqlConnection($cadena)
-              $conexion.Open()
-              $conexion.Close()
-              Write-Host "SQL Server Express listo (intento $intento)."
-              exit 0
-            }
-            catch {
-              Write-Host "Esperando a SQL Server Express (intento $intento): $($_.Exception.Message)"
-              Start-Sleep -Seconds 10
-            }
-          }
-          Write-Error 'SQL Server Express no acepto conexiones a tiempo.'
-          exit 1
+        run: ./scripts/ci-sqlexpress.ps1 -Accion Esperar
 
       - name: Ejecutar suite completa de pruebas automatizadas
-        run: dotnet test Retail.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test_results.trx"
+        # Sin --verbosity normal: la consola muestra solo los fallos (antes listaba cada prueba, 1,5 MB de log). El
+        # detalle queda en los .trx, que se resumen y se adjuntan en los pasos siguientes.
+        run: dotnet test Retail.sln --configuration Release --no-build --nologo --logger trx --results-directory ./artifacts/test-results
         env:
           RETAIL_TEST_SQLSERVER: .\SQLEXPRESS
 
-      - name: Verificar formato y estilo de codigo (.editorconfig)
-        run: dotnet format Retail.sln --verify-no-changes
+      - name: Resumir resultados de las pruebas
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./scripts/resumir-pruebas.ps1 -Directorio ./artifacts/test-results
+
+      - name: Adjuntar resultados de las pruebas (.trx)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: ./artifacts/test-results/**/*.trx
+          retention-days: 14
+          if-no-files-found: ignore

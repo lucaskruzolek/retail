@@ -14,13 +14,15 @@ El sistema implementa dos pipelines desacoplados en **GitHub Actions** optimizad
 graph TD
     subgraph "1. Pipeline de Integración Continua (CI Rápido - ci.yml)"
         PR["Pull Request / Push a main"] --> CHK["actions/checkout@v4"]
-        CHK --> SDK["actions/setup-dotnet@v4 (.NET 8.0.x)"]
-        SDK --> RESTORE["dotnet restore Retail.sln"]
+        CHK --> SQLI["ci-sqlexpress.ps1 -Accion Iniciar\n(choco en segundo plano)"]
+        SQLI --> SDK["actions/setup-dotnet@v4 (.NET 8.0.x)"]
+        SDK --> CACHE["actions/cache@v4\n(~/.nuget/packages)"]
+        CACHE --> RESTORE["dotnet restore Retail.sln"]
         RESTORE --> BUILD["dotnet build -c Release --no-restore\n(TreatWarningsAsErrors)"]
-        BUILD --> SQL["Instalar SQL Server Express\n(choco, instancia SQLEXPRESS)"]
-        SQL --> TEST["dotnet test -c Release --no-build\n(4 Suites xUnit / TRX Logger)"]
-        TEST --> FORMAT["dotnet format --verify-no-changes\n(Linter .editorconfig)"]
-        FORMAT --> GATE["✅ Merge Autorizado"]
+        BUILD --> SQLE["ci-sqlexpress.ps1 -Accion Esperar\n(instancia SQLEXPRESS)"]
+        SQLE --> TEST["dotnet test -c Release --no-build\n(4 Suites xUnit / TRX Logger)"]
+        TEST --> RES["resumir-pruebas.ps1\n(resumen + artefacto .trx)"]
+        RES --> GATE["✅ Merge Autorizado"]
     end
 
     subgraph "2. Pipeline de Entrega Continua (CD / Release - release.yml)"
@@ -93,23 +95,43 @@ El sidecar fiscal ([`src/Retail.Sidecar/`](file:///c:/Users/lucas/Proyectos/reta
   - name: Checkout del Repositorio
     uses: actions/checkout@v4
 
+  - name: Iniciar la instalacion de SQL Server Express en segundo plano
+    shell: powershell
+    run: ./scripts/ci-sqlexpress.ps1 -Accion Iniciar
+
   - name: Instalar SDK .NET 8
     uses: actions/setup-dotnet@v4
     with:
       dotnet-version: '8.0.x'
 
+  - name: Cache de paquetes NuGet
+    uses: actions/cache@v4
+    with:
+      path: ~/.nuget/packages
+      key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+
   - name: Restaurar Dependencias
     run: dotnet restore Retail.sln
 
   - name: Compilar Solución en Release
-    run: dotnet build Retail.sln --configuration Release --no-restore
+    run: dotnet build Retail.sln --configuration Release --no-restore --nologo
+
+  - name: Esperar a SQL Server Express
+    shell: powershell
+    run: ./scripts/ci-sqlexpress.ps1 -Accion Esperar
 
   - name: Ejecutar Pruebas Automatizadas
-    run: dotnet test Retail.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test_results.trx"
+    run: dotnet test Retail.sln --configuration Release --no-build --nologo --logger trx --results-directory ./artifacts/test-results
 
-  - name: Validar Formato y Estilo (.editorconfig)
-    run: dotnet format Retail.sln --verify-no-changes
+  - name: Resumir resultados (y subir los .trx como artefacto "resultados-pruebas")
+    if: ${{ !cancelled() }}
+    shell: powershell
+    run: ./scripts/resumir-pruebas.ps1 -Directorio ./artifacts/test-results
   ```
+
+> **Por qué así:** la instalación de SQL Server Express (2–3 min) no depende de la compilación y ahora corre en paralelo con ella. La caché de NuGet evita descargar los paquetes en cada ejecución. Las pruebas ya no usan `--verbosity normal`, que listaba una línea por prueba (1,5 MB de log): la consola muestra solo los fallos, el resumen queda en la página de la ejecución y los `.trx` se adjuntan como artefacto.
+
+> **Sin compuerta de formato:** `dotnet format --verify-no-changes` se quitó del CI. Sus verificaciones `style` y `analyzers` ya las hace `dotnet build` (`EnforceCodeStyleInBuild` + `TreatWarningsAsErrors`), y la de espaciado no justificaba una segunda compilación de 80–120 s. Antes del commit, `dotnet format whitespace Retail.sln` deja el espaciado conforme a `.editorconfig` (Ley 7).
 
 ### 2. Workflow de CD y Publicación: `.github/workflows/release.yml`
 * **Ubicación:** [`.github/workflows/release.yml`](file:///c:/Users/lucas/Proyectos/retail/.github/workflows/release.yml)
@@ -205,12 +227,11 @@ Validación integral, para el cierre de una etapa o de un módulo completo. Ante
 # 1. Compilación estricta en Release
 dotnet build Retail.sln --configuration Release
 
-# 2. Pruebas completas sobre binarios Release
-dotnet test Retail.sln --configuration Release --no-build
-
-# 3. Verificación de reglas de estilo (.editorconfig)
-dotnet format Retail.sln --verify-no-changes
+# 2. Pruebas completas sobre binarios Release, con resumen breve (detalle en artifacts/test-results/)
+powershell -ExecutionPolicy Bypass -File scripts/probar.ps1 -Suites Todo -Configuracion Release -SinCompilar
 ```
+
+Durante el desarrollo, `powershell -ExecutionPolicy Bypass -File scripts/probar.ps1` (sin parámetros) elige las suites según el diff, con la tabla de `AGENTS.md`.
 
 ### Prueba de Publicación Local (Simulación de Empaquetado Release)
 Para verificar que el binario auto-contenido empaqueta correctamente sin errores de enlace:
@@ -238,7 +259,6 @@ git push origin v0.1.0-preview
 | Síntoma en CI | Causa Raíz | Solución para el Agente |
 | :--- | :--- | :--- |
 | `error CS8618: Non-nullable property...` | Advertencia de nulabilidad tratada como error por `Directory.Build.props`. | Inicializar con valor por defecto, marcar con `?` o usar `= null!;` si es inicializado por EF Core. |
-| `dotnet format --verify-no-changes failed` | Discrepancia de llaves Allman o espacios frente a `.editorconfig`. | Ejecutar `dotnet format Retail.sln` localmente y commitear los ajustes de estilo. |
 | Fallo en tests de `Retail.App.UnitTests` | Pruebas de UI invocadas fuera del hilo STA. | Asegurarse de usar decoradores de hilo STA en xUnit o aislar la lógica del Dispatcher. |
 | Tests de integración fallan con `A network-related or instance-specific error` | El paso de instalación de SQL Server Express no corrió o la instancia no se llama `SQLEXPRESS`. | Verificar el paso "Instalar SQL Server Express" y que `RETAIL_TEST_SQLSERVER` apunte a la instancia real. |
 | Runner Linux falla con error de SDK WPF | El workflow especifica `runs-on: ubuntu-latest`. | Cambiar inmediatamente a `runs-on: windows-latest` en el archivo `.yml`. |

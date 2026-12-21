@@ -138,13 +138,18 @@ El bucle de verificación técnica no debe ejecutarse a ciegas. Su aplicación q
 * **Durante el desarrollo iterativo (Ciclo Rápido):** Si se modifica un componente aislado (por ejemplo, una entidad en `Retail.Domain` o un servicio en `Retail.Application`), el agente tiene discreción para ejecutar únicamente la suite de tests correspondiente (ej. `dotnet test tests/Retail.Domain.UnitTests/`) para obtener feedback inmediato sin demoras.
 * **Previo a un PR (Verificación Selectiva Local):** La suite completa corre siempre en CI (`ci.yml`) en cada PR a `main`, así que localmente se corre solo lo que el cambio puede romper. Las suites se eligen por las rutas del diff (`git diff --name-only origin/main...HEAD`), sin leer los tests: la carpeta y el namespace de cada test reflejan la capa y el área que prueba.
 
-| Si el diff toca... | Ejecutar además de compilar y de `dotnet format --verify-no-changes` | Tiempo aprox. |
+**Cómo correrlas:** `powershell -ExecutionPolicy Bypass -File scripts/probar.ps1` aplica esta tabla sola (lee el diff contra `origin/main` más los cambios sin commitear), compila una vez, corre los proyectos en paralelo y muestra **solo un resumen**: una línea por proyecto y, por cada fallo, el nombre, las primeras líneas del mensaje y la línea del test. Con `-Suites Dominio,Aplicacion` (o `App`, `Snapshots`, `Integracion`, `Backups`, `Rendimiento`, `Todo`) se eligen a mano. El detalle queda en `artifacts/test-results/<fecha-hora>/` (`.log` y `.trx` por proyecto).
+
+| Si el diff toca... | Suite de `probar.ps1` (equivale a ejecutar además de compilar) | Tiempo aprox. |
 | :--- | :--- | :--- |
-| Cualquier `.cs`/`.xaml`/`.csproj` | `dotnet test tests/Retail.Domain.UnitTests` y `tests/Retail.Application.UnitTests` | < 30 s |
-| `src/Retail.App/` | `dotnet test tests/Retail.App.UnitTests` (+ `audit-xaml.ps1` si hay `.xaml`) | ≈ 2 min |
-| `src/Retail.Domain/`, `src/Retail.Application/` o `src/Retail.Infrastructure/` | `dotnet test tests/Retail.Infrastructure.IntegrationTests --filter "FullyQualifiedName!~IntegrationTests.Backups&Category!=Rendimiento"` | ≈ 2 min |
-| Cualquier carpeta `Backups/`, `Persistence/Migrations/` o `scripts/registrar-tarea-backup.ps1` | `dotnet test tests/Retail.Infrastructure.IntegrationTests --filter "FullyQualifiedName~IntegrationTests.Backups"` | ≈ 3 min |
-| El importador de planillas (`Importacion*`, `ExcelCatalogParser`) | `dotnet test tests/Retail.Infrastructure.IntegrationTests --filter "Category=Rendimiento"` | ≈ 1 min |
+| Cualquier `.cs`/`.xaml`/`.csproj` | `Dominio` y `Aplicacion`: `dotnet test tests/Retail.Domain.UnitTests` y `tests/Retail.Application.UnitTests` | < 30 s |
+| `src/Retail.App/` | `App`: `dotnet test tests/Retail.App.UnitTests --filter "Category!=Snapshot"` (+ `audit-xaml.ps1` si hay `.xaml`) | ≈ 1 min |
+| Un `.xaml`, `src/Retail.App/Styles/` o las pruebas de `Snapshots/` | `Snapshots`: `dotnet test tests/Retail.App.UnitTests --filter "Category=Snapshot"` (Ley 9) | ≈ 1 min |
+| `src/Retail.Domain/`, `src/Retail.Application/` o `src/Retail.Infrastructure/` | `Integracion`: `dotnet test tests/Retail.Infrastructure.IntegrationTests --filter "FullyQualifiedName!~IntegrationTests.Backups&Category!=Rendimiento"` | ≈ 2 min |
+| Cualquier carpeta `Backups/`, `Persistence/Migrations/` o `scripts/registrar-tarea-backup.ps1` | `Backups`: `dotnet test tests/Retail.Infrastructure.IntegrationTests --filter "FullyQualifiedName~IntegrationTests.Backups"` | ≈ 3 min |
+| El importador de planillas (`Importacion*`, `ExcelCatalogParser`) | `Rendimiento`: `dotnet test tests/Retail.Infrastructure.IntegrationTests --filter "Category=Rendimiento"` | ≈ 1 min |
+
+* **Lectura de resultados (cuidar la ventana de contexto):** nunca correr pruebas con `--verbosity normal` ni volcar logs completos: listan una línea por prueba (≈ 270 KB solo la suite de Aplicación; 1,5 MB el log de CI). Usar `probar.ps1`, o `scripts/resumir-pruebas.ps1 -Directorio <carpeta con .trx>` sobre una corrida propia con `--logger trx`. Para un fallo en CI, `gh run view <id> --log-failed` ya es breve, y el resumen y los `.trx` están en la página de la ejecución (artefacto `resultados-pruebas`).
 
 * **Cierre de Etapa o Hito Completo (Verificación Release):** Al dar por concluida una etapa del Roadmap (ej. Etapa 0.6, Etapa 1.1) o implementar un módulo completo, el agente debe ejecutar la validación integral:
 
@@ -155,12 +160,12 @@ powershell -ExecutionPolicy Bypass -File scripts/audit-xaml.ps1
 # 1. Compilación en Release con cero advertencias
 dotnet build Retail.sln --configuration Release
 
-# 2. Ejecución de la suite completa de pruebas unitarias e integración (incluye tests de humo STA)
-dotnet test Retail.sln --configuration Release --no-build
-
-# 3. Verificación estricta de formato y estilo de código
-dotnet format Retail.sln --verify-no-changes
+# 2. Ejecución de la suite completa de pruebas unitarias e integración (incluye tests de humo STA y capturas), con resumen
+powershell -ExecutionPolicy Bypass -File scripts/probar.ps1 -Suites Todo -Configuracion Release -SinCompilar
 ```
+
+> [!NOTE]
+> `dotnet format --verify-no-changes` ya no es una compuerta (ni local ni en CI): sus verificaciones de estilo (`style`) y de analizadores (`analyzers`) las repite la compilación con `EnforceCodeStyleInBuild` y `TreatWarningsAsErrors`, y la de espaciado (`whitespace`) costaba una segunda compilación (80–120 s en CI) para algo que no cambia el comportamiento. La Ley 7 se sigue respetando: los archivos nuevos o generados (por ejemplo, migraciones de EF Core) se formatean con `dotnet format whitespace Retail.sln` antes del commit.
 
 ### 3. Sincronización Obligatoria del Mapa Semántico
 Si la tarea agregó, renombró o eliminó archivos estructurales (entidades, enumeraciones, excepciones de dominio, contratos de interfaz, DTOs, vistas XAML o flujos de CI/CD), el agente **debe actualizar [`docs/MAPA_DEL_PROYECTO.md`](file:///c:/Users/lucas/Proyectos/retail/docs/MAPA_DEL_PROYECTO.md)** indexando las nuevas responsabilidades y enlaces de archivo antes de responder al usuario.

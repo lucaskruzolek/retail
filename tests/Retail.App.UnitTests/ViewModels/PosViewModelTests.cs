@@ -72,11 +72,12 @@ public class PosViewModelTests
 
     /// <summary>
     /// Crea el ViewModel y espera la lectura inicial del estado de la caja, que el constructor lanza en segundo
-    /// plano: así ningún test puede ser pisado por ella después de asignar CajaAbierta.
+    /// plano: así ningún test puede ser pisado por ella después de asignar CajaAbierta, y los que cuentan
+    /// notificaciones (PropertyChanged) no cuentan las de esa lectura, que llegan cuando el hilo de fondo termina.
     /// </summary>
-    private async Task<PosViewModel> CrearViewModelAsync()
+    private async Task<PosViewModel> CrearViewModelAsync(IEstadoMantenimiento? estadoMantenimiento = null)
     {
-        var viewModel = CrearViewModel();
+        var viewModel = CrearViewModel(estadoMantenimiento);
         await viewModel.CargarEstadoCajaAsync().WaitAsync(TimeSpan.FromSeconds(5));
         return viewModel;
     }
@@ -104,8 +105,7 @@ public class PosViewModelTests
     {
         var mantenimiento = Substitute.For<IEstadoMantenimiento>();
         mantenimiento.CobrosBloqueados.Returns(true);
-        var viewModel = CrearViewModel(mantenimiento);
-        await viewModel.CargarEstadoCajaAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var viewModel = await CrearViewModelAsync(mantenimiento);
 
         await viewModel.CobrarVentaAsync();
 
@@ -116,10 +116,10 @@ public class PosViewModelTests
     }
 
     [Fact]
-    public void MostrarAvisoMantenimiento_ConMantenimientoFuturo_MuestraLaFranjaConLaHora()
+    public async Task MostrarAvisoMantenimiento_ConMantenimientoFuturo_MuestraLaFranjaConLaHora()
     {
         var mantenimiento = new EstadoMantenimiento();
-        var viewModel = CrearViewModel(mantenimiento);
+        var viewModel = await CrearViewModelAsync(mantenimiento);
         var cambios = new List<string?>();
         viewModel.PropertyChanged += (_, e) => cambios.Add(e.PropertyName);
         viewModel.MostrarAvisoMantenimiento.Should().BeFalse();
@@ -137,10 +137,12 @@ public class PosViewModelTests
     }
 
     [Fact]
-    public void Dispose_DejaDeEscucharElEstadoDeMantenimiento()
+    public async Task Dispose_DejaDeEscucharElEstadoDeMantenimiento()
     {
         var mantenimiento = new EstadoMantenimiento();
-        var viewModel = CrearViewModel(mantenimiento);
+        // Se espera la lectura inicial del estado de la caja: si terminara entre la suscripción y el Dispose, sus
+        // notificaciones (legítimas) se contarían como si vinieran del mantenimiento.
+        var viewModel = await CrearViewModelAsync(mantenimiento);
         var cambios = 0;
         viewModel.PropertyChanged += (_, _) => cambios++;
 
