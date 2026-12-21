@@ -111,7 +111,7 @@ internal static partial class ComandosSqlServer
         }
     }
 
-    private static void InformarProgreso(string mensaje, IProgress<int> progreso)
+    internal static void InformarProgreso(string mensaje, IProgress<int> progreso)
     {
         var coincidencia = PorcentajeInformado().Match(mensaje);
         if (coincidencia.Success && int.TryParse(coincidencia.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var porcentaje))
@@ -120,7 +120,8 @@ internal static partial class ComandosSqlServer
         }
     }
 
-    // El mensaje empieza con el porcentaje en cualquier idioma del motor ("10 percent processed." / "10 por ciento...").
-    [GeneratedRegex(@"^\s*(\d{1,3})\s")]
+    // El mensaje empieza con el porcentaje, pero lo que sigue depende del idioma del motor: en inglés hay un espacio
+    // ("10 percent processed.") y en español no ("10por ciento procesado.").
+    [GeneratedRegex(@"^\s*(\d{1,3})(?!\d)")]
     private static partial Regex PorcentajeInformado();
 }

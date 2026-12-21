@@ -51,6 +51,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
     // Las opciones de los filtros de Categoría y Marca se cargan con la primera página de cada apertura de la pantalla,
     // no con cada cambio de página.
     private bool _opcionesDeFiltroCargadas;
+    private bool _inicializando;
 
     // ------------------------------------------------------------------ //
     // Proveedor activo y selección                                       //
@@ -316,14 +317,24 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
 
     public async Task InicializarAsync(ProveedorDto? proveedor = null)
     {
-        await CargarProveedoresDisponiblesAsync(proveedor?.IdProveedor);
-        if (proveedor != null)
+        // La carga la hace este método, una sola vez y al final. Sin esto, asignar el proveedor lanzaba otra sin esperarla
+        // y las dos competían: según cuál llegara antes, la base se consultaba una o dos veces.
+        _inicializando = true;
+        try
         {
-            if (!ProveedoresDisponibles.Any(p => p.IdProveedor == proveedor.IdProveedor))
+            await CargarProveedoresDisponiblesAsync(proveedor?.IdProveedor);
+            if (proveedor != null)
             {
-                ProveedoresDisponibles.Add(proveedor);
+                if (!ProveedoresDisponibles.Any(p => p.IdProveedor == proveedor.IdProveedor))
+                {
+                    ProveedoresDisponibles.Add(proveedor);
+                }
+                ProveedorActivo = proveedor;
             }
-            ProveedorActivo = proveedor;
+        }
+        finally
+        {
+            _inicializando = false;
         }
 
         PaginaActual = 1;
@@ -352,7 +363,7 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
         SeleccionarTodos = false;
         MostrarUltimaPlanilla(null);
 
-        if (value != null)
+        if (value != null && !_inicializando)
         {
             _ = CargarCatalogoAsync();
         }
