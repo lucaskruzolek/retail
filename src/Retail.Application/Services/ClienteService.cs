@@ -62,7 +62,7 @@ public class ClienteService : IClienteService
             var term = consulta.TerminoBusqueda.Trim();
             query = query.Where(c =>
                 c.RazonSocialONombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                c.NumeroDocumento.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (c.NumeroDocumento != null && c.NumeroDocumento.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
                 (c.Email != null && c.Email.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
@@ -123,7 +123,7 @@ public class ClienteService : IClienteService
 
         return todos
             .Where(c => c.RazonSocialONombre.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-                        c.NumeroDocumento.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
+                        (c.NumeroDocumento != null && c.NumeroDocumento.Contains(termino, StringComparison.OrdinalIgnoreCase)) ||
                         (c.Email != null && c.Email.Contains(termino, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(c => c.RazonSocialONombre)
             .Select(MapToDto)
@@ -141,13 +141,17 @@ public class ClienteService : IClienteService
         ArgumentNullException.ThrowIfNull(dto);
         await _crearClienteValidator.ValidateAndThrowAsync(dto, cancellationToken);
 
-        // Se compara la forma canónica: "12.345.678" y "12345678" son el mismo DNI (C-1).
-        string documentoNormalizado = ReglasDocumento.Normalizar(dto.TipoDocumento, dto.NumeroDocumento);
+        // Se compara la forma canónica: "12.345.678" y "12345678" son el mismo DNI (C-1). El documento es opcional:
+        // sin documento no hay nada que comparar, y varios clientes pueden no tenerlo.
+        string? documentoNormalizado = NormalizarDocumentoOpcional(dto.TipoDocumento, dto.NumeroDocumento);
 
-        var existente = await _clienteRepository.FindAsync(c => c.NumeroDocumento == documentoNormalizado, cancellationToken);
-        if (existente.Count > 0)
+        if (documentoNormalizado is not null)
         {
-            throw new InvalidOperationException($"Ya existe un cliente activo registrado con el número de documento '{documentoNormalizado}'.");
+            var existente = await _clienteRepository.FindAsync(c => c.NumeroDocumento == documentoNormalizado, cancellationToken);
+            if (existente.Count > 0)
+            {
+                throw new InvalidOperationException($"Ya existe un cliente activo registrado con el número de documento '{documentoNormalizado}'.");
+            }
         }
 
         var cliente = Cliente.Crear(
@@ -187,15 +191,18 @@ public class ClienteService : IClienteService
         var cliente = await _clienteRepository.GetByIdAsync(dto.IdCliente, cancellationToken)
             ?? throw new KeyNotFoundException($"No se encontró el cliente activo con ID {dto.IdCliente}.");
 
-        string documentoNormalizado = ReglasDocumento.Normalizar(dto.TipoDocumento, dto.NumeroDocumento);
+        string? documentoNormalizado = NormalizarDocumentoOpcional(dto.TipoDocumento, dto.NumeroDocumento);
 
-        var duplicado = await _clienteRepository.FindAsync(
-            c => c.NumeroDocumento == documentoNormalizado && c.Id != dto.IdCliente,
-            cancellationToken);
-
-        if (duplicado.Count > 0)
+        if (documentoNormalizado is not null)
         {
-            throw new InvalidOperationException($"Ya existe otro cliente activo registrado con el número de documento '{documentoNormalizado}'.");
+            var duplicado = await _clienteRepository.FindAsync(
+                c => c.NumeroDocumento == documentoNormalizado && c.Id != dto.IdCliente,
+                cancellationToken);
+
+            if (duplicado.Count > 0)
+            {
+                throw new InvalidOperationException($"Ya existe otro cliente activo registrado con el número de documento '{documentoNormalizado}'.");
+            }
         }
 
         try
@@ -374,6 +381,11 @@ public class ClienteService : IClienteService
         }
 
         return resultado;
+    }
+
+    private static string? NormalizarDocumentoOpcional(TipoDocumentoEnum tipo, string? numero)
+    {
+        return string.IsNullOrWhiteSpace(numero) ? null : ReglasDocumento.Normalizar(tipo, numero);
     }
 
     private static ClienteDto MapToDto(Cliente c) => new()

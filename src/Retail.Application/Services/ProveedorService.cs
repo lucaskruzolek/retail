@@ -77,6 +77,7 @@ public class ProveedorService : IProveedorService
                 Cuit = p.Cuit,
                 Telefono = p.Telefono,
                 Email = p.Email,
+                RecargoFacturaPorcentaje = p.RecargoFacturaPorcentaje,
                 ClasificaCatalogo = p.ClasificaCatalogo,
                 FormatoPlanilla = FormatoPlanillaDto.Desde(p.FormatoPlanilla)
             })
@@ -95,6 +96,7 @@ public class ProveedorService : IProveedorService
             Cuit = proveedor.Cuit,
             Telefono = proveedor.Telefono,
             Email = proveedor.Email,
+            RecargoFacturaPorcentaje = proveedor.RecargoFacturaPorcentaje,
             ClasificaCatalogo = proveedor.ClasificaCatalogo,
             FormatoPlanilla = FormatoPlanillaDto.Desde(proveedor.FormatoPlanilla)
         };
@@ -117,7 +119,7 @@ public class ProveedorService : IProveedorService
             throw new DomainException($"Ya existe un proveedor activo registrado con el CUIT {cuitNormalizado}.");
         }
 
-        var proveedor = Proveedor.Crear(dto.RazonSocial, dto.Cuit, dto.Telefono, dto.Email);
+        var proveedor = Proveedor.Crear(dto.RazonSocial, dto.Cuit, dto.Telefono, dto.Email, dto.RecargoFacturaPorcentaje);
 
         await _proveedorRepository.AddAsync(proveedor, cancellationToken);
         try
@@ -137,7 +139,8 @@ public class ProveedorService : IProveedorService
             RazonSocial = proveedor.RazonSocial,
             Cuit = proveedor.Cuit,
             Telefono = proveedor.Telefono,
-            Email = proveedor.Email
+            Email = proveedor.Email,
+            RecargoFacturaPorcentaje = proveedor.RecargoFacturaPorcentaje
         };
     }
 
@@ -162,7 +165,7 @@ public class ProveedorService : IProveedorService
             throw new DomainException($"Ya existe otro proveedor activo registrado con el CUIT {cuitNormalizado}.");
         }
 
-        proveedor.ActualizarDatos(dto.RazonSocial, dto.Cuit, dto.Telefono, dto.Email);
+        proveedor.ActualizarDatos(dto.RazonSocial, dto.Cuit, dto.Telefono, dto.Email, dto.RecargoFacturaPorcentaje);
 
         await _proveedorRepository.UpdateAsync(proveedor, cancellationToken);
         try

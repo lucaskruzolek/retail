@@ -25,20 +25,21 @@ public class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
             .UseCollation(Cotejamientos.BusquedaEnCastellano)
             .IsRequired();
 
+        // El documento es opcional: tipo y número son nulos juntos (cliente sin documento).
         builder.Property(c => c.TipoDocumento)
             .HasColumnName("tipo_documento")
             .HasConversion<string>()
-            .HasMaxLength(20)
-            .IsRequired();
+            .HasMaxLength(20);
 
         builder.Property(c => c.NumeroDocumento)
             .HasColumnName("numero_documento")
-            .HasMaxLength(20)
-            .IsRequired();
+            .HasMaxLength(20);
 
+        // SQL Server solo admite un NULL en un índice único: el filtro excluye a los clientes sin documento para que
+        // pueda haber tantos como haga falta; entre los que sí tienen documento sigue siendo único.
         builder.HasIndex(c => c.NumeroDocumento)
             .IsUnique()
-            .HasFilter("[deleted_at] IS NULL");
+            .HasFilter("[deleted_at] IS NULL AND [numero_documento] IS NOT NULL");
 
         builder.Property(c => c.CondicionIva)
             .HasColumnName("condicion_iva")

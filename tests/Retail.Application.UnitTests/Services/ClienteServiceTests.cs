@@ -194,6 +194,29 @@ public class ClienteServiceTests
     }
 
     [Fact]
+    public async Task CrearClienteAsync_SinDocumento_NoBuscaDuplicadosYLoGuarda()
+    {
+        // Arrange: varios clientes pueden no tener documento, así que no hay nada que comparar.
+        var dto = new CrearClienteDto
+        {
+            RazonSocialONombre = "Ana Pérez",
+            TipoDocumento = TipoDocumentoEnum.Dni,
+            NumeroDocumento = "",
+            CondicionIva = CondicionIvaEnum.ConsumidorFinal
+        };
+
+        // Act
+        var result = await _sut.CrearClienteAsync(dto);
+
+        // Assert
+        result.TipoDocumento.Should().BeNull();
+        result.NumeroDocumento.Should().BeNull();
+        result.TextoDocumento.Should().Be("Sin documento");
+        await _clienteRepository.DidNotReceive().FindAsync(Arg.Any<Expression<Func<Cliente, bool>>>(), Arg.Any<CancellationToken>());
+        await _clienteRepository.Received(1).AddAsync(Arg.Any<Cliente>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CrearClienteAsync_DocumentoDuplicado_LanzaInvalidOperationException()
     {
         // Arrange

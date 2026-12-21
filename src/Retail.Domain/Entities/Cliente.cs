@@ -22,10 +22,14 @@ public class Cliente : BaseEntity, IAggregateRoot
     /// </summary>
     public string RazonSocialONombre { get; private set; } = string.Empty;
 
-    public TipoDocumentoEnum TipoDocumento { get; private set; } = TipoDocumentoEnum.Dni;
+    /// <summary>Tipo de documento; <c>null</c> si el cliente se cargó sin documento (es opcional).</summary>
+    public TipoDocumentoEnum? TipoDocumento { get; private set; }
 
-    /// <summary>Forma canónica: solo dígitos para DNI, CUIT y CUIL; mayúsculas sin separadores para pasaporte.</summary>
-    public string NumeroDocumento { get; private set; } = string.Empty;
+    /// <summary>
+    /// Forma canónica: solo dígitos para DNI, CUIT y CUIL; mayúsculas sin separadores para pasaporte. <c>null</c> si el
+    /// cliente no tiene documento: va siempre junto con <see cref="TipoDocumento"/> nulo.
+    /// </summary>
+    public string? NumeroDocumento { get; private set; }
 
     public CondicionIvaEnum CondicionIva { get; private set; } = CondicionIvaEnum.ConsumidorFinal;
 
@@ -56,7 +60,7 @@ public class Cliente : BaseEntity, IAggregateRoot
     public static Cliente Crear(
         string razonSocialONombre,
         TipoDocumentoEnum tipoDocumento,
-        string numeroDocumento,
+        string? numeroDocumento,
         CondicionIvaEnum condicionIva,
         string? domicilioFiscal = null,
         string? telefono = null,
@@ -79,7 +83,7 @@ public class Cliente : BaseEntity, IAggregateRoot
     /// persona (sin dígitos ni símbolos). Un CUIT puede ser de una empresa, así que admite una razón social como
     /// "3M Argentina S.A.". Lo reutiliza el validador de Application para no duplicar la regla.
     /// </summary>
-    public static bool EsNombreValido(TipoDocumentoEnum tipoDocumento, string? razonSocialONombre)
+    public static bool EsNombreValido(TipoDocumentoEnum? tipoDocumento, string? razonSocialONombre)
     {
         return ReglasDocumento.IdentificaPersonaFisica(tipoDocumento)
             ? ReglasTexto.EsNombreDePersonaValido(razonSocialONombre, ReglasTexto.LongitudMaximaRazonSocial)
@@ -89,7 +93,7 @@ public class Cliente : BaseEntity, IAggregateRoot
     public void ActualizarDatos(
         string razonSocialONombre,
         TipoDocumentoEnum tipoDocumento,
-        string numeroDocumento,
+        string? numeroDocumento,
         CondicionIvaEnum condicionIva,
         string? domicilioFiscal,
         string? telefono,
@@ -105,26 +109,31 @@ public class Cliente : BaseEntity, IAggregateRoot
             throw new DomainException($"La condición de IVA '{condicionIva}' no es válida.");
         }
 
+        // El documento es opcional: sin número, el tipo elegido no cuenta.
+        var tipoEfectivo = ReglasDocumento.TipoSiHayDocumento(tipoDocumento, numeroDocumento);
+
         // FE-21: ARCA exige el CUIT del receptor para facturarle a un Responsable Inscripto.
-        if (condicionIva == CondicionIvaEnum.ResponsableInscripto && tipoDocumento != TipoDocumentoEnum.Cuit)
+        if (condicionIva == CondicionIvaEnum.ResponsableInscripto && tipoEfectivo != TipoDocumentoEnum.Cuit)
         {
             throw new DomainException("Un cliente Responsable Inscripto debe identificarse con su CUIT.");
         }
 
         // Se validan todos los valores antes de asignar alguno: el agregado nunca queda a medio actualizar.
-        var nombreNormalizado = ReglasDocumento.IdentificaPersonaFisica(tipoDocumento)
+        var nombreNormalizado = ReglasDocumento.IdentificaPersonaFisica(tipoEfectivo)
             ? ReglasTexto.ExigirNombreDePersona(
                 razonSocialONombre,
                 "nombre del cliente",
                 ReglasTexto.LongitudMaximaRazonSocial)
             : ReglasTexto.ExigirRazonSocial(razonSocialONombre, "razón social del cliente");
-        var documentoNormalizado = ReglasDocumento.Exigir(tipoDocumento, numeroDocumento);
+        var documentoNormalizado = tipoEfectivo is null
+            ? null
+            : ReglasDocumento.Exigir(tipoDocumento, numeroDocumento);
         var domicilioNormalizado = ReglasTexto.ExigirDomicilioOpcional(domicilioFiscal);
         var telefonoNormalizado = ReglasContacto.ExigirTelefonoOpcional(telefono);
         var emailNormalizado = ReglasContacto.ExigirEmailOpcional(email);
 
         RazonSocialONombre = nombreNormalizado;
-        TipoDocumento = tipoDocumento;
+        TipoDocumento = tipoEfectivo;
         NumeroDocumento = documentoNormalizado;
         CondicionIva = condicionIva;
         DomicilioFiscal = domicilioNormalizado;

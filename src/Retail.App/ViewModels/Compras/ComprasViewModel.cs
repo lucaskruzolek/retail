@@ -12,6 +12,7 @@ using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
@@ -138,10 +139,26 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
 
     public bool TieneMensajeEstado => !string.IsNullOrEmpty(MensajeEstado);
 
+    /// <summary>Suma de los renglones, sin recargo.</summary>
+    public decimal SubtotalCompra => DetalleCompraItems.Sum(i => i.Subtotal);
+
     /// <summary>
-    /// Total general de la factura de compra acumulando los subtotales de cada renglón.
+    /// Recargo del proveedor que se aplica a esta compra: el del proveedor elegido si el comprobante es una factura,
+    /// y 0 en un remito. Solo previsualiza; el dominio (<see cref="Compra"/>) decide el valor real al registrar.
     /// </summary>
-    public decimal TotalCompra => DetalleCompraItems.Sum(i => i.Subtotal);
+    public decimal RecargoPorcentajeAplicado =>
+        TipoComprobante == Compra.TipoFactura ? ProveedorSeleccionado?.RecargoFacturaPorcentaje ?? 0m : 0m;
+
+    /// <summary>Importe del recargo, con el mismo redondeo que usa la compra al registrarse.</summary>
+    public decimal RecargoMontoCompra => ReglasMonetarias.Redondear(SubtotalCompra * RecargoPorcentajeAplicado / 100m);
+
+    /// <summary>Hay un recargo para mostrar: la vista oculta las líneas de subtotal y recargo si no.</summary>
+    public bool TieneRecargo => RecargoPorcentajeAplicado > 0m;
+
+    /// <summary>
+    /// Total general del comprobante de compra: los renglones más el recargo del proveedor si es factura.
+    /// </summary>
+    public decimal TotalCompra => SubtotalCompra + RecargoMontoCompra;
 
     /// <summary>Texto "Falta: …" con lo que impide registrar la compra; vacío si está completa.</summary>
     public string Faltantes
@@ -277,6 +294,12 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
     }
 
     partial void OnNumeroComprobanteChanged(string value)
+    {
+        ActualizarEstadoDerivado();
+    }
+
+    // Cambiar entre factura y remito cambia el recargo y, con él, el total.
+    partial void OnTipoComprobanteChanged(string value)
     {
         ActualizarEstadoDerivado();
     }
@@ -549,6 +572,10 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
     /// <summary>Notifica lo que depende de los renglones y del encabezado: total, faltantes y habilitación del registro.</summary>
     private void ActualizarEstadoDerivado()
     {
+        OnPropertyChanged(nameof(SubtotalCompra));
+        OnPropertyChanged(nameof(RecargoPorcentajeAplicado));
+        OnPropertyChanged(nameof(RecargoMontoCompra));
+        OnPropertyChanged(nameof(TieneRecargo));
         OnPropertyChanged(nameof(TotalCompra));
         OnPropertyChanged(nameof(Requisitos));
         OnPropertyChanged(nameof(RequisitosCumplidos));

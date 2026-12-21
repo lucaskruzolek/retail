@@ -300,6 +300,42 @@ public class CompraServiceTests
         resultado.Total.Should().Be(800m);
     }
 
+    [Fact]
+    public async Task RegistrarCompraAsync_FacturaDeProveedorConRecargo_SumaElRecargoAlTotal()
+    {
+        // Arrange
+        _proveedor.ActualizarDatos("Editorial Norte S.A.", "20123456786", recargoFacturaPorcentaje: 10m);
+        var articulo = CrearArticulo(1, "Articulo 1", costo: 100m, precio: 150m, stock: 0);
+        ConfigurarArticulos(articulo);
+        var dto = CrearDtoValido([Item(articulo, cantidad: 2, costoUnitario: 100m)]);
+
+        // Act
+        var resultado = await _sut.RegistrarCompraAsync(dto);
+
+        // Assert
+        resultado.Subtotal.Should().Be(200m);
+        resultado.RecargoPorcentaje.Should().Be(10m);
+        resultado.RecargoMonto.Should().Be(20m);
+        resultado.Total.Should().Be(220m);
+    }
+
+    [Fact]
+    public async Task RegistrarCompraAsync_RemitoDeProveedorConRecargo_NoAplicaElRecargo()
+    {
+        // Arrange
+        _proveedor.ActualizarDatos("Editorial Norte S.A.", "20123456786", recargoFacturaPorcentaje: 10m);
+        var articulo = CrearArticulo(1, "Articulo 1", costo: 100m, precio: 150m, stock: 0);
+        ConfigurarArticulos(articulo);
+        var dto = CrearDtoValido([Item(articulo, cantidad: 2, costoUnitario: 100m)]) with { TipoComprobante = "REMITO" };
+
+        // Act
+        var resultado = await _sut.RegistrarCompraAsync(dto);
+
+        // Assert
+        resultado.RecargoMonto.Should().Be(0m);
+        resultado.Total.Should().Be(200m);
+    }
+
     // ── C-1: Comprobante duplicado ────────────────────────────────────────────
 
     [Fact]

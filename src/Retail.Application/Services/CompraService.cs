@@ -146,7 +146,8 @@ public class CompraService : ICompraService
             dto.TipoComprobante,
             dto.NumeroComprobante,
             dto.FechaEmision,
-            dto.IdPedidoOrigen);
+            dto.IdPedidoOrigen,
+            proveedor.RecargoFacturaPorcentaje);
 
         // ── FASE 5: Bucle atómico de renglones — stock, costos y precios ──────
         var articulosActualizados = 0;
@@ -219,6 +220,8 @@ public class CompraService : ICompraService
             FechaEmision = compra.FechaEmision,
             Subtotal = compra.Subtotal,
             Total = compra.Total,
+            RecargoPorcentaje = compra.RecargoPorcentaje,
+            RecargoMonto = compra.RecargoMonto,
             ArticulosActualizados = articulosActualizados,
             Items = dto.Items,
         };
@@ -258,6 +261,8 @@ public class CompraService : ICompraService
                 FechaEmision = c.FechaEmision,
                 Subtotal = c.Subtotal,
                 Total = c.Total,
+                RecargoPorcentaje = c.RecargoPorcentaje,
+                RecargoMonto = c.RecargoMonto,
                 ArticulosActualizados = 0, // No disponible en consultas de listado.
                 Items = Array.Empty<DetalleCompraDto>(),
             })
@@ -288,6 +293,8 @@ public class CompraService : ICompraService
             FechaEmision = compra.FechaEmision,
             Subtotal = compra.Subtotal,
             Total = compra.Total,
+            RecargoPorcentaje = compra.RecargoPorcentaje,
+            RecargoMonto = compra.RecargoMonto,
             ArticulosActualizados = 0,
             Items = compra.Detalles
                 .Select(d => new DetalleCompraDto

@@ -7,9 +7,9 @@
                   xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
                   Title="{Binding TituloVentana}"
                   Width="540"
-                  Height="740"
+                  Height="770"
                   MinWidth="500"
-                  MinHeight="680"
+                  MinHeight="710"
                   WindowStartupLocation="CenterOwner"
                   ExtendsContentIntoTitleBar="True"
                   Background="{DynamicResource DialogBackgroundBrush}"
@@ -70,7 +70,7 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0">
-                                <TextBlock Text="Tipo Documento *"
+                                <TextBlock Text="Tipo Documento"
                                            Style="{StaticResource TextBlockBodySecondary}"
                                            Margin="{StaticResource StackXs}" />
                                 <ComboBox ItemsSource="{Binding TiposDocumentoDisponibles}"
@@ -80,15 +80,19 @@
                             </StackPanel>
 
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text="Número de Documento / CUIT *"
+                                <TextBlock Text="Número de Documento / CUIT"
                                            Style="{StaticResource TextBlockBodySecondary}"
                                            Margin="{StaticResource StackXs}" />
                                 <ui:TextBox Text="{Binding NumeroDocumento, UpdateSourceTrigger=PropertyChanged}"
                                             helpers:EntradaTextoHelper.Tipo="Documento"
-                                            PlaceholderText="ej. 30-71234567-8"
+                                            PlaceholderText="Opcional. ej. 30-71234567-8"
                                             FontFamily="{StaticResource FontFamilyMonospace}" />
                             </StackPanel>
                         </Grid>
+                        <TextBlock Text="Opcional. Para facturar a un Responsable Inscripto se necesita su CUIT."
+                                   Style="{StaticResource TextBlockCaption}"
+                                   TextWrapping="Wrap"
+                                   Margin="{StaticResource StackMd}" />
 
                         <!-- Consulta del padrón de ARCA (RF-34): solo si la facturación está activa -->
                         <StackPanel Margin="{StaticResource StackMd}"

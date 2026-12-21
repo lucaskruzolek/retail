@@ -10,8 +10,12 @@ public record class ClienteDto : BaseDto
 {
     public required int IdCliente { get; init; }
     public required string RazonSocialONombre { get; init; }
-    public required TipoDocumentoEnum TipoDocumento { get; init; }
-    public required string NumeroDocumento { get; init; }
+
+    /// <summary>Tipo de documento; <c>null</c> si el cliente no tiene documento.</summary>
+    public TipoDocumentoEnum? TipoDocumento { get; init; }
+
+    /// <summary>Número de documento; <c>null</c> si el cliente no tiene documento.</summary>
+    public string? NumeroDocumento { get; init; }
     public required CondicionIvaEnum CondicionIva { get; init; }
     public string? DomicilioFiscal { get; init; }
     public string? Telefono { get; init; }
@@ -21,4 +25,9 @@ public record class ClienteDto : BaseDto
     public required decimal SaldoCuentaCorriente { get; init; }
     public decimal CreditoDisponible => TieneCuentaCorriente ? Math.Max(0, LimiteCredito - SaldoCuentaCorriente) : 0;
     public bool TieneDeuda => SaldoCuentaCorriente > 0m;
+
+    /// <summary>"DNI: 12345678", o "Sin documento" si el cliente se cargó sin él.</summary>
+    public string TextoDocumento => TipoDocumento is null || NumeroDocumento is null
+        ? "Sin documento"
+        : $"{TipoDocumento}: {NumeroDocumento}";
 }

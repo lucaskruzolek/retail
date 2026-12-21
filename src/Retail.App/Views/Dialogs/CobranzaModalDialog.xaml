@@ -65,7 +65,7 @@
                                            Foreground="{DynamicResource TextPrimaryBrush}"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Style="{StaticResource TextBlockCaptionSecondary}">
-                                    <Run Text="{Binding Cliente.TipoDocumento}" />: <Run Text="{Binding Cliente.NumeroDocumento}" />
+                                    <Run Text="{Binding Cliente.TextoDocumento, Mode=OneWay}" />
                                     | <Run Text="{Binding Cliente.CondicionIva}" />
                                 </TextBlock>
                             </StackPanel>

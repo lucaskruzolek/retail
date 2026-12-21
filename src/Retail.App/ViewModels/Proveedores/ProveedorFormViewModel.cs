@@ -30,6 +30,10 @@ public partial class ProveedorFormViewModel : ObservableObject
     [ObservableProperty]
     private string? _email;
 
+    /// <summary>Recargo porcentual (0 a 100) que el proveedor suma al total de sus facturas.</summary>
+    [ObservableProperty]
+    private decimal _recargoFacturaPorcentaje;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TituloVentana))]
     private bool _esModoEdicion;
@@ -60,6 +64,7 @@ public partial class ProveedorFormViewModel : ObservableObject
         Cuit = string.Empty;
         Telefono = null;
         Email = null;
+        RecargoFacturaPorcentaje = 0m;
         MensajeError = null;
     }
 
@@ -73,6 +78,7 @@ public partial class ProveedorFormViewModel : ObservableObject
         Cuit = proveedor.Cuit;
         Telefono = proveedor.Telefono;
         Email = proveedor.Email;
+        RecargoFacturaPorcentaje = proveedor.RecargoFacturaPorcentaje;
         MensajeError = null;
     }
 
@@ -92,7 +98,8 @@ public partial class ProveedorFormViewModel : ObservableObject
                     RazonSocial = RazonSocial,
                     Cuit = Cuit,
                     Telefono = Telefono,
-                    Email = Email
+                    Email = Email,
+                    RecargoFacturaPorcentaje = RecargoFacturaPorcentaje
                 };
 
                 await _proveedorService.ActualizarProveedorAsync(dto);
@@ -104,7 +111,8 @@ public partial class ProveedorFormViewModel : ObservableObject
                     RazonSocial = RazonSocial,
                     Cuit = Cuit,
                     Telefono = Telefono,
-                    Email = Email
+                    Email = Email,
+                    RecargoFacturaPorcentaje = RecargoFacturaPorcentaje
                 };
 
                 await _proveedorService.CrearProveedorAsync(dto);

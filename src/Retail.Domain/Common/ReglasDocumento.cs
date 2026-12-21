@@ -44,9 +44,20 @@ public static partial class ReglasDocumento
     /// tanto a una persona como a una empresa. Define si el nombre del cliente se valida como nombre de
     /// persona o como razón social.
     /// </summary>
-    public static bool IdentificaPersonaFisica(TipoDocumentoEnum tipo)
+    public static bool IdentificaPersonaFisica(TipoDocumentoEnum? tipo)
     {
+        // Sin documento (null) tampoco hay un CUIT que justifique una razón social: se trata como persona.
         return tipo != TipoDocumentoEnum.Cuit;
+    }
+
+    /// <summary>
+    /// El documento de un cliente es opcional: un número en blanco significa "sin documento", y entonces el tipo
+    /// elegido no cuenta. Así nunca queda un tipo sin número, ni al revés.
+    /// </summary>
+    /// <returns><paramref name="tipo"/> si hay número; <c>null</c> si está vacío.</returns>
+    public static TipoDocumentoEnum? TipoSiHayDocumento(TipoDocumentoEnum tipo, string? numero)
+    {
+        return string.IsNullOrWhiteSpace(numero) ? null : tipo;
     }
 
     public static string Normalizar(TipoDocumentoEnum tipo, string valor)

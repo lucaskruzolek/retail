@@ -7,9 +7,9 @@
                    xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
                    Title="{Binding TituloVentana}"
                    Width="480"
-                   Height="484"
+                   Height="620"
                    MinWidth="440"
-                   MinHeight="424"
+                   MinHeight="560"
                    WindowStartupLocation="CenterOwner"
                    ExtendsContentIntoTitleBar="True"
                    Background="{DynamicResource DialogBackgroundBrush}"
@@ -88,7 +88,23 @@
                                    Style="{StaticResource TextBlockBodySecondary}"
                                    Margin="{StaticResource StackXs}" />
                         <ui:TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}"
-                                    PlaceholderText="ej. ventas@austral.com.ar" />
+                                    PlaceholderText="ej. ventas@austral.com.ar"
+                                    Margin="{StaticResource StackMd}" />
+
+                        <!-- Recargo en facturas -->
+                        <TextBlock Text="Recargo en facturas (%)"
+                                   Style="{StaticResource TextBlockBodySecondary}"
+                                   Margin="{StaticResource StackXs}" />
+                        <ui:TextBox Text="{Binding RecargoFacturaPorcentaje, UpdateSourceTrigger=PropertyChanged, StringFormat='{}{0:N2}'}"
+                                    helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
+                                    FontFamily="{StaticResource FontFamilyNumeric}"
+                                    Typography.NumeralAlignment="Tabular"
+                                    PlaceholderText="0,00"
+                                    AutomationProperties.Name="Recargo en facturas (porcentaje)"
+                                    Margin="{StaticResource StackXs}" />
+                        <TextBlock Text="Se suma al total de las compras cargadas como factura. En un remito no se aplica."
+                                   Style="{StaticResource TextBlockCaption}"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
             </StackPanel>

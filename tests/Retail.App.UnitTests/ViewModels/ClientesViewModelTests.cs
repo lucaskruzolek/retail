@@ -70,7 +70,7 @@ public class ClientesViewModelTests : IDisposable
                 {
                     query = query.Where(c =>
                         c.RazonSocialONombre.Contains(consulta.TerminoBusqueda, StringComparison.OrdinalIgnoreCase) ||
-                        c.NumeroDocumento.Contains(consulta.TerminoBusqueda, StringComparison.OrdinalIgnoreCase) ||
+                        (c.NumeroDocumento != null && c.NumeroDocumento.Contains(consulta.TerminoBusqueda, StringComparison.OrdinalIgnoreCase)) ||
                         (c.Email != null && c.Email.Contains(consulta.TerminoBusqueda, StringComparison.OrdinalIgnoreCase)));
                 }
                 if (consulta.CondicionIva.HasValue)

@@ -147,7 +147,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     public string ClienteNombre => Cliente?.RazonSocialONombre ?? "Consumidor Final";
 
     public string ClienteDocumento => Cliente != null
-        ? $"{Cliente.TipoDocumento}: {Cliente.NumeroDocumento}"
+        ? Cliente.TextoDocumento
         : "Sin registrar";
 
     public bool ClienteTieneCtaCte => Cliente is { TieneCuentaCorriente: true };

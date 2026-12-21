@@ -133,11 +133,12 @@ public class DialogosSnapshotTests
                 RazonSocial = "Distribuidora Cuyo Papel S.A.",
                 Cuit = "30-70123456-8",
                 Telefono = "261 4290011",
-                Email = "ventas@cuyopapel.com.ar"
+                Email = "ventas@cuyopapel.com.ar",
+                RecargoFacturaPorcentaje = 7.5m
             });
 
             var dialogo = new ProveedorFormDialog { DataContext = viewModel };
-            return SnapshotRenderer.Guardar(dialogo, 480, 484, carpeta + "/ProveedorFormDialog");
+            return SnapshotRenderer.Guardar(dialogo, 480, 620, carpeta + "/ProveedorFormDialog");
         });
 
         VerificarCaptura(ruta, error);
