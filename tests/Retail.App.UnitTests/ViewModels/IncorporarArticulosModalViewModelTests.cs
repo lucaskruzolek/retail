@@ -102,6 +102,66 @@ public class IncorporarArticulosModalViewModelTests : IDisposable
         _sut.Items[1].PrecioVenta.Should().Be(2800m); // Inalterado
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public void MostrarGananciaGlobal_SegunLaCantidadDeArticulos_SoloConVarios(int cantidad, bool esperado)
+    {
+        // Arrange
+        var items = Enumerable.Range(1, cantidad).Select(ItemConCodigo).ToList();
+
+        // Act
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), items);
+
+        // Assert
+        _sut.MostrarGananciaGlobal.Should().Be(esperado);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ObtenerDto_CodigoDeBarrasNuevo_LoLlevaConOSinSugerencias(bool sugerirClasificacion)
+    {
+        // Arrange
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), [ItemConCodigo(1), ItemConCodigo(2)]);
+        _sut.SugerirClasificacion = sugerirClasificacion;
+
+        // Act
+        _sut.Items[0].CodigoBarrasNuevo = "7791234567011";
+        var dto = _sut.ObtenerDto();
+
+        // Assert
+        dto.Items.Select(i => i.CodigoBarrasNuevo).Should().Equal("7791234567011", null);
+    }
+
+    [Fact]
+    public void Aceptar_CodigoDeBarrasRepetidoEnLaLista_InformaElErrorYNoConfirma()
+    {
+        // Arrange
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), [ItemConCodigo(1), ItemConCodigo(2)]);
+        _sut.Items[0].CodigoBarrasNuevo = "7790000000002";
+
+        // Act
+        _sut.AceptarCommand.Execute(null);
+
+        // Assert
+        _sut.MensajeError.Should().Contain("7790000000002");
+        _sut.DialogResult.Should().BeFalse();
+    }
+
+    private static CatalogoProveedorDto ItemConCodigo(int id)
+    {
+        return new CatalogoProveedorDto
+        {
+            Id = id,
+            IdProveedor = 1,
+            CodigoProveedor = $"P{id}",
+            CodigoBarras = $"779000000000{id}",
+            DescripcionProveedor = $"Producto {id}",
+            CostoReposicion = 100m
+        };
+    }
+
     [Fact]
     public void ObtenerDto_ConstruyeDtoConListaDeItemsIndividuales()
     {

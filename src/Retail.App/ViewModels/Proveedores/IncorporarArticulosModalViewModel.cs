@@ -91,6 +91,11 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
 
     public int TotalArticulos => Items.Count;
 
+    /// <summary>
+    /// La ganancia global solo tiene sentido con varios artículos: con uno solo repite la ganancia de su fila.
+    /// </summary>
+    public bool MostrarGananciaGlobal => Items.Count > 1;
+
     public bool DialogResult { get; private set; }
 
     // ------------------------------------------------------------------ //
@@ -348,6 +353,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         PasoTraducirValores.Cargar(_idProveedor, Array.Empty<ValorSinTraducirDto>(), PuedeAdministrarClasificacion);
         PasoTerminosNuevos.Bloques.Clear();
         OnPropertyChanged(nameof(TotalArticulos));
+        OnPropertyChanged(nameof(MostrarGananciaGlobal));
         NotificarResumen();
         _inicializando = false;
     }
@@ -513,10 +519,24 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
             return;
         }
 
+        if (CodigoDeBarrasRepetido() is { } repetido)
+        {
+            MensajeError = $"El código de barras '{repetido}' está en más de un artículo de la lista.";
+            return;
+        }
+
         MensajeError = null;
         DialogResult = true;
         window.DialogResult = true;
         window.Close();
+    }
+
+    private string? CodigoDeBarrasRepetido()
+    {
+        return Items
+            .SelectMany(i => i.CodigosDelArticulo)
+            .GroupBy(c => c)
+            .FirstOrDefault(g => g.Count() > 1)?.Key;
     }
 
     [RelayCommand]
@@ -579,6 +599,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         return new ItemIncorporacionArticuloDto
         {
             IdCatalogo = item.IdCatalogo,
+            CodigoBarrasNuevo = item.CodigoBarrasNuevo,
             PorcentajeGanancia = item.PorcentajeGanancia,
             PrecioVentaManual = item.PrecioEsManual ? item.PrecioVenta : null,
             StockInicial = item.StockInicial,
@@ -595,6 +616,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         return new ItemIncorporacionArticuloDto
         {
             IdCatalogo = item.IdCatalogo,
+            CodigoBarrasNuevo = item.CodigoBarrasNuevo,
             PorcentajeGanancia = item.PorcentajeGanancia,
             PrecioVentaManual = item.PrecioEsManual ? item.PrecioVenta : null,
             StockInicial = item.StockInicial,

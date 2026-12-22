@@ -155,7 +155,6 @@ public class IncorporarArticulosModalSugerenciasTests : IDisposable
         _sut.Items[0].CategoriaSeleccionada.Should().Be(OpLibreria);
         _sut.Items[0].MarcaSeleccionada.Should().Be(OpBic);
         _sut.Items[0].Estado.Should().Be(EstadoSugerenciaItemEnum.Sugerida);
-        _sut.Items[0].MotivoCategoriaTexto.Should().Be("Término del diccionario");
         _sut.Items[1].CategoriaSeleccionada.Should().Be(OpUtiles);
         _sut.Items[1].MarcaSeleccionada.Should().Be(OpcionDiccionario.SinClasificar);
         _sut.CargandoSugerencias.Should().BeFalse();

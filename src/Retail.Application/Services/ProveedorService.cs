@@ -536,6 +536,12 @@ public class ProveedorService : IProveedorService
 
         var catalogos = await _catalogoQueryService.ObtenerPorIdsAsync(ids, cancellationToken);
 
+        // Los códigos se validan todos antes de modificar el catálogo: un código rechazado no deja ítems a medio vincular.
+        var codigosPorCatalogo = catalogos
+            .Where(c => !c.EstaVinculado)
+            .ToDictionary(c => c.Id, c => CodigosDelArticuloNuevo(c, itemPorCatalogo[c.Id].CodigoBarrasNuevo));
+        await ValidarCodigosDeBarrasLibresAsync(codigosPorCatalogo.Values.SelectMany(c => c), cancellationToken);
+
         int incorporados = 0;
         int omitidosYaVinculados = 0;
 
@@ -549,15 +555,17 @@ public class ProveedorService : IProveedorService
             }
 
             var item = itemPorCatalogo[catalogo.Id];
+            var codigos = codigosPorCatalogo[catalogo.Id];
 
             var nuevoArticulo = new Articulo
             {
                 Descripcion = catalogo.DescripcionProveedor,
-                CodigoBarras = catalogo.CodigoBarras,
+                CodigoBarras = codigos.FirstOrDefault(),
                 PorcentajeGanancia = item.PorcentajeGanancia,
                 StockActual = item.StockInicial,
                 StockMinimo = item.StockMinimo
             };
+            nuevoArticulo.ReemplazarCodigosAdicionales(codigos.Skip(1));
 
             // El origen lo deriva el servidor comparando lo confirmado con lo sugerido (M-34). Sin categoría, el
             // artículo queda sin clasificar; sin marca, solo si la persona no confirmó "Sin marca" (D-18).
@@ -587,13 +595,64 @@ public class ProveedorService : IProveedorService
             incorporados++;
         }
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (RestriccionDeUnicidadException ex)
+        {
+            // Otra terminal ganó de mano entre la comprobación y el guardado: el índice único es la garantía final.
+            throw new DomainException(
+                "Otra terminal acaba de usar uno de los códigos de barras o de los ítems elegidos. Actualice el catálogo e intente de nuevo.",
+                ex);
+        }
 
         return new ResultadoIncorporacionDto
         {
             Incorporados = incorporados,
             OmitidosYaVinculados = omitidosYaVinculados
         };
+    }
+
+    /// <summary>
+    /// Códigos con que nace el artículo, el principal primero: el que informa el proveedor (como viene, aunque esté mal
+    /// armado) y el nuevo que cargó la persona, si es distinto (RF-04).
+    /// </summary>
+    private static List<string> CodigosDelArticuloNuevo(CatalogoProveedor catalogo, string? codigoNuevo)
+    {
+        return new[] { catalogo.CodigoBarras, codigoNuevo }
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c!.Trim())
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>
+    /// Rechaza los códigos repetidos dentro del lote y los que ya usa un artículo activo, como principal o adicional.
+    /// </summary>
+    private async Task ValidarCodigosDeBarrasLibresAsync(IEnumerable<string> codigosDelLote, CancellationToken cancellationToken)
+    {
+        var codigos = codigosDelLote.ToList();
+        if (codigos.Count == 0)
+        {
+            return;
+        }
+
+        if (codigos.GroupBy(c => c).FirstOrDefault(g => g.Count() > 1) is { } repetido)
+        {
+            throw new DomainException($"El código de barras '{repetido.Key}' está en más de un artículo de la incorporación.");
+        }
+
+        var existentes = await _articuloRepository.FindAsync(
+            a => (a.CodigoBarras != null && codigos.Contains(a.CodigoBarras))
+                || a.CodigosAdicionales.Any(c => codigos.Contains(c.Codigo)),
+            includeDeleted: false,
+            cancellationToken);
+        if (existentes.Count > 0)
+        {
+            throw new DomainException(
+                $"No se incorporó ningún artículo: uno de los códigos de barras ya lo tiene '{existentes[0].Descripcion}'.");
+        }
     }
 
     public async Task VincularArticuloACatalogoAsync(
