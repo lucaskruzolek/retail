@@ -75,7 +75,7 @@
                         </UniformGrid>
                     </components:SelectorSegmentado>
 
-                    <TextBlock Text="Vale para este equipo. En cada venta se puede cambiar en el modal de cobro."
+                    <TextBlock Text="Vale para su usuario de Windows en este equipo. En cada venta se puede cambiar en el modal de cobro."
                                Style="{StaticResource TextBlockCaption}"
                                TextWrapping="Wrap"
                                Margin="0,8,0,0" />

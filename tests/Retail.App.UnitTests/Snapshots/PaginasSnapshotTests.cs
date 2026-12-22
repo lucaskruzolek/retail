@@ -455,6 +455,7 @@ public class PaginasSnapshotTests
         {
             var preferencias = Substitute.For<IPreferenciasUsuario>();
             preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+            preferencias.ImprimirTicketPorDefecto.Returns(true);
 
             var viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(Substitute.For<IServicioTema>(), preferencias);
             var vista = new AjustesView(viewModel);
@@ -477,6 +478,7 @@ public class PaginasSnapshotTests
             // Inscripto con CUIT cargado y una de las dos terminales todavía no tiene punto de venta asignado.
             var preferencias = Substitute.For<IPreferenciasUsuario>();
             preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+            preferencias.ImprimirTicketPorDefecto.Returns(true);
 
             var configuracion = Substitute.For<IConfiguracionComercialService>();
             configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
@@ -534,6 +536,7 @@ public class PaginasSnapshotTests
             // vigente es de febrero: tiene más de seis meses y muestra el aviso de MM-17.
             var preferencias = Substitute.For<IPreferenciasUsuario>();
             preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+            preferencias.ImprimirTicketPorDefecto.Returns(true);
 
             var configuracion = Substitute.For<IConfiguracionComercialService>();
             configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
@@ -633,6 +636,7 @@ public class PaginasSnapshotTests
     {
         var preferencias = Substitute.For<IPreferenciasUsuario>();
         preferencias.Tema.Returns(tema == TemaPrueba.Oscuro ? TemaVisual.Oscuro : TemaVisual.Claro);
+        preferencias.ImprimirTicketPorDefecto.Returns(true);
 
         var actualizaciones = Substitute.For<IActualizacionService>();
         actualizaciones.ConsultarAsync(Arg.Any<CancellationToken>()).Returns(disponible);
