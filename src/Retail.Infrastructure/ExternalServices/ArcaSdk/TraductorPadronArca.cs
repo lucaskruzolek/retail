@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json.Serialization;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Domain.Common;
@@ -103,9 +104,10 @@ internal static class TraductorPadronArca
         return texto.Length == 0 ? null : Recortar(texto, ReglasTexto.LongitudMaximaDomicilio);
     }
 
+    /// <summary>ARCA puede informar la Ñ y las tildes como entidades HTML (<c>&amp;#209;</c>).</summary>
     private static string? Limpiar(string? valor)
     {
-        return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+        return string.IsNullOrWhiteSpace(valor) ? null : WebUtility.HtmlDecode(valor).Trim();
     }
 
     private static string? Recortar(string? valor, int longitudMaxima)
