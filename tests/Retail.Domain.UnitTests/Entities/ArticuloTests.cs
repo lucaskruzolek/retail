@@ -410,6 +410,21 @@ public class ArticuloTests
         resultado.Should().Be(porcentajeEsperado);
     }
 
+    [Theory]
+    [InlineData(1500, 50, RedondeoPrecioEnum.EnteroMasCercano)]
+    [InlineData(1000, 50, RedondeoPrecioEnum.MultiploDe50Superior)]
+    [InlineData(1000, 35, RedondeoPrecioEnum.MultiploDe50Inferior)]
+    [InlineData(999, 250, RedondeoPrecioEnum.EnteroMasCercano)]
+    public void CalcularCostoDesdePrecio_PrecioAdmitidoPorElRedondeo_ElCostoVuelveADarEsePrecio(
+        int precio,
+        int porcentaje,
+        RedondeoPrecioEnum redondeo)
+    {
+        var costo = Articulo.CalcularCostoDesdePrecio(precio, porcentaje, redondeo);
+
+        Articulo.CalcularPrecioVenta(costo, porcentaje, redondeo).Should().Be(precio);
+    }
+
     [Fact]
     public void CalcularPorcentajeGanancia_PrecioQueNoDaMarkupRedondo_NoRedondeaElMarkup()
     {

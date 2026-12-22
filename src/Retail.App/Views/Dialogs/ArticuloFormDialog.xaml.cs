@@ -23,6 +23,9 @@ public partial class ArticuloFormDialog : Wpf.Ui.Controls.FluentWindow
 
     private async void BtnGuardar_Click(object sender, RoutedEventArgs e)
     {
+        // Enter activa este botón sin sacar el foco del precio: hay que aplicar lo tipeado antes de guardar.
+        TxtPrecioVenta.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+
         if (!ViewModel.Validar())
         {
             return;

@@ -72,7 +72,28 @@ public partial class ArticuloFormViewModel : ObservableObject
     private decimal _porcentajeGanancia = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrecioVentaIngresado))]
     private decimal _precioVentaCalculado;
+
+    /// <summary>
+    /// Precio de venta de un producto tal como se edita: cambiarlo recalcula el costo de reposición y deja el margen
+    /// fijo. Con fuente principal no se edita, porque el costo lo fija ella.
+    /// </summary>
+    public decimal PrecioVentaIngresado
+    {
+        get => PrecioVentaCalculado;
+        set
+        {
+            // Sin cambio no se despeja el costo: reingresar el mismo precio no debe moverlo ni un centavo.
+            if (CostoEditable && !EsServicio && value != PrecioVentaCalculado && value >= 0m && PorcentajeGanancia >= 0m)
+            {
+                CostoReposicion = Articulo.CalcularCostoDesdePrecio(value, PorcentajeGanancia, RedondeoPrecio);
+            }
+
+            // Siempre se avisa: la política de redondeo puede dejar el precio distinto del tipeado.
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// Precio de venta que carga a mano quien da de alta o edita un servicio: su costo (tinta, electricidad, desgaste

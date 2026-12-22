@@ -115,6 +115,40 @@ public class Articulo : BaseEntity, IAggregateRoot
     }
 
     /// <summary>
+    /// Inversa de <see cref="CalcularPrecioVenta"/> con el markup fijo: el costo (2 decimales) del que resulta el precio.
+    /// Si ningún costo lo produce (la política de redondeo no admite ese precio), devuelve el más cercano al exacto.
+    /// </summary>
+    /// <param name="precioVenta">Precio de venta deseado; no negativo.</param>
+    /// <param name="porcentajeGanancia">Markup en porcentaje; no negativo.</param>
+    /// <param name="redondeo">Política de redondeo vigente.</param>
+    public static decimal CalcularCostoDesdePrecio(decimal precioVenta, decimal porcentajeGanancia, RedondeoPrecioEnum redondeo)
+    {
+        if (precioVenta < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(precioVenta), "El precio de venta no puede ser negativo.");
+        }
+
+        if (porcentajeGanancia < 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(porcentajeGanancia), "El porcentaje de ganancia no puede ser negativo.");
+        }
+
+        var exacto = precioVenta / (1m + (porcentajeGanancia / 100m));
+        var costo = RedondearMoneda(exacto);
+        if (CalcularPrecioVenta(costo, porcentajeGanancia, redondeo) == precioVenta)
+        {
+            return costo;
+        }
+
+        // El centavo del otro lado del valor exacto: con redondeo a múltiplos, medio centavo cambia de escalón.
+        var alternativo = costo > exacto ? costo - 0.01m : costo + 0.01m;
+
+        return alternativo >= 0m && CalcularPrecioVenta(alternativo, porcentajeGanancia, redondeo) == precioVenta
+            ? alternativo
+            : costo;
+    }
+
+    /// <summary>
     /// Inversa de <see cref="CalcularPrecioVenta"/>: el markup en porcentaje que lleva del costo al precio, exacto y
     /// sin política de redondeo. El redondeo global es solo de precios (D-38): nunca se aplica al markup.
     /// </summary>

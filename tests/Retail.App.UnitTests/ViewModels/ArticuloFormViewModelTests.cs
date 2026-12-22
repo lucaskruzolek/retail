@@ -59,6 +59,36 @@ public class ArticuloFormViewModelTests
     }
 
     [Fact]
+    public void PrecioVentaIngresado_AlCambiarlo_RecalculaElCostoConElMargenFijo()
+    {
+        // Arrange
+        _sut.CostoReposicion = 1000m;
+        _sut.PorcentajeGanancia = 50m;
+
+        // Act
+        _sut.PrecioVentaIngresado = 3000m;
+
+        // Assert
+        _sut.CostoReposicion.Should().Be(2000m);
+        _sut.PorcentajeGanancia.Should().Be(50m);
+        _sut.PrecioVentaCalculado.Should().Be(3000m);
+    }
+
+    [Fact]
+    public void PrecioVentaIngresado_SinCambio_NoMueveElCosto()
+    {
+        // Arrange
+        _sut.PorcentajeGanancia = 40m;
+        _sut.CostoReposicion = 100.33m;
+
+        // Act
+        _sut.PrecioVentaIngresado = _sut.PrecioVentaCalculado;
+
+        // Assert
+        _sut.CostoReposicion.Should().Be(100.33m);
+    }
+
+    [Fact]
     public void EsServicio_IdaYVueltaAProducto_ConservaElStockSinMostrarUnAjuste()
     {
         // Arrange

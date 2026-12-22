@@ -539,7 +539,7 @@
                                            Foreground="{DynamicResource WarningForegroundBrush}" />
                             </Border>
 
-                            <!-- Resultado: precio de venta calculado. El carmín queda reservado al botón primario -->
+                            <!-- Precio de venta: editarlo recalcula el costo con el margen fijo. El carmín queda reservado al botón primario -->
                             <Border Background="{DynamicResource SurfaceBackgroundBrush}"
                                     BorderBrush="{DynamicResource SurfaceBorderBrush}"
                                     BorderThickness="1"
@@ -553,7 +553,21 @@
                                                VerticalAlignment="Center" />
                                     <TextBlock DockPanel.Dock="Right"
                                                Text="{Binding PrecioVentaCalculado, StringFormat=C2}"
-                                               Style="{StaticResource TextBlockCurrencyLarge}" />
+                                               Style="{StaticResource TextBlockCurrencyLarge}"
+                                               Visibility="{Binding CostoSoloLectura, Converter={StaticResource BoolToVisConverter}}" />
+                                    <!-- Se aplica al salir del campo: hacerlo por tecla reescribiría lo que se está tipeando -->
+                                    <ui:TextBox x:Name="TxtPrecioVenta"
+                                                DockPanel.Dock="Right"
+                                                Width="160"
+                                                TextAlignment="Right"
+                                                Text="{Binding PrecioVentaIngresado, UpdateSourceTrigger=LostFocus, StringFormat={}{0:F2}}"
+                                                helpers:EntradaNumericaHelper.SoloDecimal="True"
+                                                FontFamily="{StaticResource FontFamilyNumeric}"
+                                                Typography.NumeralAlignment="Tabular"
+                                                FontSize="{StaticResource FontSizeLg}"
+                                                AutomationProperties.Name="Precio de venta"
+                                                PlaceholderText="0.00"
+                                                Visibility="{Binding CostoEditable, Converter={StaticResource BoolToVisConverter}}" />
                                 </DockPanel>
                             </Border>
                         </StackPanel>
