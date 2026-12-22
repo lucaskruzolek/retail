@@ -33,6 +33,7 @@ public class AgenteActualizacion : IAgenteActualizacion
     private readonly IEquipoServidor _equipoServidor;
     private readonly PoliticaActualizaciones _politica;
     private readonly TimeProvider _reloj;
+    private readonly Func<TimeSpan, CancellationToken, Task> _esperar;
 
     public AgenteActualizacion(
         IRepository<RegistroActualizacion> registros,
@@ -44,7 +45,8 @@ public class AgenteActualizacion : IAgenteActualizacion
         ISesionesActivas sesiones,
         IEquipoServidor equipoServidor,
         PoliticaActualizaciones politica,
-        TimeProvider reloj)
+        TimeProvider reloj,
+        Func<TimeSpan, CancellationToken, Task>? esperar = null)
     {
         _registros = registros ?? throw new ArgumentNullException(nameof(registros));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
@@ -56,6 +58,7 @@ public class AgenteActualizacion : IAgenteActualizacion
         _equipoServidor = equipoServidor ?? throw new ArgumentNullException(nameof(equipoServidor));
         _politica = politica ?? throw new ArgumentNullException(nameof(politica));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
+        _esperar = esperar ?? Task.Delay;
     }
 
     public async Task<ResultadoActualizacionDto> EjecutarAsync(CancellationToken cancellationToken = default)
@@ -172,24 +175,32 @@ public class AgenteActualizacion : IAgenteActualizacion
             return Postergada($"La versión {nueva} está disponible. Esperando la aprobación de un Gerente.");
         }
 
-        if (!registro.EstaListaParaAplicar(Ahora()))
+        // Falta mucho: se deja la versión descargada y probada con el local trabajando, y la aplica el ciclo que corresponda.
+        if (registro.FechaProgramadaUtc - Ahora() > ParametrosActualizacion.VentanaDeEspera)
         {
-            return Postergada(
-                $"La versión {nueva} está aprobada para {registro.FechaProgramadaUtc:yyyy-MM-dd HH:mm} UTC.");
+            var errorAnticipado = await PrepararAnticipadamenteAsync(manifiesto, nueva, cancellationToken);
+            return errorAnticipado is null
+                ? Postergada($"La versión {nueva} está aprobada para {registro.FechaProgramadaUtc:yyyy-MM-dd HH:mm} UTC.")
+                : await RegistrarFalloAsync(registro, nueva, errorAnticipado, cancellationToken);
         }
 
-        var sesiones = await _sesiones.ContarSesionesVigentesExceptoAsync(0, cancellationToken);
-        if (sesiones > 0)
-        {
-            return Postergada($"Hay {sesiones} sesiones abiertas: se espera a que cierren para actualizar.");
-        }
-
-        // Cualquier falla de (d) a (g) debe quedar registrada: si el registro de la base permaneciera en Aprobada, la
-        // tarea reintentaría para siempre y el Gerente nunca vería qué pasó. Solo la cancelación se deja pasar.
+        // Cualquier falla debe quedar registrada: si el registro permaneciera en Aprobada, la tarea reintentaría para
+        // siempre y el Gerente nunca vería qué pasó. Solo la cancelación se deja pasar.
         string? error;
         try
         {
-            error = await InstalarMigrarYActivarAsync(manifiesto, activa, nueva, cancellationToken);
+            // Lo lento (descargar, verificar y probar) va antes de cerrar a nadie: el corte es solo migrar y activar.
+            error = await DescargarInstalarYProbarAsync(manifiesto, nueva, cancellationToken);
+            if (error is null)
+            {
+                var motivoEspera = await CerrarSesionesAsync(registro, nueva, cancellationToken);
+                if (motivoEspera is not null)
+                {
+                    return Postergada(motivoEspera);
+                }
+
+                error = await MigrarYActivarAsync(manifiesto, activa, nueva, cancellationToken);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -198,12 +209,7 @@ public class AgenteActualizacion : IAgenteActualizacion
 
         if (error is not null)
         {
-            registro.RegistrarFallo(error, Ahora());
-            await _registros.UpdateAsync(registro, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-            await LevantarMantenimientoAsync(nueva, cancellationToken);
-
-            return Fallida(error);
+            return await RegistrarFalloAsync(registro, nueva, error, cancellationToken);
         }
 
         registro.RegistrarAplicada(activa, Ahora());
@@ -215,18 +221,107 @@ public class AgenteActualizacion : IAgenteActualizacion
         return Aplicada(nueva);
     }
 
-    private async Task<string?> InstalarMigrarYActivarAsync(
+    /// <summary>
+    /// Espera la hora programada y a que las terminales se cierren solas; vencida la gracia, borra las sesiones que queden
+    /// (AU-20). Al volver con <c>null</c> no hay nadie conectado y el aviso "en curso" impide que alguien entre. Si no se debe
+    /// actualizar ahora, devuelve el motivo.
+    /// </summary>
+    private async Task<string?> CerrarSesionesAsync(
+        RegistroActualizacion registro,
+        VersionProducto nueva,
+        CancellationToken cancellationToken)
+    {
+        var forzar = registro.AprobadaPorUnaPersona;
+        var hora = registro.FechaProgramadaUtc;
+        var sesiones = await _sesiones.ContarSesionesVigentesExceptoAsync(0, cancellationToken);
+
+        if (forzar && sesiones > 0 && Ahora() > hora + ParametrosActualizacion.GraciaCierreForzado)
+        {
+            // El servidor estuvo apagado a la hora programada y ya hay gente trabajando: se les vuelve a avisar en lugar de
+            // cerrarlos de golpe.
+            var margen = ParametrosActualizacion.MargenConTerminales;
+            await _sesiones.ProgramarMantenimientoAsync(
+                (int)margen.TotalMinutes,
+                RegistroActualizacion.MotivoMantenimientoPara(nueva),
+                registro.IdUsuarioAprobo,
+                cancellationToken);
+            hora = Ahora() + margen;
+        }
+
+        while (Ahora() < hora
+            || (forzar && sesiones > 0 && Ahora() < hora + ParametrosActualizacion.GraciaCierreForzado))
+        {
+            await _esperar(ParametrosActualizacion.IntervaloDeSondeo, cancellationToken);
+            if (!await SigueAprobadaAsync(registro.Id, cancellationToken))
+            {
+                return $"Se canceló la actualización a la versión {nueva}.";
+            }
+
+            sesiones = await _sesiones.ContarSesionesVigentesExceptoAsync(0, cancellationToken);
+        }
+
+        if (!forzar && sesiones > 0)
+        {
+            return MensajeSesionesAbiertas(sesiones);
+        }
+
+        // Primero el aviso y después el recuento: ver SesionService.IniciarAsync, que lo hace en el orden inverso.
+        await _sesiones.ProgramarMantenimientoAsync(
+            0,
+            RegistroActualizacion.MotivoEnCursoPara(nueva),
+            registro.IdUsuarioAprobo,
+            cancellationToken);
+
+        if (forzar)
+        {
+            await _sesiones.CerrarTodasAsync(cancellationToken);
+            return null;
+        }
+
+        sesiones = await _sesiones.ContarSesionesVigentesExceptoAsync(0, cancellationToken);
+        if (sesiones == 0)
+        {
+            return null;
+        }
+
+        await LevantarMantenimientoAsync(nueva, cancellationToken);
+        return MensajeSesionesAbiertas(sesiones);
+    }
+
+    /// <summary>
+    /// La condición se evalúa en SQL, así que ve la cancelación aunque el registro ya esté cargado en este contexto.
+    /// </summary>
+    private async Task<bool> SigueAprobadaAsync(int idRegistro, CancellationToken cancellationToken)
+    {
+        var aprobadas = await _registros.FindAsync(
+            r => r.Id == idRegistro && r.Estado == EstadoActualizacionEnum.Aprobada,
+            cancellationToken);
+        return aprobadas.Count > 0;
+    }
+
+    private async Task<ResultadoActualizacionDto> RegistrarFalloAsync(
+        RegistroActualizacion registro,
+        VersionProducto nueva,
+        string error,
+        CancellationToken cancellationToken)
+    {
+        registro.RegistrarFallo(error, Ahora());
+        await _registros.UpdateAsync(registro, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await LevantarMantenimientoAsync(nueva, cancellationToken);
+
+        return Fallida(error);
+    }
+
+    private static string MensajeSesionesAbiertas(int sesiones) =>
+        $"Hay {sesiones} sesiones abiertas: se espera a que cierren para actualizar.";
+
+    private async Task<string?> MigrarYActivarAsync(
         ManifiestoActualizacionDto manifiesto,
         VersionProducto activa,
         VersionProducto nueva,
         CancellationToken cancellationToken)
     {
-        var error = await DescargarInstalarYProbarAsync(manifiesto, nueva, cancellationToken);
-        if (error is not null)
-        {
-            return error;
-        }
-
         // La base se migra recién después de la prueba de humo, y el enlace no se mueve hasta que la migración termine
         // (§4.3): una falla acá deja la versión activa intacta.
         if (manifiesto.UltimaMigracion is not null
@@ -253,10 +348,18 @@ public class AgenteActualizacion : IAgenteActualizacion
         if (manifiesto.UltimaMigracion is not null
             && !await _esquema.MigracionAplicadaAsync(manifiesto.UltimaMigracion, cancellationToken))
         {
+            // Mientras tanto se la deja descargada: cuando el servidor termine, acá solo falta cambiar el enlace.
+            await PrepararAnticipadamenteAsync(manifiesto, nueva, cancellationToken);
             return Postergada($"La versión {nueva} está disponible. Esperando que el servidor actualice la base.");
         }
 
         if (_instalador.HayInstanciasEnEjecucion())
+        {
+            await PrepararAnticipadamenteAsync(manifiesto, nueva, cancellationToken);
+        }
+
+        // La aplicación pide la tarea justo antes de terminar: se le da un momento para que acabe de cerrarse.
+        if (!await EsperarCierreDeRetailAsync(cancellationToken))
         {
             return Postergada($"La versión {nueva} está disponible. Cierre Retail en esta PC para actualizar.");
         }
@@ -286,6 +389,41 @@ public class AgenteActualizacion : IAgenteActualizacion
         return Aplicada(nueva);
     }
 
+    private async Task<bool> EsperarCierreDeRetailAsync(CancellationToken cancellationToken)
+    {
+        var limite = Ahora() + ParametrosActualizacion.EsperaCierreDeRetail;
+        while (_instalador.HayInstanciasEnEjecucion())
+        {
+            if (Ahora() >= limite)
+            {
+                return false;
+            }
+
+            await _esperar(ParametrosActualizacion.IntervaloDeSondeo, cancellationToken);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Prepara la versión antes de poder aplicarla. Un corte de red no es una falla (el próximo ciclo reintenta); un paquete
+    /// alterado o un binario que no arranca sí, y se devuelve el motivo.
+    /// </summary>
+    private async Task<string?> PrepararAnticipadamenteAsync(
+        ManifiestoActualizacionDto manifiesto,
+        VersionProducto nueva,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await DescargarInstalarYProbarAsync(manifiesto, nueva, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Pasos comunes a servidor y terminal: descarga, verificación de integridad contra el manifiesto firmado, instalación
     /// en su carpeta y prueba de humo del binario nuevo. Devuelve el motivo de la falla, o <c>null</c> si salió bien.
@@ -295,6 +433,13 @@ public class AgenteActualizacion : IAgenteActualizacion
         VersionProducto nueva,
         CancellationToken cancellationToken)
     {
+        // Ya preparada en un ciclo anterior: alcanza con comprobar que el binario arranca.
+        if (_instalador.EstaInstalada(nueva)
+            && await _instalador.EjecutarCliAsync(nueva, "version", cancellationToken) == 0)
+        {
+            return null;
+        }
+
         var rutaZip = _instalador.ObtenerRutaDescarga(nueva);
         var descarga = await _fuente.DescargarPaqueteAsync(manifiesto.Paquete, rutaZip, cancellationToken);
 
@@ -333,14 +478,15 @@ public class AgenteActualizacion : IAgenteActualizacion
     }
 
     /// <summary>
-    /// Levanta el aviso de mantenimiento solo si lo programó esta actualización (mismo motivo): otro mantenimiento, por
+    /// Levanta el aviso de mantenimiento solo si lo programó esta actualización (mismo motivo, programada o en curso): otro mantenimiento, por
     /// ejemplo una restauración, no se toca.
     /// </summary>
     private async Task LevantarMantenimientoAsync(VersionProducto version, CancellationToken cancellationToken)
     {
         var mantenimiento = await _sesiones.ObtenerMantenimientoAsync(cancellationToken);
         if (mantenimiento.HayMantenimiento
-            && mantenimiento.Motivo == RegistroActualizacion.MotivoMantenimientoPara(version))
+            && (mantenimiento.Motivo == RegistroActualizacion.MotivoMantenimientoPara(version)
+                || mantenimiento.Motivo == RegistroActualizacion.MotivoEnCursoPara(version)))
         {
             await _sesiones.CancelarMantenimientoAsync(cancellationToken);
         }

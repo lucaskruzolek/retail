@@ -121,6 +121,12 @@ public partial class App : System.Windows.Application
         services.AddSingleton<Retail.App.Services.LatidoSesion>();
         services.AddTransient<Retail.App.Views.Dialogs.ActivarTerminalDialog>();
 
+        // Cierre ordenado y actualización forzada (AU-20): Singleton, como el Shell que los usa.
+        services.AddSingleton<Retail.App.Services.CierreOrdenado>();
+        services.AddSingleton<Retail.App.Services.VigiaActualizacion>();
+        services.AddSingleton<Retail.App.Services.EsperaActualizacion>();
+        services.AddSingleton<Retail.App.Services.PresentadorCierre>();
+
         // Avisos flotantes no bloqueantes: Singleton, porque deben sobrevivir al scope de la pantalla que los emite.
         services.AddSingleton<Retail.App.Services.IAvisoFlotanteService, Retail.App.Services.AvisoFlotanteService>();
 
@@ -254,7 +260,8 @@ public partial class App : System.Windows.Application
 
         // Una sola instancia por PC (MT-2): se decide antes de arrancar el host, así la segunda copia no toca la base.
         var instanciaUnica = _host.Services.GetRequiredService<InstanciaUnica>();
-        if (!instanciaUnica.TryAdquirir())
+        var esperaReinicio = e.Args.Contains(ReinicioAplicacion.Argumento) ? CierreOrdenado.EsperaTotal : TimeSpan.Zero;
+        if (!instanciaUnica.TryAdquirir(esperaReinicio))
         {
             if (!instanciaUnica.SenalarInstanciaExistente())
             {
@@ -290,6 +297,23 @@ public partial class App : System.Windows.Application
         using (var scope = _host.Services.CreateScope())
         {
             estadoSistema = await scope.ServiceProvider.GetRequiredService<IEstadoSistemaService>().ObtenerEstadoAsync();
+        }
+
+        // El servidor está migrando: se espera a que termine en lugar de abrir el login (AU-20).
+        var espera = _host.Services.GetRequiredService<EsperaActualizacion>();
+        if (estadoSistema.Esquema.PuedeConectar && await espera.ServidorAplicandoAsync())
+        {
+            await _host.Services.GetRequiredService<PresentadorCierre>().CerrarYEsperarActualizacionAsync();
+            return;
+        }
+
+        // El servidor ya se actualizó y esta PC todavía no: se le pide a la tarea que instale la versión ahora. Si no se puede,
+        // sigue el diagnóstico de siempre.
+        if (estadoSistema.Esquema.MigracionesDesconocidas.Count > 0
+            && _host.Services.GetRequiredService<Retail.Application.Interfaces.Infrastructure.ITareaActualizacion>().Solicitar())
+        {
+            await _host.Services.GetRequiredService<PresentadorCierre>().CerrarYEsperarActualizacionAsync();
+            return;
         }
 
         var diagnostico = MensajeEstadoSistema.Describir(estadoSistema);
@@ -345,19 +369,31 @@ public partial class App : System.Windows.Application
         MainWindow = mainWindow;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         mainWindow.Show();
+
+        _host.Services.GetRequiredService<PresentadorCierre>().VigilarActualizacion();
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _host.Services.GetRequiredService<CierreOrdenado>().OmitirActualizacion = true;
+        base.OnSessionEnding(e);
+    }
+
+    /// <remarks>
+    /// Es síncrono a propósito: WPF no espera a un <c>OnExit</c> asíncrono, y el proceso terminaba en el primer <c>await</c>
+    /// sin cerrar la sesión. Si la ventana principal ya hizo el cierre mostrando el progreso, acá no queda nada que esperar.
+    /// </remarks>
+    protected override void OnExit(ExitEventArgs e)
     {
         try
         {
-            // Libera la sesión del usuario antes de apagar el host (el scope de DI aún funciona). Al descartar el host
-            // se suelta también la instancia única (Singleton descartable).
-            await _host.Services.GetRequiredService<LatidoSesion>().FinalizarAsync();
-
+            // Al descartar el host se suelta también la instancia única (Singleton descartable).
             using (_host)
             {
-                await _host.StopAsync();
+                if (!_host.Services.GetRequiredService<CierreOrdenado>().EjecutarAsync().Wait(CierreOrdenado.EsperaTotal))
+                {
+                    Log.Warning("El cierre ordenado superó el tiempo máximo: se termina igual.");
+                }
             }
         }
         finally

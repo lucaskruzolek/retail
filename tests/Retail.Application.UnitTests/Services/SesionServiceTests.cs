@@ -31,6 +31,9 @@ public class SesionServiceTests
         RegistrarUsuario(IdCajero, RolUsuarioEnum.Cajero);
         RegistrarUsuario(IdAdministrador, RolUsuarioEnum.Administrador);
 
+        _sesiones.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>())
+            .Returns(new EstadoMantenimientoDto { AhoraServidorUtc = DateTime.UtcNow });
+
         _sut = new SesionService(_sesiones, _usuarios, new ProgramarMantenimientoValidator());
     }
 
@@ -48,6 +51,29 @@ public class SesionServiceTests
 
         // Assert
         resultado.Should().BeSameAs(esperado);
+    }
+
+    [Fact]
+    public async Task IniciarAsync_ConActualizacionEnCurso_CierraLaSesionYRechazaElIngreso()
+    {
+        // Arrange
+        var ahora = DateTime.UtcNow;
+        _sesiones.IniciarAsync(IdCajero, IdTerminal, Arg.Any<CancellationToken>())
+            .Returns(new ResultadoInicioSesionDto { Iniciada = true });
+        _sesiones.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>()).Returns(new EstadoMantenimientoDto
+        {
+            AhoraServidorUtc = ahora,
+            ProgramadoParaUtc = ahora.AddSeconds(-10),
+            Motivo = "Aplicando la actualización a la versión 1.3.0"
+        });
+
+        // Act
+        var resultado = await _sut.IniciarAsync(IdCajero, IdTerminal);
+
+        // Assert
+        resultado.Iniciada.Should().BeFalse();
+        resultado.ActualizacionEnCurso.Should().BeTrue();
+        await _sesiones.Received(1).CerrarAsync(IdCajero, IdTerminal, Arg.Any<CancellationToken>());
     }
 
     [Theory]

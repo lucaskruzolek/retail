@@ -91,6 +91,17 @@ public class InicioSesionUnicaTests
     }
 
     [Fact]
+    public async Task EjecutarAsync_ActualizacionEnCurso_RechazaExplicandoElMotivo()
+    {
+        Resultado(new ResultadoInicioSesionDto { Iniciada = false, ActualizacionEnCurso = true });
+
+        var continuar = await Crear().EjecutarAsync();
+
+        continuar.Should().BeFalse();
+        _avisos.Received(1).RechazarInicio(Arg.Is<string>(m => m.Contains("se está actualizando")));
+    }
+
+    [Fact]
     public async Task EjecutarAsync_RechazoSinNombreDeTerminal_DiceEnOtraTerminal()
     {
         Resultado(new ResultadoInicioSesionDto { Iniciada = false, TerminalOcupada = null });

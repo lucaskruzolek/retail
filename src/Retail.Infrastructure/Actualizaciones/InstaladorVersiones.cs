@@ -29,7 +29,6 @@ public sealed class InstaladorVersiones : IInstaladorVersiones
     private const string CarpetaDescargas = "descargas";
     private const string NombreEnlace = "actual";
     private const string PrefijoInstalando = ".instalando-";
-    private const string ProcesoAplicacion = "Retail.App";
     private const string EjecutableCli = "Retail.Cli.exe";
 
     private readonly string? _raiz;
@@ -111,6 +110,14 @@ public sealed class InstaladorVersiones : IInstaladorVersiones
             .Where(v => v < activa)
             .OrderByDescending(v => v)
             .FirstOrDefault();
+    }
+
+    public bool EstaInstalada(VersionProducto version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+
+        // InstalarAsync renombra la carpeta recién al terminar de extraer: si existe, está completa.
+        return Directory.Exists(RutaVersion(version));
     }
 
     public string ObtenerRutaDescarga(VersionProducto version)
@@ -270,18 +277,20 @@ public sealed class InstaladorVersiones : IInstaladorVersiones
 
     public bool HayInstanciasEnEjecucion()
     {
-        // La aplicación es de instancia única (RNF-12): alcanza con buscar el proceso por nombre.
-        var procesos = Process.GetProcessesByName(ProcesoAplicacion);
         try
         {
-            return procesos.Length > 0;
-        }
-        finally
-        {
-            foreach (var proceso in procesos)
+            if (!Mutex.TryOpenExisting(InstanciaRetail.NombreMutex, out var mutex))
             {
-                proceso.Dispose();
+                return false;
             }
+
+            mutex.Dispose();
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Existe, pero es de otra cuenta y no se puede abrir: Retail está en uso.
+            return true;
         }
     }
 

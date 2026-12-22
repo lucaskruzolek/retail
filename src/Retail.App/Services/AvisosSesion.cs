@@ -10,6 +10,15 @@ public sealed class AvisosSesion : IAvisosSesion
 {
     private const string Titulo = "Retail POS - Sesión";
 
+    private static readonly TimeSpan DuracionAvisoActualizacion = TimeSpan.FromSeconds(30);
+
+    private readonly IAvisoFlotanteService _avisosFlotantes;
+
+    public AvisosSesion(IAvisoFlotanteService avisosFlotantes)
+    {
+        _avisosFlotantes = avisosFlotantes ?? throw new ArgumentNullException(nameof(avisosFlotantes));
+    }
+
     public void RechazarInicio(string mensaje)
     {
         MessageBox.Show(mensaje, Titulo, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -27,8 +36,13 @@ public sealed class AvisosSesion : IAvisosSesion
             Mostrar(
                 "Su sesión se cerró porque se inició en otra terminal o un Gerente la cerró. La aplicación se va a cerrar.",
                 MessageBoxImage.Warning);
-            System.Windows.Application.Current.Shutdown();
+            CierreAplicacion.Solicitar();
         }).Task;
+    }
+
+    public void AvisarActualizacion(string mensaje)
+    {
+        _avisosFlotantes.Mostrar(mensaje, TipoAvisoFlotanteEnum.Advertencia, DuracionAvisoActualizacion);
     }
 
     public void AvisarMantenimiento(string mensaje)

@@ -16,4 +16,7 @@ public record class ResultadoInicioSesionDto
 
     /// <summary>Verdadero si para entrar se tomó una sesión vencida de otra terminal (la UI puede avisarlo).</summary>
     public bool TomoSesionVencida { get; init; }
+
+    /// <summary>Se rechazó porque el servidor está aplicando una actualización (AU-20).</summary>
+    public bool ActualizacionEnCurso { get; init; }
 }

@@ -211,6 +211,32 @@ public class SesionesActivasTests : PedidosPruebaBase
     }
 
     [Fact]
+    public async Task CerrarTodasAsync_ConVariasSesiones_LasBorraYDiceCuantasHabia()
+    {
+        // Arrange
+        await _sesiones.IniciarAsync(_idAna, _terminal1);
+        await _sesiones.IniciarAsync(_idBeto, _terminal2);
+
+        // Act
+        var cerradas = await _sesiones.CerrarTodasAsync();
+
+        // Assert
+        cerradas.Should().Be(2);
+        (await _sesiones.ListarAsync()).Should().BeEmpty();
+        (await _sesiones.RenovarAsync(_idAna, _terminal1)).SesionVigente.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ProgramarMantenimientoAsync_SinUsuario_LoGuardaIgual()
+    {
+        // Act: así lo programa el agente en el canal piloto, donde no aprobó ninguna persona.
+        await _sesiones.ProgramarMantenimientoAsync(0, "Aplicando la actualización a la versión 1.3.0", null);
+
+        // Assert
+        (await _sesiones.ObtenerMantenimientoAsync()).ActualizacionEnCurso.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ProgramarMantenimientoAsync_ElLatidoDevuelveLaHoraYElMotivo_YCancelarLoLimpia()
     {
         // Arrange

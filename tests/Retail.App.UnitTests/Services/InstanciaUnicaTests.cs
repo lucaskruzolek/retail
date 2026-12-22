@@ -62,6 +62,26 @@ public class InstanciaUnicaTests
     }
 
     [Fact]
+    public void TryAdquirir_ConEsperaYLaPrimeraSeCierraMientrasTanto_Adquiere()
+    {
+        // Es el reinicio: la copia nueva arranca mientras la anterior todavía está cerrando su sesión.
+        using var tomada = new ManualResetEventSlim();
+        var anterior = new Thread(() =>
+        {
+            using var primera = Crear();
+            primera.TryAdquirir();
+            tomada.Set();
+            Thread.Sleep(200);
+        });
+        anterior.Start();
+        tomada.Wait();
+
+        using var nueva = Crear();
+        nueva.TryAdquirir(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        anterior.Join();
+    }
+
+    [Fact]
     public void TryAdquirir_DespuesDeDescartarLaPrimera_UnaNuevaAdquiere()
     {
         var primera = Crear();

@@ -1,3 +1,5 @@
+using Retail.Application.Interfaces.Infrastructure;
+
 namespace Retail.App.Services;
 
 /// <summary>
@@ -12,7 +14,7 @@ namespace Retail.App.Services;
 /// </remarks>
 public sealed class InstanciaUnica : IDisposable
 {
-    public const string NombreMutexPorDefecto = @"Global\Retail.App";
+    public const string NombreMutexPorDefecto = InstanciaRetail.NombreMutex;
     public const string NombreEventoPorDefecto = @"Local\Retail.App.Activar";
 
     private readonly string _nombreMutex;
@@ -33,7 +35,11 @@ public sealed class InstanciaUnica : IDisposable
     /// instancia anterior se cayó sin soltarlo) cuenta como adquirido. Debe llamarse en el mismo hilo que después
     /// llama a <see cref="Dispose"/>, porque un mutex pertenece al hilo que lo adquiere.
     /// </summary>
-    public bool TryAdquirir()
+    /// <param name="espera">
+    /// Cuánto esperar a que la otra instancia termine; sin valor, no espera. La usa el reinicio, que lanza la copia nueva
+    /// mientras la anterior todavía está cerrando su sesión.
+    /// </param>
+    public bool TryAdquirir(TimeSpan espera = default)
     {
         if (_esDuena)
         {
@@ -44,7 +50,7 @@ public sealed class InstanciaUnica : IDisposable
 
         try
         {
-            _esDuena = _mutex.WaitOne(TimeSpan.Zero);
+            _esDuena = _mutex.WaitOne(espera);
         }
         catch (AbandonedMutexException)
         {

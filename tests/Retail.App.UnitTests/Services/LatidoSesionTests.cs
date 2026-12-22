@@ -183,6 +183,21 @@ public class LatidoSesionTests
     }
 
     [Fact]
+    public async Task Iniciar_MantenimientoPorActualizacion_AvisaSinCuadroModal()
+    {
+        _sesionService.RenovarAsync(IdUsuario, IdTerminal, Arg.Any<CancellationToken>())
+            .Returns(Vigente(DateTime.UtcNow.AddMinutes(5), "Actualización a la versión 1.3.0"));
+        using var latido = Crear();
+
+        latido.Iniciar(IdUsuario, IdTerminal);
+        await EsperarAsync(() => _estado.HayMantenimientoProgramado);
+        await latido.DetenerAsync();
+
+        _avisos.Received(1).AvisarActualizacion(Arg.Any<string>());
+        _avisos.DidNotReceive().AvisarMantenimiento(Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task FinalizarAsync_ConSesionIniciada_CierraLaSesionEnLaBase()
     {
         _sesionService.RenovarAsync(IdUsuario, IdTerminal, Arg.Any<CancellationToken>()).Returns(Vigente());
