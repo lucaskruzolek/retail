@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Retail.Application.DTOs.Ventas;
+using Retail.Application.DTOs.Articulos;
 
 namespace Retail.App.ViewModels.Ventas;
 
