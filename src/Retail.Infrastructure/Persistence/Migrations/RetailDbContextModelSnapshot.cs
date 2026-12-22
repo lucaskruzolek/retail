@@ -547,6 +547,45 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.CodigoBarrasArticulo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id_codigo_barras");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("codigo");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("IdArticulo")
+                        .HasColumnType("int")
+                        .HasColumnName("id_articulo");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ARTICULOS_CODIGOS_BARRAS_codigo")
+                        .HasFilter("[deleted_at] IS NULL");
+
+                    b.HasIndex("IdArticulo");
+
+                    b.ToTable("ARTICULOS_CODIGOS_BARRAS", (string)null);
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.Compra", b =>
                 {
                     b.Property<int>("Id")
@@ -2633,6 +2672,15 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.CodigoBarrasArticulo", b =>
+                {
+                    b.HasOne("Retail.Domain.Entities.Articulo", null)
+                        .WithMany("CodigosAdicionales")
+                        .HasForeignKey("IdArticulo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.Compra", b =>
                 {
                     b.HasOne("Retail.Domain.Entities.Pedido", "PedidoOrigen")
@@ -3084,6 +3132,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Retail.Domain.Entities.Articulo", b =>
                 {
+                    b.Navigation("CodigosAdicionales");
+
                     b.Navigation("DetallesCompras");
 
                     b.Navigation("DetallesPresupuestos");

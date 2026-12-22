@@ -80,6 +80,11 @@ public class Articulo : BaseEntity, IAggregateRoot
     /// </summary>
     public TratamientoIvaEnum TratamientoIva { get; private set; } = TratamientoIvaEnum.Gravado21;
 
+    /// <summary>
+    /// Códigos de barras además del principal. Puede incluir bajas lógicas pendientes de guardar.
+    /// </summary>
+    public ICollection<CodigoBarrasArticulo> CodigosAdicionales { get; private set; } = new List<CodigoBarrasArticulo>();
+
     public ICollection<DetalleVenta> DetallesVentas { get; set; } = new List<DetalleVenta>();
 
     public ICollection<DetallePresupuesto> DetallesPresupuestos { get; set; } = new List<DetallePresupuesto>();
@@ -252,6 +257,56 @@ public class Articulo : BaseEntity, IAggregateRoot
         EsServicio = esServicio;
         StockActual = esServicio ? 0 : Math.Max(0, stockActual);
         StockMinimo = esServicio ? 0 : Math.Max(0, stockMinimo);
+    }
+
+    /// <summary>
+    /// Lleva los códigos adicionales al estado deseado: da de baja los que no figuran y agrega los nuevos. Los vacíos se
+    /// ignoran. Que ningún otro artículo use un código lo comprueba Application, que conoce a los demás.
+    /// </summary>
+    public void ReemplazarCodigosAdicionales(IEnumerable<string?> codigos)
+    {
+        ArgumentNullException.ThrowIfNull(codigos);
+
+        // Todo se valida antes de tocar la colección (H-08).
+        var deseados = codigos
+            .Select(ReglasCodigoBarras.ExigirCodigoDeArticulo)
+            .OfType<string>()
+            .ToList();
+
+        if (deseados.Count > 0 && CodigoBarras == null)
+        {
+            throw new DomainException("Cargue el código principal antes de agregar códigos adicionales.");
+        }
+
+        var repetido = deseados.Append(CodigoBarras).OfType<string>().GroupBy(c => c).FirstOrDefault(g => g.Count() > 1);
+        if (repetido != null)
+        {
+            throw new DomainException($"El código '{repetido.Key}' está repetido en el artículo.");
+        }
+
+        var actuales = CodigosAdicionales.Where(c => !c.IsDeleted).ToList();
+        foreach (var sobrante in actuales.Where(c => !deseados.Contains(c.Codigo)))
+        {
+            sobrante.MarkAsDeleted();
+        }
+
+        foreach (var nuevo in deseados.Except(actuales.Select(c => c.Codigo)))
+        {
+            CodigosAdicionales.Add(new CodigoBarrasArticulo(nuevo));
+        }
+    }
+
+    /// <summary>
+    /// La baja del artículo libera también sus códigos adicionales para que otro pueda usarlos (RF-06). La colección
+    /// tiene que venir cargada.
+    /// </summary>
+    public override void MarkAsDeleted()
+    {
+        base.MarkAsDeleted();
+        foreach (var codigo in CodigosAdicionales.Where(c => !c.IsDeleted))
+        {
+            codigo.MarkAsDeleted();
+        }
     }
 
     /// <summary>

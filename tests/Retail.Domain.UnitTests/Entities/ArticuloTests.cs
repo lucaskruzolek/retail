@@ -1376,4 +1376,50 @@ public class ArticuloTests
         act.Should().Throw<DomainException>().WithMessage("*Solo un servicio*");
         producto.PrecioVenta.Should().Be(140m);
     }
+
+    [Fact]
+    public void ReemplazarCodigosAdicionales_ConNuevosYAusentes_AgregaYDaDeBaja()
+    {
+        var articulo = new Articulo { CodigoBarras = "1" };
+        articulo.ReemplazarCodigosAdicionales(["2", "3"]);
+
+        articulo.ReemplazarCodigosAdicionales(["3", " 4 ", ""]);
+
+        articulo.CodigosAdicionales.Where(c => !c.IsDeleted).Select(c => c.Codigo).Should().Equal("3", "4");
+        articulo.CodigosAdicionales.Single(c => c.Codigo == "2").IsDeleted.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("2", "2")]
+    [InlineData("ABC")]
+    public void ReemplazarCodigosAdicionales_RepetidoOInvalido_LanzaSinCambiarNada(params string[] codigos)
+    {
+        var articulo = new Articulo { CodigoBarras = "1" };
+        articulo.ReemplazarCodigosAdicionales(["9"]);
+
+        var act = () => articulo.ReemplazarCodigosAdicionales(codigos);
+
+        act.Should().Throw<DomainException>();
+        articulo.CodigosAdicionales.Should().ContainSingle(c => c.Codigo == "9" && !c.IsDeleted);
+    }
+
+    [Fact]
+    public void ReemplazarCodigosAdicionales_SinCodigoPrincipal_LanzaDomainException()
+    {
+        var act = () => new Articulo().ReemplazarCodigosAdicionales(["2"]);
+
+        act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void MarkAsDeleted_ConCodigosAdicionales_TambienLosDaDeBaja()
+    {
+        var articulo = new Articulo { CodigoBarras = "1" };
+        articulo.ReemplazarCodigosAdicionales(["2"]);
+
+        articulo.MarkAsDeleted();
+
+        articulo.CodigosAdicionales.Should().OnlyContain(c => c.IsDeleted);
+    }
 }

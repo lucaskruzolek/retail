@@ -116,7 +116,9 @@ public class InventarioService : IInventarioService
 
         // Push-down query: busca coincidencia exacta por código o parcial en descripción
         var articulos = await _articuloRepository.FindAsync(
-            a => a.CodigoBarras == termino || a.Descripcion.Contains(termino),
+            a => a.CodigoBarras == termino
+                || a.CodigosAdicionales.Any(c => c.Codigo == termino)
+                || a.Descripcion.Contains(termino),
             includeDeleted: false,
             cancellationToken);
 
@@ -161,11 +163,12 @@ public class InventarioService : IInventarioService
 
         var codigo = codigoBarras.Trim();
         var articulos = await _articuloRepository.FindAsync(
-            a => a.CodigoBarras == codigo,
+            a => a.CodigoBarras == codigo || a.CodigosAdicionales.Any(c => c.Codigo == codigo),
             includeDeleted: false,
             cancellationToken);
 
-        var articulo = articulos.Count > 0 ? articulos[0] : null;
+        // El principal manda si dos terminales llegaran a cargar el mismo código como principal y como adicional.
+        var articulo = articulos.OrderByDescending(a => a.CodigoBarras == codigo).FirstOrDefault();
         if (articulo == null)
         {
             return null;
@@ -205,7 +208,7 @@ public class InventarioService : IInventarioService
         // Política global de redondeo del precio (D-38), leída una vez antes de modificar artículos.
         var redondeo = await _configuracionComercial.ObtenerRedondeoPrecioAsync(cancellationToken);
 
-        await ValidarCodigoBarrasUnicoAsync(dto.CodigoBarras, idArticuloExcluido: null, cancellationToken);
+        await ValidarCodigosBarrasUnicosAsync(dto.CodigosAdicionales.Prepend(dto.CodigoBarras), idArticuloExcluido: null, cancellationToken);
 
         var articulo = new Articulo();
         articulo.ActualizarDatos(
@@ -223,6 +226,7 @@ public class InventarioService : IInventarioService
 
         // FE-06: un artículo nuevo nunca es derivado, así que el dominio acepta el tratamiento que elija el alta.
         articulo.CambiarTratamientoIva(dto.TratamientoIva);
+        articulo.ReemplazarCodigosAdicionales(dto.CodigosAdicionales);
 
         try
         {
@@ -267,13 +271,13 @@ public class InventarioService : IInventarioService
         // Política global de redondeo del precio (D-38), leída una vez antes de modificar artículos.
         var redondeo = await _configuracionComercial.ObtenerRedondeoPrecioAsync(cancellationToken);
 
-        var articulo = await _articuloRepository.GetByIdAsync(dto.IdArticulo, includeDeleted: false, cancellationToken);
+        var articulo = await _articuloRepository.GetByIdWithIncludesAsync(dto.IdArticulo, cancellationToken, a => a.CodigosAdicionales);
         if (articulo == null)
         {
             throw new DomainException($"No se encontró ningún artículo activo con el identificador {dto.IdArticulo}.");
         }
 
-        await ValidarCodigoBarrasUnicoAsync(dto.CodigoBarras, dto.IdArticulo, cancellationToken);
+        await ValidarCodigosBarrasUnicosAsync(dto.CodigosAdicionales.Prepend(dto.CodigoBarras), dto.IdArticulo, cancellationToken);
 
         // Las presentaciones se cargan antes de modificar el artículo: un origen con presentaciones
         // no puede pasar a ser un servicio (RF-21) y, si cambia su costo, hay que propagarlo.
@@ -302,6 +306,7 @@ public class InventarioService : IInventarioService
                 esServicio: dto.EsServicio,
                 redondeo: redondeo,
                 precioVenta: dto.PrecioVenta);
+            articulo.ReemplazarCodigosAdicionales(dto.CodigosAdicionales);
 
             // Va después de los datos: si cambia la principal, su costo reemplaza al del formulario (A-2).
             await AplicarFuentesDelFormularioAsync(articulo, dto.IdsFuentes, dto.IdCatalogoProveedor, redondeo, cancellationToken);
@@ -349,7 +354,7 @@ public class InventarioService : IInventarioService
             throw new ArgumentOutOfRangeException(nameof(idArticulo), "El identificador del artículo debe ser mayor a cero.");
         }
 
-        var articulo = await _articuloRepository.GetByIdAsync(idArticulo, includeDeleted: false, cancellationToken);
+        var articulo = await _articuloRepository.GetByIdWithIncludesAsync(idArticulo, cancellationToken, a => a.CodigosAdicionales);
         if (articulo == null)
         {
             throw new DomainException($"No se encontró ningún artículo activo con el identificador {idArticulo}.");
@@ -471,7 +476,7 @@ public class InventarioService : IInventarioService
             throw new DomainException($"No se encontró ningún artículo activo con el identificador {dto.IdArticuloOrigen}.");
         }
 
-        await ValidarCodigoBarrasUnicoAsync(dto.CodigoBarras, idArticuloExcluido: null, cancellationToken);
+        await ValidarCodigosBarrasUnicosAsync([dto.CodigoBarras], idArticuloExcluido: null, cancellationToken);
 
         // La presentación hereda la clasificación del origen y arranca sin stock: solo recibe unidades
         // por fraccionamiento. El costo 0 es provisorio: DefinirComoPresentacionDe lo deriva del origen.
@@ -566,33 +571,32 @@ public class InventarioService : IInventarioService
     }
 
     /// <summary>
-    /// Rechaza un código de barras que ya usa otro artículo activo. <paramref name="idArticuloExcluido"/>
-    /// es el artículo que se está editando, para que no choque consigo mismo.
+    /// Rechaza los códigos que ya usa otro artículo activo, como principal o como adicional.
+    /// <paramref name="idArticuloExcluido"/> es el artículo que se está editando, para que no choque consigo mismo.
     /// </summary>
-    private async Task ValidarCodigoBarrasUnicoAsync(string? codigoBarras, int? idArticuloExcluido, CancellationToken cancellationToken)
+    private async Task ValidarCodigosBarrasUnicosAsync(
+        IEnumerable<string?> codigos,
+        int? idArticuloExcluido,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(codigoBarras))
-        {
-            return;
-        }
+        // El identificador 0 no existe: en un alta no excluye a nadie.
+        var idExcluido = idArticuloExcluido ?? 0;
 
-        var codigoNormalizado = codigoBarras.Trim();
-        var existentes = idArticuloExcluido is int idExcluido
-            ? await _articuloRepository.FindAsync(
-                a => a.Id != idExcluido && a.CodigoBarras == codigoNormalizado,
-                includeDeleted: false,
-                cancellationToken)
-            : await _articuloRepository.FindAsync(
-                a => a.CodigoBarras == codigoNormalizado,
+        // Una consulta por código (son muy pocos): así el mensaje dice cuál choca y con qué artículo.
+        foreach (var codigo in codigos.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c!.Trim()))
+        {
+            var existentes = await _articuloRepository.FindAsync(
+                a => a.Id != idExcluido
+                    && (a.CodigoBarras == codigo || a.CodigosAdicionales.Any(c => c.Codigo == codigo)),
                 includeDeleted: false,
                 cancellationToken);
 
-        if (existentes.Count > 0)
-        {
-            var mensaje = idArticuloExcluido.HasValue
-                ? $"Ya existe otro artículo activo con el código de barras '{codigoNormalizado}'."
-                : $"Ya existe un artículo activo con el código de barras '{codigoNormalizado}'.";
-            throw new DomainException(mensaje);
+            if (existentes.Count > 0)
+            {
+                var quien = idArticuloExcluido.HasValue ? "otro artículo activo" : "un artículo activo";
+                throw new DomainException(
+                    $"Ya existe {quien} con el código de barras '{codigo}': '{existentes[0].Descripcion}'.");
+            }
         }
     }
 
@@ -608,6 +612,11 @@ public class InventarioService : IInventarioService
             return new DomainException(
                 "Un ítem de catálogo elegido ya fue vinculado a otro artículo por otra terminal. Vuelva a abrir el formulario e intente de nuevo.",
                 ex);
+        }
+
+        if (ex.CorrespondeAIndice("IX_ARTICULOS_CODIGOS_BARRAS_codigo"))
+        {
+            return new DomainException("Uno de los códigos adicionales ya fue cargado en otro artículo por otra terminal.", ex);
         }
 
         var codigo = codigoBarras?.Trim();
@@ -705,6 +714,7 @@ public class InventarioService : IInventarioService
         {
             IdArticulo = articulo.Id,
             CodigoBarras = articulo.CodigoBarras,
+            CodigosAdicionales = articulo.CodigosAdicionales.Where(c => !c.IsDeleted).Select(c => c.Codigo).ToList(),
             Descripcion = articulo.Descripcion,
             IdCategoria = articulo.IdCategoria,
             CategoriaNombre = categoriaNombre ?? "Sin categoría",

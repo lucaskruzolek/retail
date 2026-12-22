@@ -10,6 +10,10 @@ public record class ArticuloDto : BaseDto
 {
     public required int IdArticulo { get; init; }
     public string? CodigoBarras { get; init; }
+
+    /// <summary>Códigos de barras además del principal (RF-04).</summary>
+    public IReadOnlyList<string> CodigosAdicionales { get; init; } = [];
+
     public required string Descripcion { get; init; }
     public int? IdCategoria { get; init; }
     public string? CategoriaNombre { get; init; }

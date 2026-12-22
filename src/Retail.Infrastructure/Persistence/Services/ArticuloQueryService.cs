@@ -39,6 +39,7 @@ public class ArticuloQueryService : IArticuloQueryService
             var term = consulta.TerminoBusqueda.Trim();
             query = query.Where(a =>
                 (a.CodigoBarras != null && EF.Functions.Like(a.CodigoBarras, $"%{term}%")) ||
+                a.CodigosAdicionales.Any(c => EF.Functions.Like(c.Codigo, $"%{term}%")) ||
                 EF.Functions.Like(a.Descripcion, $"%{term}%") ||
                 (a.Marca != null && EF.Functions.Like(a.Marca.NombreMarca, $"%{term}%")));
         }
@@ -94,6 +95,7 @@ public class ArticuloQueryService : IArticuloQueryService
             {
                 IdArticulo = a.Id,
                 CodigoBarras = a.CodigoBarras,
+                CodigosAdicionales = a.CodigosAdicionales.OrderBy(c => c.Id).Select(c => c.Codigo).ToList(),
                 Descripcion = a.Descripcion,
                 IdCategoria = a.IdCategoria,
                 CategoriaNombre = a.Categoria != null ? a.Categoria.NombreCategoria : "Sin categoría",
@@ -144,9 +146,12 @@ public class ArticuloQueryService : IArticuloQueryService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(codigoBarras);
 
-        // El índice único filtrado de codigo_barras garantiza a lo sumo un artículo activo.
+        // Primero el principal (caso común, índice único). Los adicionales se buscan solo si no hay, con su propio índice:
+        // un OR entre las dos tablas impediría usar cualquiera de los dos.
         return await ProyectarParaVenta(_context.Articulos.Where(a => a.CodigoBarras == codigoBarras))
-            .SingleOrDefaultAsync(cancellationToken);
+                .SingleOrDefaultAsync(cancellationToken)
+            ?? await ProyectarParaVenta(_context.Articulos.Where(a => a.CodigosAdicionales.Any(c => c.Codigo == codigoBarras)))
+                .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<ArticuloVentaDto>> BuscarParaVentaAsync(
@@ -157,7 +162,9 @@ public class ArticuloQueryService : IArticuloQueryService
         ArgumentException.ThrowIfNullOrWhiteSpace(termino);
 
         var query = _context.Articulos
-            .Where(a => a.Descripcion.Contains(termino) || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino)))
+            .Where(a => a.Descripcion.Contains(termino)
+                || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino))
+                || a.CodigosAdicionales.Any(c => c.Codigo.Contains(termino)))
             .OrderBy(a => a.Descripcion)
             .Take(Math.Max(1, limite));
 
@@ -178,7 +185,9 @@ public class ArticuloQueryService : IArticuloQueryService
             .AsNoTracking()
             .Where(a => !a.EsServicio && a.IdArticuloOrigen == null)
             .Where(a => _context.CatalogosProveedores.Any(c => c.IdProveedor == idProveedor && c.IdArticulo == a.Id))
-            .Where(a => a.Descripcion.Contains(termino) || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino)))
+            .Where(a => a.Descripcion.Contains(termino)
+                || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino))
+                || a.CodigosAdicionales.Any(c => c.Codigo.Contains(termino)))
             .OrderBy(a => a.Descripcion)
             .Take(Math.Max(1, limite))
             .Select(a => new ArticuloParaCompraDto

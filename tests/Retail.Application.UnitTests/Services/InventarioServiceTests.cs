@@ -288,7 +288,7 @@ public class InventarioServiceTests
             EsServicio = false
         };
 
-        _articuloRepository.GetByIdAsync(1, includeDeleted: false, Arg.Any<CancellationToken>())
+        _articuloRepository.GetByIdWithIncludesAsync(1, Arg.Any<CancellationToken>(), Arg.Any<Expression<Func<Articulo, object>>[]>())
             .Returns(articuloExistente);
         _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns([]);
@@ -316,7 +316,7 @@ public class InventarioServiceTests
             Descripcion = "Articulo para baja"
         };
 
-        _articuloRepository.GetByIdAsync(1, includeDeleted: false, Arg.Any<CancellationToken>())
+        _articuloRepository.GetByIdWithIncludesAsync(1, Arg.Any<CancellationToken>(), Arg.Any<Expression<Func<Articulo, object>>[]>())
             .Returns(articulo);
 
         // Act
@@ -1215,6 +1215,9 @@ public class InventarioServiceTests
         _articuloRepository.GetByIdAsync(Arg.Any<int>(), false, Arg.Any<CancellationToken>())
             .Returns(llamada => articulos.FirstOrDefault(a => a.Id == llamada.ArgAt<int>(0) && !a.IsDeleted));
 
+        _articuloRepository.GetByIdWithIncludesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>(), Arg.Any<Expression<Func<Articulo, object>>[]>())
+            .Returns(llamada => articulos.FirstOrDefault(a => a.Id == llamada.ArgAt<int>(0) && !a.IsDeleted));
+
         _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), false, Arg.Any<CancellationToken>())
             .Returns(llamada => articulos
                 .Where(a => !a.IsDeleted)
@@ -1357,4 +1360,42 @@ public class InventarioServiceTests
         await act.Should().ThrowAsync<DomainException>()
             .WithMessage("*ítem de catálogo*vinculado a otro artículo*");
     }
+
+    [Fact]
+    public async Task CrearArticuloAsync_ConCodigosAdicionales_DebeGuardarlosConElArticulo()
+    {
+        _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+
+        var resultado = await _sut.CrearArticuloAsync(DtoConCodigos("779001", "779002"));
+
+        resultado.CodigoBarras.Should().Be("779001");
+        resultado.CodigosAdicionales.Should().Equal("779002");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CrearArticuloAsync_CodigoAdicionalDeOtroArticulo_LanzaDomainExceptionSinGuardar()
+    {
+        var otro = new Articulo { Id = 9, CodigoBarras = "779002", Descripcion = "Goma" };
+        _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(llamada => new[] { otro }.Where(llamada.Arg<Expression<Func<Articulo, bool>>>().Compile()).ToList());
+
+        var act = () => _sut.CrearArticuloAsync(DtoConCodigos("779001", "779002"));
+
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*'779002'*'Goma'*");
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    private static CrearArticuloDto DtoConCodigos(string principal, params string[] adicionales) => new()
+    {
+        CodigoBarras = principal,
+        CodigosAdicionales = adicionales,
+        Descripcion = "Lapicera",
+        CostoReposicion = 100m,
+        PorcentajeGanancia = 50m,
+        StockActual = 1,
+        StockMinimo = 0,
+        EsServicio = false
+    };
 }

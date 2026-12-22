@@ -36,6 +36,7 @@ erDiagram
     CATALOGOS_PROVEEDORES |o--o| ARTICULOS : "fuente_principal"
     ARTICULOS |o--o{ CATALOGOS_PROVEEDORES : "fuentes"
     ARTICULOS |o--o{ ARTICULOS : "presentacion_derivada"
+    ARTICULOS ||--o{ ARTICULOS_CODIGOS_BARRAS : "codigos_adicionales"
     PROVEEDORES ||--o{ COMPRAS : "factura"
     PROVEEDORES |o--o{ GASTOS : "cobra (opcional)"
 
@@ -232,6 +233,14 @@ erDiagram
         bool es_servicio
         int tratamiento_iva "Gravado21 | Gravado10_5 | Exento; default Gravado21 (FE-06)"
         rowversion row_version "concurrencia optimista (D-12)"
+        datetime deleted_at
+    }
+
+    ARTICULOS_CODIGOS_BARRAS {
+        int id_codigo_barras PK
+        int id_articulo FK
+        string codigo "UK (filtered), además del principal de ARTICULOS (RF-04)"
+        datetime created_at
         datetime deleted_at
     }
 

@@ -50,6 +50,9 @@ public class ActualizarArticuloValidator : AbstractValidator<ActualizarArticuloD
                 .CodigoDeArticulo();
         });
 
+        RuleForEach(x => x.CodigosAdicionales)
+            .CodigoDeArticulo();
+
         When(x => !x.EsServicio, () =>
         {
             RuleFor(x => x.StockActual)
