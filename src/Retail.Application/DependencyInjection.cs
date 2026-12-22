@@ -63,6 +63,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IAdministracionSistemaService, AdministracionSistemaService>();
         services.AddScoped<IAgenteActualizacion, AgenteActualizacion>();
+        services.AddScoped<IRestauracionPreMigracion, RestauracionService>();
 
         return services;
     }

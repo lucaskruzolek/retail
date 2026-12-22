@@ -48,6 +48,7 @@ public sealed class EsperaActualizacion
     {
         var limite = _reloj.GetUtcNow() + EsperaMaxima;
         var solicitudes = 0;
+        var esperoAlServidor = false;
 
         while (_reloj.GetUtcNow() < limite)
         {
@@ -56,11 +57,17 @@ public sealed class EsperaActualizacion
             {
                 if (avance.ServidorPendiente)
                 {
+                    esperoAlServidor = true;
                     progreso?.Report(TextoServidor);
                 }
                 else if (avance.VersionInstaladaCambio)
                 {
                     return true;
+                }
+                else if (esperoAlServidor && avance.UltimaFallida)
+                {
+                    // El servidor volvió atrás mientras se lo esperaba: no hay nada que instalar en esta PC.
+                    return false;
                 }
                 else if (!_tarea.EstaEnEjecucion())
                 {

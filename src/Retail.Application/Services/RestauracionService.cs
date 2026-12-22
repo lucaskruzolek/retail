@@ -19,7 +19,7 @@ namespace Retail.Application.Services;
 /// Todo lo que puede fallar ocurre antes de <see cref="IBaseRestaurada.PromoverAVigenteAsync"/>. Si algo falla, la base
 /// temporal se libera sin promover (y por lo tanto se elimina) y la base vigente no se tocó.
 /// </remarks>
-public class RestauracionService : IRestauracionService
+public class RestauracionService : IRestauracionService, IRestauracionPreMigracion
 {
     private const string MensajeCopiaInterrumpida =
         "Copia interrumpida: quedó en curso dentro de la copia restaurada.";
@@ -281,6 +281,39 @@ public class RestauracionService : IRestauracionService
             operador: null,
             progreso,
             cancellationToken);
+    }
+
+    async Task<bool> IRestauracionPreMigracion.RestaurarAsync(DateTime desdeUtc, CancellationToken cancellationToken)
+    {
+        var copias = await _registros.FindAsync(
+            r => r.Tipo == TipoBackupEnum.PreMigracion
+                && r.Estado == EstadoBackupEnum.Verificado
+                && r.FechaInicio >= desdeUtc,
+            includeDeleted: false,
+            cancellationToken);
+        if (copias.MaxBy(r => r.FechaInicio) is not { } registro)
+        {
+            return false;
+        }
+
+        var copia = new CopiaARestaurar(
+            registro.Referencia,
+            registro.RutaArchivo,
+            registro.TamanoBytes!.Value,
+            registro.HashSha256!,
+            registro.UltimaMigracion);
+
+        await using var exclusividad = await _bloqueo.AdquirirExclusivoAsync(cancellationToken);
+        await ExigirArchivoSinCambiosAsync(copia, cancellationToken);
+
+        await using var temporal = await _restaurador.RestaurarEnBaseTemporalAsync(copia.RutaArchivo, progreso: null, cancellationToken);
+        await CerrarCopiasEnCursoAsync(temporal, copia, cancellationToken);
+        await temporal.GuardarCambiosAsync(cancellationToken);
+
+        // Punto de no retorno: el intercambio no se cancela a mitad de camino.
+        await temporal.PromoverAVigenteAsync(CancellationToken.None);
+
+        return true;
     }
 
     public async Task<RegistroRestauracionDto?> ObtenerUltimaRestauracionAsync(int idActor, CancellationToken cancellationToken = default)

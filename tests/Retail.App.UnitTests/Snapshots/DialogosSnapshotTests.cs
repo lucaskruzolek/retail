@@ -653,7 +653,7 @@ public class DialogosSnapshotTests
             }
             else
             {
-                viewModel.Mostrar("Retail está actualizado", "Ya puede volver a trabajar.", trabajando: false, textoAccion: "Abrir Retail");
+                viewModel.Mostrar("Retail está actualizado", "Abriendo Retail…");
             }
 
             var nombre = trabajando ? "/ProgresoSistemaWindow-Cerrando" : "/ProgresoSistemaWindow-Actualizado";

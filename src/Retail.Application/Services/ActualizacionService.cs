@@ -138,11 +138,13 @@ public class ActualizacionService : IActualizacionService
     {
         var mantenimiento = await _sesiones.ObtenerMantenimientoAsync(cancellationToken);
         var activa = _instalador.ObtenerVersionActiva();
+        var ultimas = await ListarAsync(1, cancellationToken);
 
         return new AvanceActualizacionDto(
             mantenimiento.ActualizacionPendiente,
             mantenimiento.ActualizacionEnCurso,
-            activa is not null && activa != VersionProducto.Parse(_politica.VersionAplicacion));
+            activa is not null && activa != VersionProducto.Parse(_politica.VersionAplicacion),
+            ultimas.Count > 0 && ultimas[0].Estado == EstadoActualizacionEnum.Fallida);
     }
 
     public async Task CancelarAsync(int idActor, int idRegistro, CancellationToken cancellationToken = default)

@@ -77,6 +77,17 @@ public class EsperaActualizacionTests
     }
 
     [Fact]
+    public async Task EsperarAsync_ElServidorFallaYVuelveAtras_DejaDeEsperarSinPedirLaTarea()
+    {
+        _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>())
+            .Returns(ServidorTrabajando, FaltaEstaPc with { UltimaFallida = true });
+
+        (await Crear().EsperarAsync(null)).Should().BeFalse();
+
+        _tarea.DidNotReceive().Solicitar();
+    }
+
+    [Fact]
     public async Task EsperarAsync_LaBaseNoResponde_SigueEsperando()
     {
         _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>()).Returns(

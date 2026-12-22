@@ -8,6 +8,7 @@ using Retail.Application.DTOs.Sesiones;
 using Retail.Application.DTOs.Sistema;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Application.Interfaces.Services;
 using Retail.Application.Services;
 using Retail.Application.UnitTests.TestData;
 using Retail.Application.Validators;
@@ -39,6 +40,7 @@ public class AgenteActualizacionTests
     private readonly IEsquemaBaseDatos _esquema = Substitute.For<IEsquemaBaseDatos>();
     private readonly ISesionesActivas _sesiones = Substitute.For<ISesionesActivas>();
     private readonly IEquipoServidor _equipo = Substitute.For<IEquipoServidor>();
+    private readonly IRestauracionPreMigracion _restauracion = Substitute.For<IRestauracionPreMigracion>();
     private readonly RelojQueAvanzaAlEsperar _reloj = new();
     private PoliticaActualizaciones _politica = new("estable", true, "1.0.0");
 
@@ -74,7 +76,7 @@ public class AgenteActualizacionTests
     {
         var lector = new LectorManifiesto(_fuente, _verificador, new ManifiestoActualizacionValidator());
         return new AgenteActualizacion(
-            _registros, _unitOfWork, lector, _fuente, _instalador, _esquema, _sesiones, _equipo, _politica, _reloj, _reloj.EsperarAsync);
+            _registros, _unitOfWork, lector, _fuente, _instalador, _esquema, _sesiones, _equipo, _restauracion, _politica, _reloj, _reloj.EsperarAsync);
     }
 
     /// <summary>Reloj que solo avanza cuando el agente espera: los plazos se prueban sin esperar de verdad.</summary>
@@ -422,15 +424,16 @@ public class AgenteActualizacionTests
     }
 
     [Fact]
-    public async Task EjecutarAsync_ServidorFallaMigrar_FallaYNoMueveElEnlace()
+    public async Task EjecutarAsync_ServidorFallaMigrar_RestauraLaBaseYNoMueveElEnlace()
     {
         var registro = AgregarAprobada();
+        _restauracion.RestaurarAsync(Ahora.UtcDateTime, Arg.Any<CancellationToken>()).Returns(true);
         FallaElCli(V130, "migrar");
 
         var resultado = await CrearSut().EjecutarAsync();
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.Fallida);
-        resultado.Mensaje.Should().Contain("la versión activa no cambió");
+        resultado.Mensaje.Should().Contain("Se restauró la base al momento previo");
         registro.Estado.Should().Be(EstadoActualizacionEnum.Fallida);
         _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
     }
@@ -448,21 +451,68 @@ public class AgenteActualizacionTests
     }
 
     [Fact]
-    public async Task EjecutarAsync_ServidorFallaEstado_VuelveAtrasElEnlaceYAvisaDeLaBaseMigrada()
+    public async Task EjecutarAsync_ServidorFallaEstado_VuelveAtrasElEnlaceYDespuesRestauraLaBase()
     {
         var registro = AgregarAprobada();
         FallaElCli(V130, "estado");
+        _restauracion.RestaurarAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(ci =>
+        {
+            registro.Estado.Should().Be(EstadoActualizacionEnum.Aprobada, "el fallo se escribe en la base ya restaurada");
+            return true;
+        });
 
         var resultado = await CrearSut().EjecutarAsync();
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.Fallida);
-        resultado.Mensaje.Should().Contain("restore-retail.ps1");
+        resultado.Mensaje.Should().Contain("Se restauró la base al momento previo");
         registro.Estado.Should().Be(EstadoActualizacionEnum.Fallida);
         Received.InOrder(() =>
         {
             _instalador.Activar(V130);
             _instalador.Activar(V120);
+            _restauracion.RestaurarAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+            _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>());
         });
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorFallaSinCopiaPrevia_InformaQueLaBaseNoSeModifico()
+    {
+        AgregarAprobada();
+        FallaElCli(V130, "migrar");
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Fallida);
+        resultado.Mensaje.Should().Contain("La base no se modificó");
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorNoPuedeRestaurar_RegistraElFalloConElProcedimientoManual()
+    {
+        var registro = AgregarAprobada();
+        FallaElCli(V130, "migrar");
+        _restauracion.RestaurarAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new IOException("disco lleno"));
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Mensaje.Should().Contain("disco lleno").And.Contain("restore-retail.ps1");
+        registro.Estado.Should().Be(EstadoActualizacionEnum.Fallida);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorExcepcionDespuesDeActivar_ReactivaLaAnteriorYRestaura()
+    {
+        AgregarAprobada();
+        _instalador.When(i => i.Activar(V130)).Do(_ => _instalador.ObtenerVersionActiva().Returns(V130));
+        _instalador.EjecutarCliAsync(V130, "estado", Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("sin acceso"));
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Fallida);
+        _instalador.Received(1).Activar(V120);
+        await _restauracion.Received(1).RestaurarAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

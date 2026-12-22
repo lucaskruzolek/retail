@@ -311,6 +311,7 @@ public partial class App : System.Windows.Application
         // El servidor ya se actualizó y esta PC todavía no: se le pide a la tarea que instale la versión ahora. Si no se puede,
         // sigue el diagnóstico de siempre.
         if (estadoSistema.Esquema.MigracionesDesconocidas.Count > 0
+            && !e.Args.Contains(PresentadorCierre.ArgumentoTrasActualizar)
             && _host.Services.GetRequiredService<Retail.Application.Interfaces.Infrastructure.ITareaActualizacion>().Solicitar())
         {
             await _host.Services.GetRequiredService<PresentadorCierre>().CerrarYEsperarActualizacionAsync();
