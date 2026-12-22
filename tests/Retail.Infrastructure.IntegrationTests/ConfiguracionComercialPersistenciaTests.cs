@@ -93,6 +93,21 @@ public class ConfiguracionComercialPersistenciaTests : IAsyncLifetime, IDisposab
         leida.Should().Be(RedondeoPrecioEnum.MultiploDe10Superior);
     }
 
+    // El CHECK de la base debe admitir toda política que conoce el Dominio.
+    [Fact]
+    public async Task RedondeoPrecio_CadaPoliticaDelDominio_LaAceptaElCheck()
+    {
+        foreach (var politica in Enum.GetValues<RedondeoPrecioEnum>())
+        {
+            var nombre = politica.ToString();
+
+            var filas = await _context.Database.ExecuteSqlAsync(
+                $"UPDATE CONFIGURACION_COMERCIAL SET redondeo_precio = {nombre} WHERE id_configuracion_comercial = 1");
+
+            filas.Should().Be(1, "el CHECK debe admitir {0}", nombre);
+        }
+    }
+
     [Fact]
     public async Task RedondeoPrecio_ValorDesconocido_LoRechazaElCheck()
     {

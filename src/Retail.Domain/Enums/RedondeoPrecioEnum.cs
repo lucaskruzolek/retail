@@ -28,4 +28,10 @@ public enum RedondeoPrecioEnum
 
     /// <summary>Al múltiplo de 100 igual o inferior ($ 1.663,40 → $ 1.600).</summary>
     MultiploDe100Inferior = 6,
+
+    /// <summary>Al múltiplo de 50 igual o superior ($ 1.663,40 → $ 1.700).</summary>
+    MultiploDe50Superior = 7,
+
+    /// <summary>Al múltiplo de 50 igual o inferior ($ 1.663,40 → $ 1.650).</summary>
+    MultiploDe50Inferior = 8,
 }
