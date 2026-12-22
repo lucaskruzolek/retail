@@ -12,7 +12,7 @@ using Retail.Domain.Exceptions;
 namespace Retail.App.ViewModels.Ajustes;
 
 /// <summary>
-/// Pantalla de Ajustes. Permite elegir el tema claro/oscuro, consultar la documentación y, solo el Gerente, la política
+/// Pantalla de Ajustes. Permite elegir el tema claro/oscuro, si el ticket se imprime por defecto al cobrar, consultar la documentación y, solo el Gerente, la política
 /// global de redondeo del precio de venta (D-38).
 /// </summary>
 public partial class AjustesViewModel : ObservableObject
@@ -87,6 +87,7 @@ public partial class AjustesViewModel : ObservableObject
 
         // Se asigna el campo (no la propiedad) para no volver a aplicar ni guardar el tema que ya está vigente.
         _temaOscuro = _preferencias.Tema == TemaVisual.Oscuro;
+        _imprimirTicketMarcado = _preferencias.ImprimirTicketPorDefecto;
     }
 
     [ObservableProperty]
@@ -109,6 +110,24 @@ public partial class AjustesViewModel : ObservableObject
 
         _preferencias.Tema = tema;
         _servicioTema.Aplicar(tema);
+        _preferencias.Guardar();
+    }
+
+    /// <summary>Estado inicial del check <i>Imprimir ticket</i> del cobro en este equipo; se guarda al elegir.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImprimirTicketDesmarcado))]
+    private bool _imprimirTicketMarcado;
+
+    /// <summary>Espejo de <see cref="ImprimirTicketMarcado"/> para la opción "Desmarcado" del selector.</summary>
+    public bool ImprimirTicketDesmarcado
+    {
+        get => !ImprimirTicketMarcado;
+        set => ImprimirTicketMarcado = !value;
+    }
+
+    partial void OnImprimirTicketMarcadoChanged(bool value)
+    {
+        _preferencias.ImprimirTicketPorDefecto = value;
         _preferencias.Guardar();
     }
 

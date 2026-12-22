@@ -37,7 +37,7 @@ public partial class CobroModalViewModel : ObservableObject
     private decimal _monto;
 
     [ObservableProperty]
-    private bool _imprimirTicket = true;
+    private bool _imprimirTicket;
 
     /// <summary>
     /// Check <i>Facturar</i> (VF-03). Arranca con la sugerencia de la política del comercio y se recalcula con los pagos
@@ -123,8 +123,13 @@ public partial class CobroModalViewModel : ObservableObject
     private bool _facturarTocado;
     private bool _sugiriendoFacturar;
 
-    public CobroModalViewModel(decimal totalVenta, ClienteDto? cliente, OpcionesFacturacionCobro? opcionesFacturacion = null)
+    public CobroModalViewModel(
+        decimal totalVenta,
+        ClienteDto? cliente,
+        OpcionesFacturacionCobro? opcionesFacturacion = null,
+        bool imprimirTicketPorDefecto = true)
     {
+        _imprimirTicket = imprimirTicketPorDefecto;
         _totalVenta = totalVenta;
         _cliente = cliente;
         _monto = totalVenta;

@@ -51,6 +51,16 @@ public class CobroModalViewModelTests
         viewModel.TextoAccionPrincipal.Should().Be("Cobrar");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Constructor_PreferenciaDeImpresion_ArrancaElCheckConEseValor(bool porDefecto)
+    {
+        var viewModel = new CobroModalViewModel(15000m, null, imprimirTicketPorDefecto: porDefecto);
+
+        viewModel.ImprimirTicket.Should().Be(porDefecto);
+    }
+
     [Fact]
     public void SeleccionarMedioSiguiente_ConservaElMonto()
     {

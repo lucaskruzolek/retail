@@ -50,6 +50,35 @@ public sealed class PreferenciasUsuarioTests : IDisposable
         otra.Tema.Should().Be(TemaVisual.Oscuro);
     }
 
+    [Fact]
+    public void Guardar_ImpresionDesmarcada_SeRecuperaEnOtraInstancia()
+    {
+        // Arrange
+        new PreferenciasUsuario(_ruta) { ImprimirTicketPorDefecto = false }.Guardar();
+        var otra = new PreferenciasUsuario(_ruta);
+
+        // Act
+        otra.Cargar();
+
+        // Assert
+        otra.ImprimirTicketPorDefecto.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Cargar_ArchivoSinLaPreferenciaDeImpresion_DejaElCheckMarcado()
+    {
+        // Arrange
+        Directory.CreateDirectory(_carpeta);
+        File.WriteAllText(_ruta, "{ \"Tema\": \"Oscuro\" }");
+        var preferencias = new PreferenciasUsuario(_ruta);
+
+        // Act
+        preferencias.Cargar();
+
+        // Assert
+        preferencias.ImprimirTicketPorDefecto.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("esto no es json")]
     [InlineData("{ \"Tema\": \"Fucsia\" }")]

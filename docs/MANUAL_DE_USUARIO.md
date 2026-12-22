@@ -624,7 +624,10 @@ Accesible desde el pie del menú lateral en el botón **Ajustes**.
 1. **Apariencia y Tema Visual:**
    * Selector segmentado: `Tema Claro` (fondo blanco/gris de alta luminosidad) o `Tema Oscuro` (superficies zinc/oscuras para baja fatiga visual nocturna).
    * El cambio se aplica en caliente en toda la interfaz sin necesidad de reiniciar la aplicación y se almacena de forma persistente para el operador conectado.
-2. **Documentación y Ayuda:**
+2. **Cobro:**
+   * Selector `Marcado` / `Desmarcado`: define cómo arranca el check **Imprimir ticket** del modal de cobro. De fábrica viene marcado y en cada venta se puede cambiar.
+   * Se guarda al elegir, para el usuario de Windows de ese equipo.
+3. **Documentación y Ayuda:**
    * Acceso de un clic para abrir el Manual de Usuario en PDF en el visor nativo de Windows.
    * Botón para abrir el Centro de Ayuda interactivo.
 
