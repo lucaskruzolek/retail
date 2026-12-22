@@ -303,10 +303,16 @@ public partial class PedidosViewModel : ObservableObject, IDisposable
 
     partial void OnPedidoSeleccionadoChanged(PedidoFila? oldValue, PedidoFila? newValue)
     {
+        if (_revirtiendoSeleccion)
+        {
+            // El detalle en pantalla ya es el de este pedido: recargarlo pisaría las cantidades que se quiso conservar.
+            return;
+        }
+
         var forzar = _forzarRecargaDetalle;
         _forzarRecargaDetalle = false;
 
-        if (!_revirtiendoSeleccion && !forzar && HayCambiosSinGuardar)
+        if (!forzar && HayCambiosSinGuardar)
         {
             // Una recarga de la lista (filtros, páginas) suelta y vuelve a tomar la selección: las cantidades en edición
             // se conservan. Solo el usuario eligiendo otro pedido las descarta, y antes se le pregunta.
