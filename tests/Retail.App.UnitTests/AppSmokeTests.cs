@@ -1961,6 +1961,36 @@ public class AppSmokeTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ProgresoSistemaWindow_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(bool trabajando)
+    {
+        // Arrange
+        Exception? xamlException = null;
+        var viewModel = new Retail.App.ViewModels.Sistema.ProgresoSistemaViewModel();
+        viewModel.Mostrar("Cerrando Retail…", "Guardando y cerrando la sesión.", trabajando, trabajando ? null : "Abrir Retail");
+
+        // Act
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                var ventana = new ProgresoSistemaWindow(viewModel);
+                ventana.Measure(new System.Windows.Size(420, 200));
+                ventana.Arrange(new System.Windows.Rect(0, 0, 420, 200));
+                ventana.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de ProgresoSistemaWindow debe resolverse sin errores");
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     public void DiagnosticoArranqueDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(int cantidadComandos)

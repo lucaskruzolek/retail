@@ -39,6 +39,7 @@ public class AgenteActualizacionTests
     private readonly IEsquemaBaseDatos _esquema = Substitute.For<IEsquemaBaseDatos>();
     private readonly ISesionesActivas _sesiones = Substitute.For<ISesionesActivas>();
     private readonly IEquipoServidor _equipo = Substitute.For<IEquipoServidor>();
+    private readonly RelojQueAvanzaAlEsperar _reloj = new();
     private PoliticaActualizaciones _politica = new("estable", true, "1.0.0");
 
     public AgenteActualizacionTests()
@@ -73,8 +74,28 @@ public class AgenteActualizacionTests
     {
         var lector = new LectorManifiesto(_fuente, _verificador, new ManifiestoActualizacionValidator());
         return new AgenteActualizacion(
-            _registros, _unitOfWork, lector, _fuente, _instalador, _esquema, _sesiones, _equipo, _politica, new RelojDePrueba(Ahora));
+            _registros, _unitOfWork, lector, _fuente, _instalador, _esquema, _sesiones, _equipo, _politica, _reloj, _reloj.EsperarAsync);
     }
+
+    /// <summary>Reloj que solo avanza cuando el agente espera: los plazos se prueban sin esperar de verdad.</summary>
+    private sealed class RelojQueAvanzaAlEsperar : TimeProvider
+    {
+        private DateTimeOffset _ahora = Ahora;
+
+        public Action<DateTimeOffset>? AlAvanzar { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => _ahora;
+
+        public Task EsperarAsync(TimeSpan espera, CancellationToken cancellationToken)
+        {
+            _ahora += espera;
+            AlAvanzar?.Invoke(_ahora);
+            return Task.CompletedTask;
+        }
+    }
+
+    private void SesionesAbiertas(Func<int> cantidad) =>
+        _sesiones.ContarSesionesVigentesExceptoAsync(0, Arg.Any<CancellationToken>()).Returns(_ => cantidad());
 
     private void EsServidor(bool esServidor) =>
         _equipo.ObtenerAsync(Arg.Any<CancellationToken>())
@@ -218,19 +239,143 @@ public class AgenteActualizacionTests
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
         resultado.Mensaje.Should().Contain("2026-12-03 18:00");
+        await _instalador.Received(1).InstalarAsync(V130, RutaZip, Arg.Any<CancellationToken>());
+        _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
+        await _sesiones.DidNotReceiveWithAnyArgs().CerrarTodasAsync(default);
     }
 
     [Fact]
-    public async Task EjecutarAsync_ServidorConSesionesAbiertas_Posterga()
+    public async Task EjecutarAsync_ServidorProgramadaAFuturoYaPreparada_NoVuelveADescargar()
+    {
+        AgregarAprobada(Ahora.UtcDateTime.AddHours(6));
+        _instalador.EstaInstalada(V130).Returns(true);
+
+        await CrearSut().EjecutarAsync();
+
+        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorProgramadaAFuturoSinRed_PostergaSinRegistrarFallo()
+    {
+        var registro = AgregarAprobada(Ahora.UtcDateTime.AddHours(6));
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("sin conexión"));
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
+        registro.Estado.Should().Be(EstadoActualizacionEnum.Aprobada);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorProgramadaEnMinutos_EsperaLaHoraYAplica()
+    {
+        AgregarAprobada(Ahora.UtcDateTime.AddMinutes(5));
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        _reloj.GetUtcNow().Should().Be(Ahora.AddMinutes(5));
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorCanceladaMientrasEspera_NoCierraNadaNiAplica()
+    {
+        var registro = AgregarAprobada(Ahora.UtcDateTime.AddMinutes(5));
+        _reloj.AlAvanzar = ahora =>
+        {
+            if (registro.Estado == EstadoActualizacionEnum.Aprobada && ahora >= Ahora.AddMinutes(2))
+            {
+                registro.Cancelar(ahora.UtcDateTime);
+            }
+        };
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
+        resultado.Mensaje.Should().Contain("Se canceló");
+        await _sesiones.DidNotReceiveWithAnyArgs().CerrarTodasAsync(default);
+        _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorConSesionesQueNoSeCierran_VencidaLaGraciaLasCierraYAplica()
     {
         AgregarAprobada();
-        _sesiones.ContarSesionesVigentesExceptoAsync(0, Arg.Any<CancellationToken>()).Returns(2);
+        SesionesAbiertas(() => 2);
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        _reloj.GetUtcNow().Should().Be(Ahora + ParametrosActualizacion.GraciaCierreForzado);
+        Received.InOrder(() =>
+        {
+            _sesiones.ProgramarMantenimientoAsync(0, "Aplicando la actualización a la versión 1.3.0", 1, Arg.Any<CancellationToken>());
+            _sesiones.CerrarTodasAsync(Arg.Any<CancellationToken>());
+            _instalador.EjecutarCliAsync(V130, "migrar", Arg.Any<CancellationToken>());
+        });
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorConSesionesQueSeCierranSolas_AplicaSinAgotarLaGracia()
+    {
+        AgregarAprobada();
+        SesionesAbiertas(() => _reloj.GetUtcNow() < Ahora.AddSeconds(10) ? 2 : 0);
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        _reloj.GetUtcNow().Should().Be(Ahora.AddSeconds(10));
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorQueEstuvoApagadoALaHora_VuelveAAvisarAntesDeCerrar()
+    {
+        AgregarAprobada(Ahora.UtcDateTime.AddHours(-10));
+        SesionesAbiertas(() => 1);
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        await _sesiones.Received(1).ProgramarMantenimientoAsync(
+            5, "Actualización a la versión 1.3.0", 1, Arg.Any<CancellationToken>());
+        _reloj.GetUtcNow().Should().Be(
+            Ahora + ParametrosActualizacion.MargenConTerminales + ParametrosActualizacion.GraciaCierreForzado);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_PilotoConSesionesAbiertas_PostergaSinCerrarANadie()
+    {
+        _politica = _politica with { Canal = "piloto" };
+        SesionesAbiertas(() => 2);
 
         var resultado = await CrearSut().EjecutarAsync();
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
         resultado.Mensaje.Should().Contain("2 sesiones abiertas");
-        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default);
+        await _sesiones.DidNotReceiveWithAnyArgs().CerrarTodasAsync(default);
+        _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_PilotoConIngresoJustoAntesDeAplicar_LevantaElAvisoYPosterga()
+    {
+        _politica = _politica with { Canal = "piloto" };
+        var consultas = 0;
+        SesionesAbiertas(() => consultas++ == 0 ? 0 : 1);
+        _sesiones.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>()).Returns(new EstadoMantenimientoDto
+        {
+            AhoraServidorUtc = Ahora.UtcDateTime,
+            ProgramadoParaUtc = Ahora.UtcDateTime,
+            Motivo = "Aplicando la actualización a la versión 1.3.0"
+        });
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
+        await _sesiones.Received(1).CancelarMantenimientoAsync(Arg.Any<CancellationToken>());
+        _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
     }
 
     [Theory]
@@ -395,7 +540,7 @@ public class AgenteActualizacionTests
     // ───────────────────── Terminal ─────────────────────
 
     [Fact]
-    public async Task EjecutarAsync_TerminalConBaseSinMigrar_PostergaEsperandoAlServidor()
+    public async Task EjecutarAsync_TerminalConBaseSinMigrar_PostergaYDejaLaVersionPreparada()
     {
         EsServidor(false);
         _esquema.MigracionAplicadaAsync(Migracion, Arg.Any<CancellationToken>()).Returns(false);
@@ -404,7 +549,20 @@ public class AgenteActualizacionTests
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
         resultado.Mensaje.Should().Contain("Esperando que el servidor actualice la base");
-        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default);
+        await _instalador.Received(1).InstalarAsync(V130, RutaZip, Arg.Any<CancellationToken>());
+        _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_TerminalQueSeEstaCerrando_EsperaYActualiza()
+    {
+        EsServidor(false);
+        _instalador.HayInstanciasEnEjecucion().Returns(_ => _reloj.GetUtcNow() < Ahora.AddSeconds(5));
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        _reloj.GetUtcNow().Should().Be(Ahora.AddSeconds(5));
     }
 
     [Fact]

@@ -1,0 +1,76 @@
+<ui:FluentWindow x:Class="Retail.App.Views.Dialogs.ProgresoSistemaWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Retail POS"
+                 Width="420"
+                 SizeToContent="Height"
+                 MinHeight="140"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 Background="{DynamicResource DialogBackgroundBrush}"
+                 ResizeMode="NoResize"
+                 Topmost="True">
+
+    <!-- Sin barra de título ni ✕: mientras se cierra la sesión no hay nada que cancelar -->
+    <Border Style="{StaticResource DialogSectionStyle}" Margin="12">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <ui:ProgressRing Grid.Column="0"
+                             Width="32"
+                             Height="32"
+                             Margin="0,0,16,0"
+                             VerticalAlignment="Center"
+                             IsIndeterminate="True"
+                             AutomationProperties.Name="Trabajando">
+                <ui:ProgressRing.Style>
+                    <Style TargetType="ui:ProgressRing" BasedOn="{StaticResource {x:Type ui:ProgressRing}}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Trabajando}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ui:ProgressRing.Style>
+            </ui:ProgressRing>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Titulo}"
+                           FontSize="{StaticResource FontSizeLg}"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           Margin="{StaticResource StackXs}" />
+                <TextBlock Text="{Binding Detalle}"
+                           FontSize="{StaticResource FontSizeBase}"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+
+            <Button Grid.Row="1"
+                    Grid.ColumnSpan="2"
+                    Command="{Binding EjecutarAccionCommand}"
+                    Content="{Binding TextoAccion}"
+                    HorizontalAlignment="Right"
+                    Margin="0,16,0,0">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryActionButtonStyle}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding TieneAccion}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </Grid>
+    </Border>
+</ui:FluentWindow>

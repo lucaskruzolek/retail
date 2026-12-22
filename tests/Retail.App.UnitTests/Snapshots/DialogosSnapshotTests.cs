@@ -608,6 +608,32 @@ public class DialogosSnapshotTests
     }
 
     [Theory]
+    [InlineData(TemaPrueba.Claro, true)]
+    [InlineData(TemaPrueba.Oscuro, true)]
+    [InlineData(TemaPrueba.Claro, false)]
+    [InlineData(TemaPrueba.Oscuro, false)]
+    public void ProgresoSistemaWindow_PorTema_GeneraCaptura(TemaPrueba tema, bool trabajando)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = new Retail.App.ViewModels.Sistema.ProgresoSistemaViewModel();
+            if (trabajando)
+            {
+                viewModel.Mostrar("Cerrando Retail…", "Guardando y cerrando la sesión.");
+            }
+            else
+            {
+                viewModel.Mostrar("Retail está actualizado", "Ya puede volver a trabajar.", trabajando: false, textoAccion: "Abrir Retail");
+            }
+
+            var nombre = trabajando ? "/ProgresoSistemaWindow-Cerrando" : "/ProgresoSistemaWindow-Actualizado";
+            return SnapshotRenderer.Guardar(new ProgresoSistemaWindow(viewModel), 420, 200, carpeta + nombre);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
     [InlineData(TemaPrueba.Claro)]
     [InlineData(TemaPrueba.Oscuro)]
     public void DiagnosticoArranqueDialog_PorTema_GeneraCaptura(TemaPrueba tema)

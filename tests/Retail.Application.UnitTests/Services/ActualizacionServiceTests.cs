@@ -36,6 +36,8 @@ public class ActualizacionServiceTests
     private readonly IInstaladorVersiones _instalador = Substitute.For<IInstaladorVersiones>();
     private readonly IEsquemaBaseDatos _esquema = Substitute.For<IEsquemaBaseDatos>();
     private readonly ISesionesActivas _sesiones = Substitute.For<ISesionesActivas>();
+    private readonly ITerminalLocal _terminalLocal = Substitute.For<ITerminalLocal>();
+    private readonly ITareaActualizacion _tarea = Substitute.For<ITareaActualizacion>();
     private PoliticaActualizaciones _politica = new("estable", true, "1.0.0");
 
     public ActualizacionServiceTests()
@@ -68,7 +70,7 @@ public class ActualizacionServiceTests
     {
         var lector = new LectorManifiesto(_fuente, _verificador, new ManifiestoActualizacionValidator());
         return new ActualizacionService(
-            _registros, _usuarios, _unitOfWork, lector, _instalador, _esquema, _sesiones, _politica, new RelojDePrueba(Ahora));
+            _registros, _usuarios, _unitOfWork, lector, _instalador, _esquema, _sesiones, _terminalLocal, _tarea, _politica, new RelojDePrueba(Ahora));
     }
 
     private void RegistrarUsuario(int id, string nombreUsuario, RolUsuarioEnum rol)
@@ -274,6 +276,58 @@ public class ActualizacionServiceTests
         await CrearSut().AprobarAsync(IdGerente, "1.3.0", Ahora.UtcDateTime.AddSeconds(-20), avisarTerminales: true);
 
         await _sesiones.Received(1).ProgramarMantenimientoAsync(0, Arg.Any<string?>(), IdGerente, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(2, 5)]
+    public async Task AprobarAsync_Ahora_DaMasMargenSiHayOtrasTerminales(int otrasSesiones, int minutosEsperados)
+    {
+        _terminalLocal.IdTerminal.Returns(4);
+        _sesiones.ContarSesionesVigentesExceptoAsync(4, Arg.Any<CancellationToken>()).Returns(otrasSesiones);
+
+        var dto = await CrearSut().AprobarAsync(IdGerente, "1.3.0", fechaProgramadaUtc: null, avisarTerminales: true);
+
+        dto.FechaProgramadaUtc.Should().Be(Ahora.UtcDateTime.AddMinutes(minutosEsperados));
+        await _sesiones.Received(1).ProgramarMantenimientoAsync(
+            minutosEsperados, "Actualización a la versión 1.3.0", IdGerente, Arg.Any<CancellationToken>());
+        _tarea.Received(1).Solicitar();
+    }
+
+    // ───────────────────── ObtenerAvanceAsync ─────────────────────
+
+    [Theory]
+    [InlineData("Actualización a la versión 1.3.0", 5, true, false)]
+    [InlineData("Aplicando la actualización a la versión 1.3.0", 5, true, true)]
+    [InlineData("Aplicando la actualización a la versión 1.3.0", 31, false, false)]
+    [InlineData("Restauración de la base de datos", 5, false, false)]
+    [InlineData(null, 5, false, false)]
+    public async Task ObtenerAvanceAsync_SegunElAviso_DiceSiElServidorSigueTrabajando(
+        string? motivo, int minutosDesdeElAviso, bool pendiente, bool aplicandose)
+    {
+        _sesiones.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>()).Returns(new EstadoMantenimientoDto
+        {
+            AhoraServidorUtc = Ahora.UtcDateTime,
+            ProgramadoParaUtc = Ahora.UtcDateTime.AddMinutes(-minutosDesdeElAviso),
+            Motivo = motivo
+        });
+
+        var avance = await CrearSut().ObtenerAvanceAsync();
+
+        avance.ServidorPendiente.Should().Be(pendiente);
+        avance.AplicandoseEnElServidor.Should().Be(aplicandose);
+    }
+
+    [Theory]
+    [InlineData("1.0.0", false)]
+    [InlineData("1.3.0", true)]
+    public async Task ObtenerAvanceAsync_ComparaLaVersionActivaConLaQueEstaCorriendo(string activa, bool cambio)
+    {
+        _instalador.ObtenerVersionActiva().Returns(VersionProducto.Parse(activa));
+
+        var avance = await CrearSut().ObtenerAvanceAsync();
+
+        avance.VersionInstaladaCambio.Should().Be(cambio);
     }
 
     // ───────────────────── CancelarAsync ─────────────────────

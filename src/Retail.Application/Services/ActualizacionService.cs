@@ -24,6 +24,8 @@ public class ActualizacionService : IActualizacionService
     private readonly IInstaladorVersiones _instalador;
     private readonly IEsquemaBaseDatos _esquema;
     private readonly ISesionesActivas _sesiones;
+    private readonly ITerminalLocal _terminalLocal;
+    private readonly ITareaActualizacion _tarea;
     private readonly PoliticaActualizaciones _politica;
     private readonly TimeProvider _reloj;
 
@@ -35,6 +37,8 @@ public class ActualizacionService : IActualizacionService
         IInstaladorVersiones instalador,
         IEsquemaBaseDatos esquema,
         ISesionesActivas sesiones,
+        ITerminalLocal terminalLocal,
+        ITareaActualizacion tarea,
         PoliticaActualizaciones politica,
         TimeProvider reloj)
     {
@@ -45,6 +49,8 @@ public class ActualizacionService : IActualizacionService
         _instalador = instalador ?? throw new ArgumentNullException(nameof(instalador));
         _esquema = esquema ?? throw new ArgumentNullException(nameof(esquema));
         _sesiones = sesiones ?? throw new ArgumentNullException(nameof(sesiones));
+        _terminalLocal = terminalLocal ?? throw new ArgumentNullException(nameof(terminalLocal));
+        _tarea = tarea ?? throw new ArgumentNullException(nameof(tarea));
         _politica = politica ?? throw new ArgumentNullException(nameof(politica));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
     }
@@ -77,7 +83,7 @@ public class ActualizacionService : IActualizacionService
     public async Task<RegistroActualizacionDto> AprobarAsync(
         int idActor,
         string version,
-        DateTime fechaProgramadaUtc,
+        DateTime? fechaProgramadaUtc,
         bool avisarTerminales,
         CancellationToken cancellationToken = default)
     {
@@ -106,13 +112,14 @@ public class ActualizacionService : IActualizacionService
         }
 
         var ahora = _reloj.GetUtcNow().UtcDateTime;
-        var registro = RegistroActualizacion.Aprobar(solicitada, fechaProgramadaUtc, actor.Id, actor.NombreUsuario, ahora);
+        var programada = fechaProgramadaUtc ?? ahora + await CalcularMargenAsync(cancellationToken);
+        var registro = RegistroActualizacion.Aprobar(solicitada, programada, actor.Id, actor.NombreUsuario, ahora);
         await _registros.AddAsync(registro, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         if (avisarTerminales)
         {
-            var minutos = (int)Math.Max(0, Math.Ceiling((fechaProgramadaUtc - ahora).TotalMinutes));
+            var minutos = (int)Math.Max(0, Math.Ceiling((programada - ahora).TotalMinutes));
             await _sesiones.ProgramarMantenimientoAsync(
                 minutos,
                 RegistroActualizacion.MotivoMantenimientoPara(solicitada),
@@ -120,7 +127,22 @@ public class ActualizacionService : IActualizacionService
                 cancellationToken);
         }
 
+        // Si esta PC es el servidor, la tarea descarga ya la versión y se queda esperando la hora; si es una terminal, la
+        // deja descargada. Si no se puede iniciar, el ciclo periódico hace lo mismo unos minutos después.
+        _tarea.Solicitar();
+
         return MapToDto(registro);
+    }
+
+    public async Task<AvanceActualizacionDto> ObtenerAvanceAsync(CancellationToken cancellationToken = default)
+    {
+        var mantenimiento = await _sesiones.ObtenerMantenimientoAsync(cancellationToken);
+        var activa = _instalador.ObtenerVersionActiva();
+
+        return new AvanceActualizacionDto(
+            mantenimiento.ActualizacionPendiente,
+            mantenimiento.ActualizacionEnCurso,
+            activa is not null && activa != VersionProducto.Parse(_politica.VersionAplicacion));
     }
 
     public async Task CancelarAsync(int idActor, int idRegistro, CancellationToken cancellationToken = default)
@@ -156,6 +178,12 @@ public class ActualizacionService : IActualizacionService
             .Take(Math.Max(0, cantidad))
             .Select(MapToDto)
             .ToList();
+    }
+
+    private async Task<TimeSpan> CalcularMargenAsync(CancellationToken cancellationToken)
+    {
+        var otras = await _sesiones.ContarSesionesVigentesExceptoAsync(_terminalLocal.IdTerminal ?? 0, cancellationToken);
+        return otras > 0 ? ParametrosActualizacion.MargenConTerminales : ParametrosActualizacion.MargenSinTerminales;
     }
 
     private VersionProducto ObtenerVersionInstalada() =>

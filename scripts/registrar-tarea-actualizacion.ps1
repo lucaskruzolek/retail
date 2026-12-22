@@ -24,10 +24,11 @@
          ningun permiso de SQL Server: usan el login retail_app, sin permisos de esquema.
       5. Registra la tarea "Retail - Actualizacion automatica" que ejecuta "<raiz>\actual\Retail.Cli.exe actualizar"
          como SYSTEM, con directorio de trabajo "actual". Disparadores: al iniciar el equipo (con 2 minutos de demora
-         para que arranque SQL Server y la red) y repeticion cada 15 minutos en el servidor o cada 60 en las terminales
-         (AU-15: el servidor aplica en cuanto no quedan sesiones vigentes; las terminales no tienen apuro). No se
+         para que arranque SQL Server y la red) y repeticion cada 5 minutos en el servidor o cada 60 en las terminales
+         (es el respaldo: Retail pide la tarea al aprobar una version y al cerrarse, AU-21). No se
          superponen ejecuciones (IgnoreNew), cada una tiene 2 horas como maximo y, si la PC estaba apagada, corre apenas
-         se enciende. Volver a ejecutar el script actualiza la tarea (es idempotente).
+         se enciende. Los usuarios comunes reciben permiso para INICIAR la tarea, nunca para modificarla: asi Retail puede
+         pedirla sin ser administrador. Volver a ejecutar el script actualiza la tarea (es idempotente).
 
     Con -WhatIf se muestra cada accion sin ejecutarla; ese modo no exige ser administrador.
 
@@ -73,7 +74,7 @@ Import-Module (Join-Path $PSScriptRoot "RetailPermisos.psm1") -Force
 $NombreTarea = "Retail - Actualizaci" + [char]0x00F3 + "n autom" + [char]0x00E1 + "tica"
 $CuentaSistema = "NT AUTHORITY\SYSTEM"
 $CuentaSql = "[NT AUTHORITY\SYSTEM]"
-$MinutosServidor = 15
+$MinutosServidor = 5
 $MinutosTerminal = 60
 
 function Set-Seccion($Raiz, [string]$Nombre)
@@ -305,6 +306,25 @@ if ($PSCmdlet.ShouldProcess($NombreTarea, "Registrar (o actualizar) la tarea: '$
         -Settings $ajustes `
         -Force)
 
+    # AU-21: Usuarios (BU) puede leer e iniciar la tarea (GRGX), no cambiarla. 7 = propietario + grupo + DACL: el Programador
+    # de tareas rechaza un descriptor sin propietario ni grupo. Si falla, la tarea sigue funcionando con su ciclo periodico.
+    try
+    {
+        $servicio = New-Object -ComObject "Schedule.Service"
+        $servicio.Connect()
+        $tareaCom = $servicio.GetFolder("\").GetTask($NombreTarea)
+        $permisos = $tareaCom.GetSecurityDescriptor(7)
+        $permisoUsuarios = "(A;;GRGX;;;BU)"
+        if (-not $permisos.Contains($permisoUsuarios))
+        {
+            $tareaCom.SetSecurityDescriptor($permisos + $permisoUsuarios, 0)
+        }
+    }
+    catch
+    {
+        Write-Warning "No se pudo dar a los usuarios permiso para iniciar la tarea: $($_.Exception.Message) La actualizacion esperara al ciclo de $minutos minutos."
+    }
+
     # Comprobacion: si esta version de Windows ignorara la repeticion, la tarea correria solo al arrancar.
     $registrada = Get-ScheduledTask -TaskName $NombreTarea
     $intervalo = $registrada.Triggers[0].Repetition.Interval
@@ -332,7 +352,7 @@ Write-Host "  - Esta PC es ${rol}: la tarea corre como $CuentaSistema al iniciar
 Write-Host "  - Ejecuta $CliActual actualizar: la tarea siempre usa la version vigente (junction 'actual')."
 if ($esServidor)
 {
-    Write-Host "  - Cuando hay una version nueva en el canal, un Gerente la aprueba en Ajustes > Actualizaciones; el servidor la aplica en cuanto no haya sesiones vigentes."
+    Write-Host "  - Cuando hay una version nueva en el canal, un Gerente la aprueba en Ajustes > Actualizaciones; a la hora elegida Retail se cierra solo en todas las PC y el servidor la aplica."
 }
 else
 {

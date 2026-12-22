@@ -223,10 +223,17 @@ public class SesionesActivasSqlServer : ISesionesActivas
             cancellationToken);
     }
 
+    public Task<int> CerrarTodasAsync(CancellationToken cancellationToken = default)
+    {
+        return ConConexionAsync(
+            () => EjecutarAsync(null, "DELETE FROM dbo.SESIONES_ACTIVAS;", cancellationToken),
+            cancellationToken);
+    }
+
     public Task ProgramarMantenimientoAsync(
         int minutosDesdeAhora,
         string? motivo,
-        int idUsuario,
+        int? idUsuario,
         CancellationToken cancellationToken = default)
     {
         return ConConexionAsync(
@@ -237,7 +244,7 @@ public class SesionesActivasSqlServer : ISesionesActivas
                 cancellationToken,
                 Entero("@minutos", minutosDesdeAhora),
                 new SqlParameter("@motivo", SqlDbType.NVarChar, 200) { Value = (object?)motivo ?? DBNull.Value },
-                Entero("@id_usuario", idUsuario)),
+                new SqlParameter("@id_usuario", SqlDbType.Int) { Value = (object?)idUsuario ?? DBNull.Value }),
             cancellationToken);
     }
 

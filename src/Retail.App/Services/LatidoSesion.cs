@@ -5,6 +5,7 @@ using Retail.Application.DTOs.Sesiones;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Services;
 using Retail.Application.Services;
+using Retail.Domain.Entities;
 
 namespace Retail.App.Services;
 
@@ -58,6 +59,9 @@ public sealed class LatidoSesion : IDisposable
 
     /// <summary>Verdadero mientras el bucle de latidos está corriendo.</summary>
     public bool EstaActivo => _tarea is { IsCompleted: false };
+
+    /// <summary>Se registró una sesión en esta ejecución: hay algo que cerrar al salir.</summary>
+    public bool SesionIniciada => _idUsuario != 0;
 
     /// <summary>Arranca el bucle de latidos para esta sesión. Llamarlo de nuevo con el bucle activo no hace nada.</summary>
     public void Iniciar(int idUsuario, int idTerminal)
@@ -280,6 +284,15 @@ public sealed class LatidoSesion : IDisposable
         _ultimoMantenimientoUtc = programadoUtc;
         _ultimoMotivo = estado.MotivoMantenimiento;
         _estadoMantenimiento.Establecer(programadoLocal, estado.MotivoMantenimiento);
+
+        if (RegistroActualizacion.EsMotivoDeActualizacion(estado.MotivoMantenimiento))
+        {
+            // No es un cuadro modal: en una PC sin nadie enfrente quedaría abierto y trabaría el cierre automático.
+            _avisos.AvisarActualizacion(string.Create(
+                CultureInfo.CurrentCulture,
+                $"Retail se actualiza a las {programadoLocal:HH:mm}: se va a cerrar solo. Termine la venta en curso antes de esa hora."));
+            return;
+        }
 
         var motivo = string.IsNullOrWhiteSpace(estado.MotivoMantenimiento) ? string.Empty : $": {estado.MotivoMantenimiento}";
         _avisos.AvisarMantenimiento(string.Create(
