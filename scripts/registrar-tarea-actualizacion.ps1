@@ -20,7 +20,10 @@
          Por que db_owner y no sysadmin: migrar solo necesita cambiar el esquema de la base de Retail (tablas, columnas,
          indices y procedimientos); sysadmin daria control de toda la instancia y de todas las bases del equipo, que la
          actualizacion no necesita. Aun asi db_owner es amplio: pero quien ya ejecuta codigo como SYSTEM controla la PC
-         completa, asi que el limite que importa es el alcance (una base, no el servidor). Las terminales NO reciben
+         completa, asi que el limite que importa es el alcance (una base, no el servidor). Ademas recibe ALTER ANY
+         DATABASE (AU-22): si una actualizacion falla, la tarea restaura la copia previa en una base nueva y la
+         intercambia con la vigente. Permite crear, renombrar y borrar bases de la instancia, no leer sus datos. Las
+         terminales NO reciben
          ningun permiso de SQL Server: usan el login retail_app, sin permisos de esquema.
       5. Registra la tarea "Retail - Actualizacion automatica" que ejecuta "<raiz>\actual\Retail.Cli.exe actualizar"
          como SYSTEM, con directorio de trabajo "actual". Disparadores: al iniciar el equipo (con 2 minutos de demora
@@ -271,6 +274,14 @@ if ($esServidor)
     {
         Invoke-ConsultaSql -Instancia $instancia -Base $baseDeDatos -Sql "ALTER ROLE db_owner ADD MEMBER $CuentaSql;"
         Write-Host "$CuentaSistema es db_owner de '$baseDeDatos' (solo esa base)."
+    }
+
+    # AU-22: restaurar exige crear una base nueva y renombrar la vigente en modo exclusivo; para lo segundo db_owner no
+    # alcanza (error 5011). No permite leer las demas bases.
+    if ($PSCmdlet.ShouldProcess("$instancia (master)", "GRANT ALTER ANY DATABASE TO $CuentaSql  -- volver atras si una actualizacion falla"))
+    {
+        Invoke-ConsultaSql -Instancia $instancia -Base "master" -Sql "GRANT ALTER ANY DATABASE TO $CuentaSql;"
+        Write-Host "$CuentaSistema puede restaurar la copia previa si una actualizacion falla."
     }
 }
 

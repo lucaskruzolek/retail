@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
@@ -8,11 +9,19 @@ namespace Retail.App.Services;
 
 /// <summary>
 /// Muestra al usuario el cierre de la aplicación: el normal (la ✕) y el que fuerza una actualización, con su cuenta
-/// regresiva, la espera y el botón para volver a abrir. Las decisiones están en <see cref="VigiaActualizacion"/>,
+/// regresiva, la espera y la reapertura. Las decisiones están en <see cref="VigiaActualizacion"/>,
 /// <see cref="CierreOrdenado"/> y <see cref="EsperaActualizacion"/>; acá solo hay ventanas. Se usa en el hilo de la UI.
 /// </summary>
 public sealed class PresentadorCierre
 {
+    /// <summary>
+    /// Argumento de la copia que se abre al terminar: si la base sigue siendo más nueva, muestra el diagnóstico en lugar de
+    /// volver a esperar, para no cerrarse y abrirse sin fin.
+    /// </summary>
+    public const string ArgumentoTrasActualizar = "--tras-actualizar";
+
+    private static readonly TimeSpan PausaAntesDeAbrir = TimeSpan.FromSeconds(4);
+
     private readonly CierreOrdenado _cierre;
     private readonly VigiaActualizacion _vigia;
     private readonly EsperaActualizacion _espera;
@@ -77,24 +86,40 @@ public sealed class PresentadorCierre
         _instancia.Dispose();
 
         _progreso.Mostrar("Actualizando Retail…", "No apague esta PC.", puedeCerrarse: true);
+        var esperando = true;
         var avance = new Progress<string>(texto =>
         {
-            if (_progreso.Trabajando)
+            // Un aviso puede llegar tarde, cuando la ventana ya muestra el resultado.
+            if (esperando)
             {
                 _progreso.Detalle = $"{texto} No apague esta PC.";
             }
         });
         var actualizada = await Task.Run(() => _espera.EsperarAsync(avance));
+        esperando = false;
 
+        // Una pausa para que el usuario alcance a leer cómo terminó.
+        var titulo = actualizada ? "Retail está actualizado" : "No se pudo completar la actualización";
         _progreso.Mostrar(
-            actualizada ? "Retail está actualizado" : "La actualización no se completó en esta PC",
-            actualizada
-                ? "Ya puede volver a trabajar."
-                : "Pruebe abrir Retail. Si le pide actualizar, espere unos minutos y vuelva a intentarlo.",
-            trabajando: false,
-            textoAccion: "Abrir Retail",
-            accion: Reabrir,
+            titulo,
+            actualizada ? "Abriendo Retail…" : "Abriendo Retail con la versión que ya tenía…",
             puedeCerrarse: true);
+        await Task.Delay(PausaAntesDeAbrir);
+
+        try
+        {
+            Reabrir();
+        }
+        catch (Win32Exception)
+        {
+            _progreso.Mostrar(
+                titulo,
+                "Retail no se pudo abrir solo.",
+                trabajando: false,
+                textoAccion: "Abrir Retail",
+                accion: Reabrir,
+                puedeCerrarse: true);
+        }
     }
 
     private bool EmpezarCierre()
@@ -194,7 +219,7 @@ public sealed class PresentadorCierre
         // La ruta pasa por el enlace "actual", así que arranca la versión que haya quedado activa.
         if (Environment.ProcessPath is { } ejecutable)
         {
-            Process.Start(new ProcessStartInfo(ejecutable) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+            Process.Start(new ProcessStartInfo(ejecutable, ArgumentoTrasActualizar) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
         }
 
         System.Windows.Application.Current.Shutdown();

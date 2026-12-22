@@ -1935,4 +1935,60 @@ public class RestauracionServiceTests
         await act.Should().ThrowAsync<RestauracionFallidaException>();
         await _sesiones.DidNotReceiveWithAnyArgs().CancelarMantenimientoAsync(default);
     }
+
+    // ───────────────────── Vuelta atrás de una actualización (AU-22) ─────────────────────
+
+    private RegistroBackup CopiaPreMigracion(string ruta)
+    {
+        var registro = RegistroBackup.Iniciar(TipoBackupEnum.PreMigracion, null, null, ruta, Migracion, "1.0.0");
+        registro.RegistrarExito(Tamano, Hash);
+        registro.MarcarVerificado();
+        _historial.Add(registro);
+        return registro;
+    }
+
+    [Fact]
+    public async Task RestaurarPreMigracion_ConCopiaDeEstaCorrida_LaPromueveYCierraSuRegistro()
+    {
+        // Con la caja abierta: nadie trabajó desde la copia, así que el turno vuelve tal como estaba.
+        _turnosAbiertos.Add(null!);
+        var copia = CopiaPreMigracion(RutaBak);
+        var dentroDeLaCopia = EnCursoConReferencia(copia.Referencia);
+        _copiasEnCursoEnLaCopia.Add(dentroDeLaCopia);
+
+        var restaurada = await ((IRestauracionPreMigracion)_sut).RestaurarAsync(DateTime.UtcNow.AddMinutes(-1));
+
+        restaurada.Should().BeTrue();
+        dentroDeLaCopia.Estado.Should().Be(EstadoBackupEnum.Verificado);
+        Received.InOrder(() =>
+        {
+            _temporal.GuardarCambiosAsync(Arg.Any<CancellationToken>());
+            _temporal.PromoverAVigenteAsync(Arg.Any<CancellationToken>());
+        });
+        await _exclusividad.Received(1).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task RestaurarPreMigracion_SoloConCopiasAnteriores_NoRestauraNada()
+    {
+        CopiaPreMigracion(RutaBak);
+        var despues = DateTime.UtcNow.AddMinutes(1);
+
+        var restaurada = await ((IRestauracionPreMigracion)_sut).RestaurarAsync(despues);
+
+        restaurada.Should().BeFalse();
+        await _restaurador.DidNotReceiveWithAnyArgs().RestaurarEnBaseTemporalAsync(default!, default, default);
+    }
+
+    [Fact]
+    public async Task RestaurarPreMigracion_ArchivoAlterado_LanzaSinTocarLaBase()
+    {
+        CopiaPreMigracion(RutaBak);
+        _archivos.CalcularHuellaAsync(RutaBak, Arg.Any<CancellationToken>()).Returns(new ArchivoBackupDto(Tamano + 1, Hash));
+
+        var accion = () => ((IRestauracionPreMigracion)_sut).RestaurarAsync(DateTime.UtcNow.AddMinutes(-1));
+
+        await accion.Should().ThrowAsync<RestauracionFallidaException>();
+        await _restaurador.DidNotReceiveWithAnyArgs().RestaurarEnBaseTemporalAsync(default!, default, default);
+    }
 }

@@ -31,6 +31,7 @@ public class AgenteActualizacion : IAgenteActualizacion
     private readonly IEsquemaBaseDatos _esquema;
     private readonly ISesionesActivas _sesiones;
     private readonly IEquipoServidor _equipoServidor;
+    private readonly IRestauracionPreMigracion _restauracion;
     private readonly PoliticaActualizaciones _politica;
     private readonly TimeProvider _reloj;
     private readonly Func<TimeSpan, CancellationToken, Task> _esperar;
@@ -44,6 +45,7 @@ public class AgenteActualizacion : IAgenteActualizacion
         IEsquemaBaseDatos esquema,
         ISesionesActivas sesiones,
         IEquipoServidor equipoServidor,
+        IRestauracionPreMigracion restauracion,
         PoliticaActualizaciones politica,
         TimeProvider reloj,
         Func<TimeSpan, CancellationToken, Task>? esperar = null)
@@ -56,6 +58,7 @@ public class AgenteActualizacion : IAgenteActualizacion
         _esquema = esquema ?? throw new ArgumentNullException(nameof(esquema));
         _sesiones = sesiones ?? throw new ArgumentNullException(nameof(sesiones));
         _equipoServidor = equipoServidor ?? throw new ArgumentNullException(nameof(equipoServidor));
+        _restauracion = restauracion ?? throw new ArgumentNullException(nameof(restauracion));
         _politica = politica ?? throw new ArgumentNullException(nameof(politica));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _esperar = esperar ?? Task.Delay;
@@ -316,26 +319,62 @@ public class AgenteActualizacion : IAgenteActualizacion
     private static string MensajeSesionesAbiertas(int sesiones) =>
         $"Hay {sesiones} sesiones abiertas: se espera a que cierren para actualizar.";
 
+    /// <summary>
+    /// Migra y activa. Ante cualquier falla deja la PC como estaba: la versión anterior activa y la base restaurada (AU-22).
+    /// </summary>
     private async Task<string?> MigrarYActivarAsync(
         ManifiestoActualizacionDto manifiesto,
         VersionProducto activa,
         VersionProducto nueva,
         CancellationToken cancellationToken)
     {
-        // La base se migra recién después de la prueba de humo, y el enlace no se mueve hasta que la migración termine
-        // (§4.3): una falla acá deja la versión activa intacta.
+        var inicio = Ahora();
+        string? error;
+        try
+        {
+            error = await IntentarMigrarYActivarAsync(manifiesto, activa, nueva, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            error = $"Error inesperado al actualizar a la versión {nueva}: {ex.Message}";
+        }
+
+        return error is null ? null : $"{error} {await VolverAtrasAsync(activa, inicio, cancellationToken)}";
+    }
+
+    private async Task<string> VolverAtrasAsync(VersionProducto activa, DateTime inicioUtc, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (_instalador.ObtenerVersionActiva() != activa)
+            {
+                _instalador.Activar(activa);
+            }
+
+            return await _restauracion.RestaurarAsync(inicioUtc, cancellationToken)
+                ? $"Se restauró la base al momento previo y sigue activa la versión {activa}."
+                : $"La base no se modificó y sigue activa la versión {activa}.";
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return $"No se pudo volver atrás automáticamente ({ex.Message}): restaure la copia PreMigracion con restore-retail.ps1.";
+        }
+    }
+
+    private async Task<string?> IntentarMigrarYActivarAsync(
+        ManifiestoActualizacionDto manifiesto,
+        VersionProducto activa,
+        VersionProducto nueva,
+        CancellationToken cancellationToken)
+    {
+        // La base se migra recién después de la prueba de humo, y el enlace no se mueve hasta que la migración termine (§4.3).
         if (manifiesto.UltimaMigracion is not null
             && await _instalador.EjecutarCliAsync(nueva, "migrar", cancellationToken) != 0)
         {
-            return $"No se pudo migrar la base a la versión {nueva}: la base quedó en la última migración completa; la versión activa no cambió.";
+            return $"No se pudo migrar la base a la versión {nueva}.";
         }
 
-        return await ActivarYVerificarAsync(
-            activa,
-            nueva,
-            "Se volvió a la versión anterior, pero la base ya fue migrada: si la aplicación anterior no abre, "
-            + @"restaure la copia PreMigracion con restore-retail.ps1.",
-            cancellationToken);
+        return await ActivarYVerificarAsync(activa, nueva, cancellationToken);
     }
 
     private async Task<ResultadoActualizacionDto> EjecutarEnTerminalAsync(
@@ -368,11 +407,7 @@ public class AgenteActualizacion : IAgenteActualizacion
         try
         {
             error = await DescargarInstalarYProbarAsync(manifiesto, nueva, cancellationToken)
-                ?? await ActivarYVerificarAsync(
-                    activa,
-                    nueva,
-                    "Se volvió a la versión anterior.",
-                    cancellationToken);
+                ?? await ActivarYVerificarAsync(activa, nueva, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -463,7 +498,6 @@ public class AgenteActualizacion : IAgenteActualizacion
     private async Task<string?> ActivarYVerificarAsync(
         VersionProducto activa,
         VersionProducto nueva,
-        string mensajeVueltaAtras,
         CancellationToken cancellationToken)
     {
         _instalador.Activar(nueva);
@@ -471,7 +505,7 @@ public class AgenteActualizacion : IAgenteActualizacion
         if (await _instalador.EjecutarCliAsync(nueva, "estado", cancellationToken) != 0)
         {
             _instalador.Activar(activa);
-            return $"La versión {nueva} no puede trabajar con la base (estado distinto de cero). {mensajeVueltaAtras}";
+            return $"La versión {nueva} no puede trabajar con la base (estado distinto de cero). Se volvió a la versión {activa}.";
         }
 
         return null;

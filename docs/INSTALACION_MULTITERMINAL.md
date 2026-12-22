@@ -220,7 +220,8 @@ ejecutar el script una vez. `-Canal` escribe `Actualizaciones:Canal` en `C:\Prog
 lo crea `configurar-terminal.ps1`, que por eso va antes.
 
 En el servidor, el script además le da a la cuenta `SYSTEM` el rol `db_owner` **solo sobre la base de Retail** (nunca
-`sysadmin`): la tarea necesita migrar la base al instalar una versión nueva. Las terminales no reciben permisos de SQL Server.
+`sysadmin`): la tarea necesita migrar la base al instalar una versión nueva. También le da `ALTER ANY DATABASE`, para restaurar la copia
+previa si la actualización falla. Las terminales no reciben permisos de SQL Server.
 Para quitar la tarea: `.\registrar-tarea-actualizacion.ps1 -Quitar` (no revierte esos permisos).
 
 ## 5. Cada terminal
@@ -268,7 +269,7 @@ sequenceDiagram
     G->>DB: aprueba: «esta noche a las HH:MM» o «ahora»
     S->>S: descarga, verifica la firma y el SHA-256, instala en versiones\X
     S->>DB: a la hora elegida, cierra las sesiones de todas las PC
-    S->>DB: copia de seguridad, migra la base y cambia «actual»
+    S->>DB: copia de seguridad, migra la base y cambia «actual» (si falla, restaura la copia)
     T->>DB: ¿la base ya tiene la migración de la versión nueva?
     T->>T: sí, y Retail POS cerrado: descarga, verifica y cambia «actual»
 ```
@@ -281,7 +282,11 @@ sequenceDiagram
    puede ingresar.
 2. **Las terminales después.** Cada terminal se actualiza sola, sin aprobación, pero solo cuando la base ya tiene la
    migración que exige la versión nueva (es decir, cuando el servidor ya terminó) y Retail POS está cerrado en esa PC. Si el
-   servidor todavía no terminó, la terminal lo espera mostrando el progreso. Al final aparece el botón «Abrir Retail».
+   servidor todavía no terminó, la terminal lo espera mostrando el progreso. Al terminar, Retail POS se abre solo en el
+   inicio de sesión.
+3. **Si falla, vuelve atrás solo.** El servidor vuelve a la versión anterior y restaura la base desde la copia que tomó justo
+   antes de actualizarla. Retail POS se abre con la versión de siempre y la actualización queda `Fallida`, con el motivo, en
+   el historial. No se reintenta sola. La base que falló no se borra: queda en SQL Server como `RetailDb_Anterior_<fecha>`.
 
 ### 6.2 Dónde ver el resultado
 
