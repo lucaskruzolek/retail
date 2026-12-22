@@ -230,6 +230,8 @@ erDiagram
         decimal precio_venta
         int stock_actual
         int stock_minimo
+        bool avisa_stock_bajo "default 1: participa de las alertas de stock mínimo (RF-08)"
+        bool activo "default 1: inactivo no se vende ni se lista (RF-06)"
         bool es_servicio
         int tratamiento_iva "Gravado21 | Gravado10_5 | Exento; default Gravado21 (FE-06)"
         rowversion row_version "concurrencia optimista (D-12)"

@@ -24,6 +24,9 @@ public record class RenglonVistaPreviaDto
 
     public int StockMinimo { get; init; }
 
+    /// <summary>Si el artículo participa de las alertas de stock mínimo (RF-08).</summary>
+    public bool AvisaStockBajo { get; init; } = true;
+
     public int CantidadEnBorrador { get; init; }
 
     /// <summary>

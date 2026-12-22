@@ -285,6 +285,7 @@ public class InventarioServiceTests
             PorcentajeGanancia = 30m,
             StockActual = 15,
             StockMinimo = 4,
+            AvisaStockBajo = true,
             EsServicio = false
         };
 
@@ -1206,6 +1207,85 @@ public class InventarioServiceTests
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CrearPresentacionAsync_SegunSilenciarOrigen_CambiaSoloElAvisoDelOrigen(bool silenciar)
+    {
+        // Arrange
+        var origen = CrearOrigen();
+        PrepararTienda(origen);
+
+        // Act
+        var presentacion = await _sut.CrearPresentacionAsync(PresentacionDe(idOrigen: 1) with { SilenciarAvisoStockOrigen = silenciar });
+
+        // Assert
+        origen.AvisaStockBajo.Should().Be(!silenciar);
+        presentacion.AvisaStockBajo.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarAvisoStockBajoAsync_VariosArticulos_CambiaLosIndicadosYSalenDeLasAlertas()
+    {
+        // Arrange
+        var pack = new Articulo { Id = 1, Descripcion = "Pack", StockActual = 0, StockMinimo = 1 };
+        var discontinuado = new Articulo { Id = 2, Descripcion = "Discontinuado", StockActual = 0, StockMinimo = 5 };
+        var vigente = new Articulo { Id = 3, Descripcion = "Vigente", StockActual = 0, StockMinimo = 5 };
+        PrepararTienda(pack, discontinuado, vigente);
+
+        // Act
+        await _sut.CambiarAvisoStockBajoAsync([1, 2], avisar: false);
+        var alertas = await _sut.ObtenerAlertasStockMinimoAsync();
+
+        // Assert
+        alertas.Select(a => a.Descripcion).Should().Equal("Vigente");
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarEstadoActivoAsync_InactivarYReactivar_SaleYVuelveALasAlertasConSuStock()
+    {
+        // Arrange
+        var articulo = new Articulo { Id = 1, Descripcion = "Discontinuado", StockActual = 2, StockMinimo = 5 };
+        PrepararTienda(articulo);
+
+        // Act
+        await _sut.CambiarEstadoActivoAsync([1], activo: false);
+        var alertasInactivo = await _sut.ObtenerAlertasStockMinimoAsync();
+        await _sut.CambiarEstadoActivoAsync([1], activo: true);
+        var alertasReactivado = await _sut.ObtenerAlertasStockMinimoAsync();
+
+        // Assert
+        alertasInactivo.Should().BeEmpty();
+        alertasReactivado.Should().ContainSingle().Which.StockActual.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ActualizarArticuloAsync_SinAviso_GuardaElAvisoDesactivado()
+    {
+        // Arrange
+        var articulo = CrearOrigen();
+        PrepararTienda(articulo);
+
+        // Act
+        var resultado = await _sut.ActualizarArticuloAsync(new ActualizarArticuloDto
+        {
+            IdArticulo = 1,
+            Descripcion = articulo.Descripcion,
+            CostoReposicion = articulo.CostoReposicion,
+            PorcentajeGanancia = articulo.PorcentajeGanancia,
+            StockActual = 0,
+            StockMinimo = 1,
+            AvisaStockBajo = false,
+            EsServicio = false
+        });
+
+        // Assert
+        articulo.AvisaStockBajo.Should().BeFalse();
+        resultado.StockBajo.Should().BeFalse();
+    }
+
     /// <summary>
     /// Simula la tabla de artículos en memoria: <c>GetByIdAsync</c> ignora los dados de baja y <c>FindAsync</c>
     /// evalúa el predicado recibido, así el test verifica la condición del filtro (no su traducción a SQL).
@@ -1286,6 +1366,7 @@ public class InventarioServiceTests
             PorcentajeGanancia = articulo.PorcentajeGanancia,
             StockActual = articulo.StockActual,
             StockMinimo = articulo.StockMinimo,
+            AvisaStockBajo = true,
             EsServicio = esServicio,
             PrecioVenta = esServicio ? 100m : null,
             IdCatalogoProveedor = idCatalogoProveedor,

@@ -69,6 +69,12 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AvisaStockBajo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("avisa_stock_bajo");
+
                     b.Property<string>("CodigoBarras")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
@@ -97,6 +103,12 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Property<bool>("EsServicio")
                         .HasColumnType("bit")
                         .HasColumnName("es_servicio");
+
+                    b.Property<bool>("EstaActivo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("activo");
 
                     b.Property<int?>("IdArticuloOrigen")
                         .HasColumnType("int")

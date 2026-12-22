@@ -46,10 +46,16 @@ public record class ArticuloDto : BaseDto
     public required decimal PrecioVenta { get; init; }
     public required int StockActual { get; init; }
     public required int StockMinimo { get; init; }
+
+    /// <summary>Si participa de las alertas de stock mínimo (RF-08).</summary>
+    public bool AvisaStockBajo { get; init; } = true;
+
+    /// <summary>Si la tienda trabaja hoy con el artículo (RF-06).</summary>
+    public bool EstaActivo { get; init; } = true;
     public required bool EsServicio { get; init; }
 
     /// <summary>Tratamiento frente al IVA (FE-06). Las presentaciones derivadas lo heredan del origen (FE-08).</summary>
     public TratamientoIvaEnum TratamientoIva { get; init; } = TratamientoIvaEnum.Gravado21;
 
-    public bool StockBajo => !EsServicio && StockActual <= StockMinimo;
+    public bool StockBajo => !EsServicio && EstaActivo && AvisaStockBajo && StockActual <= StockMinimo;
 }

@@ -140,6 +140,20 @@ public class ArticuloConfiguration : IEntityTypeConfiguration<Articulo>
             .HasColumnName("stock_minimo")
             .IsRequired();
 
+        // Los artículos anteriores a la migración siguen avisando (RF-08).
+        builder.Property(a => a.AvisaStockBajo)
+            .HasColumnName("avisa_stock_bajo")
+            .HasSentinel(true)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        // Los artículos anteriores a la migración quedan activos (RF-06).
+        builder.Property(a => a.EstaActivo)
+            .HasColumnName("activo")
+            .HasSentinel(true)
+            .HasDefaultValue(true)
+            .IsRequired();
+
         builder.Property(a => a.EsServicio)
             .HasColumnName("es_servicio")
             .IsRequired();

@@ -339,11 +339,14 @@ Accesible desde **Inventario $\rightarrow$ Artículos** (tecla **`[F2]`**).
     * `Verde`: Stock normal.
     * `Amarillo (Warning)`: Stock actual menor o igual al stock mínimo de reposición.
     * `Rojo (Danger)`: Stock en cero o negativo.
+    * Número gris, sin punto: el artículo no avisa stock bajo.
 * **Buscador Universal:** Búsqueda en servidor traducible a SQL por código de barras, descripción o marca.
 * **Filtros por Taxonomía:** Desplegables de Rubro (acota las categorías hijas) y Marca.
 * **Acciones:**
   * **Nuevo Artículo:** Abre la ficha en blanco.
   * **Doble clic sobre una fila:** Abre la ficha de edición del artículo.
+  * **Marcar como inactivo:** Para los artículos con los que ya no trabaja o que dejó por un tiempo. Desde el menú `⋮` de la fila o, para varios, **Más → Marcar como inactivos**. Dejan de aparecer en el punto de venta, en el catálogo y en el stock crítico, y conservan su stock, precios e historial. Siguen disponibles al registrar una compra.
+  * **Ver inactivos:** Interruptor del encabezado que muestra los artículos inactivos. Desde ahí, **Reactivar** los devuelve al catálogo y al punto de venta.
 
 ---
 
@@ -358,6 +361,7 @@ Modal `ArticuloFormDialog`: estructurado en dos columnas de alta precisión ergo
 4. **Clasificación:** Selectores de Rubro, Categoría y Marca.
 5. **Stock Actual:** En alta se ingresa la existencia inicial; en edición se realiza mediante el botón asistido de ajuste de stock con motivo.
 6. **Stock Mínimo:** Cantidad umbral para disparar alertas automáticas de compra.
+7. **Avisar cuando llegue al stock mínimo:** Desmárquelo en los artículos cuyo stock no le interesa seguir (un paquete que se vende suelto, un producto que ya no repone). No aparecen como stock crítico, pero su stock se sigue contando. También se cambia desde el menú `⋮` de la fila o, para varios a la vez, marcándolos y eligiendo **Más → No avisar stock bajo**. El filtro **Sin aviso** de la columna Stock los muestra.
 
 ### Columna Derecha: Fuentes de Proveedor y Formación de Precios
 1. **Fuentes de Compra:** Permite vincular los códigos y costos de diferentes distribuidores mayoristas para un mismo artículo. Se selecciona una como **Fuente Principal**.
@@ -378,6 +382,7 @@ Presione **`[Enter]`** para guardar el artículo.
 Permite comercializar un producto en diferentes formatos a partir de un artículo padre (ej. *Paquete de 10 Resmas* o *Caja de 50 Lapiceras*):
 * Se indica el factor de conversión (cantidad de unidades contenidas).
 * El costo se recalcula dinámicamente en base al producto origen.
+* **No avisar más el stock bajo del artículo de origen** viene marcado: al abrir el último paquete, el paquete en cero no aparece como stock crítico. Desmárquelo si también vende el paquete cerrado.
 
 ### 2. Fraccionar Stock (`FraccionarDialog`)
 Permite desarmar una presentación mayor para abastecer la venta individual:

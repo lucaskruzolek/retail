@@ -77,7 +77,7 @@ public partial class RenglonPedirFila : ObservableObject
     public int StockMinimo => Renglon.StockMinimo;
 
     /// <summary>Mismo criterio que la alerta de stock mínimo del catálogo (RF-08).</summary>
-    public bool StockBajo => StockActual <= StockMinimo;
+    public bool StockBajo => Renglon.AvisaStockBajo && StockActual <= StockMinimo;
 
     public int CantidadEnBorrador => Fuente.CantidadEnBorrador;
 

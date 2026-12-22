@@ -318,6 +318,14 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
         await ArticuloAsync("Holgado", 8m, 4m, stock: 10, minimo: 2);
         await ArticuloAsync("Anillado", 80m, 20m, stock: 0, minimo: 1, servicio: true);
         await ArticuloAsync("Libro", 100m, 50m, stock: 1, minimo: 3, categoria: libros);
+        // Sin aviso (RF-08): cuenta como artículo pero no como crítico.
+        var pack = await ArticuloAsync("Pack sin aviso", 100m, 50m, stock: 0, minimo: 5);
+        (await _context.Articulos.SingleAsync(a => a.Id == pack.Id)).CambiarAvisoStockBajo(false);
+        await _context.SaveChangesAsync();
+        var inactivo = await ArticuloAsync("Inactivo", 100m, 50m, stock: 0, minimo: 5);
+        (await _context.Articulos.SingleAsync(a => a.Id == inactivo.Id)).CambiarEstadoActivo(false);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
 
         // Act
         var resumen = await _sut.ObtenerResumenInventarioAsync(new FiltroInventarioDto());
@@ -325,7 +333,7 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
         var resumenLibros = await _sut.ObtenerResumenInventarioAsync(new FiltroInventarioDto { IdCategoria = libros });
 
         // Assert
-        resumen.ArticulosConsiderados.Should().Be(3);
+        resumen.ArticulosConsiderados.Should().Be(5);
         resumen.ArticulosBajoMinimo.Should().Be(2);
         resumen.ValorizacionCosto.Should().Be(5 * 10m + 10 * 4m + 1 * 50m);
         resumen.ValorizacionVenta.Should().Be(5 * 20m + 10 * 8m + 1 * 100m);

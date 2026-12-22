@@ -313,9 +313,16 @@
                                                 helpers:EntradaNumericaHelper.SoloDigitos="True"
                                                 FontFamily="{StaticResource FontFamilyNumeric}"
                                                 Typography.NumeralAlignment="Tabular"
+                                                IsEnabled="{Binding AvisaStockBajo}"
                                                 PlaceholderText="5" />
                                 </StackPanel>
                             </Grid>
+
+                            <!-- Aviso de stock bajo (RF-08): sin él, el stock se cuenta igual -->
+                            <CheckBox Content="Avisar cuando llegue al stock mínimo"
+                                      IsChecked="{Binding AvisaStockBajo, Mode=TwoWay}"
+                                      ToolTip="Desmarcado, el artículo no aparece como stock crítico; su stock se sigue contando"
+                                      Margin="0,12,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

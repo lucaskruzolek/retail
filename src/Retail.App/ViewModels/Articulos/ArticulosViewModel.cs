@@ -104,6 +104,10 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private int _totalRegistrosFiltrados;
 
+    /// <summary>La grilla muestra los artículos inactivos en lugar de los activos (RF-06).</summary>
+    [ObservableProperty]
+    private bool _verInactivos;
+
     public bool HayArticuloSeleccionado => ArticuloSeleccionado != null;
 
     public bool PuedeRetrocederPagina => PaginaActual > 1;
@@ -180,7 +184,8 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         [
             new OpcionFiltroColumna((int)FiltroStockArticuloEnum.SinStock, "Sin stock"),
             new OpcionFiltroColumna((int)FiltroStockArticuloEnum.StockBajo, "Stock bajo"),
-            new OpcionFiltroColumna((int)FiltroStockArticuloEnum.ConStock, "Con stock")
+            new OpcionFiltroColumna((int)FiltroStockArticuloEnum.ConStock, "Con stock"),
+            new OpcionFiltroColumna((int)FiltroStockArticuloEnum.SinAviso, "Sin aviso")
         ]);
 
         foreach (var filtro in FiltrosDeColumna)
@@ -267,6 +272,12 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         LimpiarFiltrosCommand.NotifyCanExecuteChanged();
     }
 
+    partial void OnVerInactivosChanged(bool value)
+    {
+        PaginaActual = 1;
+        _ = CargarArticulosAsync();
+    }
+
     partial void OnTamanoPaginaChanged(int value)
     {
         PaginaActual = 1;
@@ -289,6 +300,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
             IdsMarca = FiltroMarca.IdsAplicados,
             IdsProveedor = FiltroDistribuidor.IdsAplicados,
             EstadosStock = FiltroEstadoStock.IdsAplicados.Select(id => (FiltroStockArticuloEnum)id).ToList(),
+            SoloInactivos = VerInactivos,
             Pagina = PaginaActual,
             TamanoPagina = TamanoPagina
         };
@@ -664,6 +676,98 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         {
             _logger.LogError(ex, "Error inesperado al fraccionar: {Mensaje}", ex.Message);
             _dialogService.MostrarError("Error Inesperado", ex.Message);
+        }
+    }
+
+    /// <summary>Activa o desactiva el aviso de stock bajo de una fila: lo contrario de como está (RF-08).</summary>
+    [RelayCommand]
+    private Task AlternarAvisoStockAsync(ArticuloDto? articulo)
+    {
+        return articulo is null || articulo.EsServicio
+            ? Task.CompletedTask
+            : CambiarAvisoStockAsync([articulo.IdArticulo], !articulo.AvisaStockBajo);
+    }
+
+    [RelayCommand]
+    private Task ActivarAvisoStockSeleccionadosAsync()
+    {
+        return CambiarAvisoStockAsync(IdsSeleccionadosConStock(), avisar: true);
+    }
+
+    [RelayCommand]
+    private Task SilenciarAvisoStockSeleccionadosAsync()
+    {
+        return CambiarAvisoStockAsync(IdsSeleccionadosConStock(), avisar: false);
+    }
+
+    /// <summary>Los servicios no llevan stock: se ignoran aunque estén marcados.</summary>
+    private List<int> IdsSeleccionadosConStock()
+    {
+        return Articulos
+            .Where(f => f.EstaSeleccionado && !f.Articulo.EsServicio)
+            .Select(f => f.Articulo.IdArticulo)
+            .ToList();
+    }
+
+    /// <summary>Marca una fila como inactiva o la reactiva: lo contrario de como está (RF-06).</summary>
+    [RelayCommand]
+    private Task AlternarActivoAsync(ArticuloDto? articulo)
+    {
+        return articulo is null ? Task.CompletedTask : CambiarEstadoActivoAsync([articulo.IdArticulo], !articulo.EstaActivo);
+    }
+
+    /// <summary>Los seleccionados son todos activos o todos inactivos, según <see cref="VerInactivos"/>.</summary>
+    [RelayCommand]
+    private Task AlternarActivoSeleccionadosAsync()
+    {
+        var ids = Articulos.Where(f => f.EstaSeleccionado).Select(f => f.Articulo.IdArticulo).ToList();
+
+        return ids.Count == 0 ? Task.CompletedTask : CambiarEstadoActivoAsync(ids, activo: VerInactivos);
+    }
+
+    private async Task CambiarEstadoActivoAsync(IReadOnlyCollection<int> idsArticulos, bool activo)
+    {
+        try
+        {
+            await _inventarioService.CambiarEstadoActivoAsync(idsArticulos, activo);
+            _dialogService.MostrarAviso(
+                activo
+                    ? $"Artículos reactivados: {idsArticulos.Count}."
+                    : $"Artículos marcados como inactivos: {idsArticulos.Count}. Para verlos, active \"Ver inactivos\".",
+                TipoAvisoFlotanteEnum.Exito);
+            await CargarArticulosAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al cambiar el estado activo: {Mensaje}", ex.Message);
+            _dialogService.MostrarError("Estado del artículo", ex.Message);
+        }
+    }
+
+    private async Task CambiarAvisoStockAsync(IReadOnlyCollection<int> idsArticulos, bool avisar)
+    {
+        if (idsArticulos.Count == 0)
+        {
+            _dialogService.MostrarAviso("Los servicios no llevan stock: no hay avisos que cambiar.", TipoAvisoFlotanteEnum.Advertencia);
+            return;
+        }
+
+        try
+        {
+            await _inventarioService.CambiarAvisoStockBajoAsync(idsArticulos, avisar);
+
+            var cantidad = idsArticulos.Count == 1 ? "1 artículo" : $"{idsArticulos.Count} artículos";
+            _dialogService.MostrarAviso(
+                avisar
+                    ? $"Se activó el aviso de stock bajo en {cantidad}."
+                    : $"Se desactivó el aviso de stock bajo en {cantidad}.",
+                TipoAvisoFlotanteEnum.Exito);
+            await CargarArticulosAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al cambiar el aviso de stock bajo: {Mensaje}", ex.Message);
+            _dialogService.MostrarError("Aviso de stock bajo", ex.Message);
         }
     }
 

@@ -224,6 +224,8 @@ public class InventarioService : IInventarioService
             redondeo: redondeo,
             precioVenta: dto.PrecioVenta);
 
+        articulo.CambiarAvisoStockBajo(dto.AvisaStockBajo);
+
         // FE-06: un artículo nuevo nunca es derivado, así que el dominio acepta el tratamiento que elija el alta.
         articulo.CambiarTratamientoIva(dto.TratamientoIva);
         articulo.ReemplazarCodigosAdicionales(dto.CodigosAdicionales);
@@ -306,6 +308,7 @@ public class InventarioService : IInventarioService
                 esServicio: dto.EsServicio,
                 redondeo: redondeo,
                 precioVenta: dto.PrecioVenta);
+            articulo.CambiarAvisoStockBajo(dto.AvisaStockBajo);
             articulo.ReemplazarCodigosAdicionales(dto.CodigosAdicionales);
 
             // Va después de los datos: si cambia la principal, su costo reemplaza al del formulario (A-2).
@@ -386,9 +389,9 @@ public class InventarioService : IInventarioService
 
     public async Task<IReadOnlyList<AlertaStockDto>> ObtenerAlertasStockMinimoAsync(CancellationToken cancellationToken = default)
     {
-        // Push-down: filtra solo productos físicos con stock actual menor o igual al mínimo
+        // Push-down: filtra solo productos físicos activos, con aviso y stock actual menor o igual al mínimo
         var articulosCriticos = await _articuloRepository.FindAsync(
-            a => !a.EsServicio && a.StockActual <= a.StockMinimo,
+            a => !a.EsServicio && a.EstaActivo && a.AvisaStockBajo && a.StockActual <= a.StockMinimo,
             includeDeleted: false,
             cancellationToken);
 
@@ -403,6 +406,58 @@ public class InventarioService : IInventarioService
                 StockMinimo = a.StockMinimo
             })
             .ToList();
+    }
+
+    public async Task CambiarAvisoStockBajoAsync(
+        IReadOnlyCollection<int> idsArticulos,
+        bool avisar,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(idsArticulos);
+
+        var ids = idsArticulos.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var articulos = await _articuloRepository.FindAsync(
+            a => ids.Contains(a.Id) && a.AvisaStockBajo != avisar,
+            includeDeleted: false,
+            cancellationToken);
+        foreach (var articulo in articulos)
+        {
+            articulo.CambiarAvisoStockBajo(avisar);
+            await _articuloRepository.UpdateAsync(articulo, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CambiarEstadoActivoAsync(
+        IReadOnlyCollection<int> idsArticulos,
+        bool activo,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(idsArticulos);
+
+        var ids = idsArticulos.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var articulos = await _articuloRepository.FindAsync(
+            a => ids.Contains(a.Id) && a.EstaActivo != activo,
+            includeDeleted: false,
+            cancellationToken);
+        foreach (var articulo in articulos)
+        {
+            articulo.CambiarEstadoActivo(activo);
+            await _articuloRepository.UpdateAsync(articulo, cancellationToken);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task ActualizarCostoYPrecioAsync(int idArticulo, decimal nuevoCostoReposicion, CancellationToken cancellationToken = default)
@@ -493,6 +548,12 @@ public class InventarioService : IInventarioService
             esServicio: false,
             redondeo: redondeo);
         presentacion.DefinirComoPresentacionDe(origen, dto.UnidadesPorOrigen, redondeo);
+
+        if (dto.SilenciarAvisoStockOrigen)
+        {
+            origen.CambiarAvisoStockBajo(false);
+            await _articuloRepository.UpdateAsync(origen, cancellationToken);
+        }
 
         await _articuloRepository.AddAsync(presentacion, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -593,9 +654,10 @@ public class InventarioService : IInventarioService
 
             if (existentes.Count > 0)
             {
+                var aclaracion = existentes[0].EstaActivo ? string.Empty : " (está inactivo: puede reactivarlo desde el catálogo)";
                 var quien = idArticuloExcluido.HasValue ? "otro artículo activo" : "un artículo activo";
                 throw new DomainException(
-                    $"Ya existe {quien} con el código de barras '{codigo}': '{existentes[0].Descripcion}'.");
+                    $"Ya existe {quien} con el código de barras '{codigo}': '{existentes[0].Descripcion}'{aclaracion}.");
             }
         }
     }
@@ -732,6 +794,8 @@ public class InventarioService : IInventarioService
             PrecioVenta = articulo.PrecioVenta,
             StockActual = articulo.StockActual,
             StockMinimo = articulo.StockMinimo,
+            AvisaStockBajo = articulo.AvisaStockBajo,
+            EstaActivo = articulo.EstaActivo,
             EsServicio = articulo.EsServicio,
             TratamientoIva = articulo.TratamientoIva
         };

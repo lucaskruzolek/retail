@@ -39,6 +39,16 @@ public partial class PresentacionFormViewModel : ObservableObject
     [ObservableProperty]
     private int _stockMinimo;
 
+    /// <summary>El origen avisa stock bajo hoy: solo entonces tiene sentido ofrecer silenciarlo (RF-08).</summary>
+    [ObservableProperty]
+    private bool _origenAvisaStockBajo;
+
+    /// <summary>
+    /// Deja de avisar el stock bajo del origen. Arranca marcado: lo habitual es comprar el pack para venderlo fraccionado.
+    /// </summary>
+    [ObservableProperty]
+    private bool _silenciarAvisoStockOrigen;
+
     [ObservableProperty]
     private decimal _costoUnitarioCalculado;
 
@@ -82,6 +92,8 @@ public partial class PresentacionFormViewModel : ObservableObject
         UnidadesPorOrigen = 1;
         PorcentajeGanancia = origen.PorcentajeGanancia;
         StockMinimo = 0;
+        OrigenAvisaStockBajo = origen.AvisaStockBajo;
+        SilenciarAvisoStockOrigen = origen.AvisaStockBajo;
         MensajeError = null;
         IsBusy = false;
         OnGuardarAsync = null;
@@ -168,6 +180,7 @@ public partial class PresentacionFormViewModel : ObservableObject
         Descripcion = Descripcion.Trim(),
         CodigoBarras = string.IsNullOrWhiteSpace(CodigoBarras) ? null : CodigoBarras.Trim(),
         PorcentajeGanancia = PorcentajeGanancia,
-        StockMinimo = StockMinimo
+        StockMinimo = StockMinimo,
+        SilenciarAvisoStockOrigen = SilenciarAvisoStockOrigen
     };
 }

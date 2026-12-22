@@ -30,6 +30,9 @@ public record class CrearArticuloDto
     public required decimal PorcentajeGanancia { get; init; }
     public required int StockActual { get; init; }
     public required int StockMinimo { get; init; }
+
+    /// <summary>Si participa de las alertas de stock mínimo (RF-08).</summary>
+    public bool AvisaStockBajo { get; init; } = true;
     public required bool EsServicio { get; init; }
 
     /// <summary>

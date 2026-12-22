@@ -31,6 +31,9 @@ public record class ConsultaArticulosDto
     /// <summary>Estados de inventario admitidos. Con al menos uno, los servicios (que no llevan stock) quedan afuera.</summary>
     public IReadOnlyList<FiltroStockArticuloEnum> EstadosStock { get; init; } = [];
 
+    /// <summary>Muestra solo los artículos inactivos (RF-06); en <c>false</c>, solo los activos.</summary>
+    public bool SoloInactivos { get; init; }
+
     public int Pagina { get; init; } = 1;
 
     public int TamanoPagina { get; init; } = 10;

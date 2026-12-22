@@ -417,7 +417,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 {
                     _dialogService.MostrarAlerta(
                         "Artículo no encontrado",
-                        $"No se encontró ningún artículo que coincida con '{entrada}'.");
+                        $"No se encontró ningún artículo que coincida con '{entrada}'. Si está inactivo, reactívelo desde Artículos.");
                 }
             },
             ex =>
