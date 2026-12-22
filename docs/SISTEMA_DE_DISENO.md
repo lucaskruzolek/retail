@@ -411,6 +411,14 @@ Navegación entre las páginas de una sección del menú lateral (Ventas: Client
 * Qué páginas ofrece lo decide `RegistroNavegacion` con la política de `PoliticaAcceso`; nada se repite en la vista. El tooltip de cada opción incluye su atajo (por ejemplo "Clientes (F4)").
 * Los modos internos de una página (Copias / Restauraciones, vistas del Tablero) no usan este componente: el Tablero es un acceso directo y conserva su propio `SelectorSegmentado`.
 
+### 3 ter. Sección desplegable (`SeccionDesplegable`)
+
+Para páginas de configuración con muchas secciones independientes (Ajustes). Es un `Expander` con `Header`, `Icono`, `Resumen` (qué se ajusta adentro) y `Aviso` opcional (pastilla de advertencia visible aun cerrada). Plantilla implícita en `Controls.xaml`.
+
+* Arrancan cerradas y se agrupan bajo encabezados de tema.
+* Lo que pide atención va en `Aviso`, nunca solo dentro del cuerpo.
+* En pruebas y capturas se abren con `SeccionesAjustes.AbrirTodas`: el cuerpo cerrado no se mide.
+
 ### 4. Encabezado de diálogo (`EncabezadoDialogo`)
 Barra de título de los 25 diálogos. Código en [`Views/Components/EncabezadoDialogo.cs`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.App/Views/Components/EncabezadoDialogo.cs); plantilla implícita en `Controls.xaml`.
 

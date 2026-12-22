@@ -508,7 +508,7 @@ public class PaginasSnapshotTests
                 configuracionComercial: configuracion,
                 session: DatosDeMuestraPaginas.Sesion(1, true),
                 terminales: terminales);
-            var vista = new AjustesView(viewModel);
+            var vista = SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
 
             // La página con las secciones del Gerente es más alta que un pantallazo: se captura por partes.
             var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Facturacion");
@@ -564,7 +564,7 @@ public class PaginasSnapshotTests
                 configuracionComercial: configuracion,
                 session: DatosDeMuestraPaginas.Sesion(1, true),
                 escalasMonotributo: escalas);
-            var vista = new AjustesView(viewModel);
+            var vista = SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
 
             // Con las secciones del Gerente la página es más alta que un pantallazo: se captura por partes.
             var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Monotributo");
@@ -591,7 +591,7 @@ public class PaginasSnapshotTests
             // Un Gerente ve la tarjeta Actualizaciones (Track 6.8): hay una versión nueva por aprobar y el historial trae un
             // registro de cada estado.
             var viewModel = CrearAjustesConActualizaciones(tema, DatosDeMuestraActualizaciones.VersionNueva(), DatosDeMuestraActualizaciones.Historial(conPendiente: false));
-            var vista = new AjustesView(viewModel);
+            var vista = SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
 
             var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_Actualizaciones");
             rutas = [.. generadas];
@@ -615,7 +615,7 @@ public class PaginasSnapshotTests
         {
             // Con una aprobación pendiente la tarjeta la destaca, con su botón Cancelar, y oculta las acciones de aprobar.
             var viewModel = CrearAjustesConActualizaciones(tema, DatosDeMuestraActualizaciones.VersionNueva(), DatosDeMuestraActualizaciones.Historial(conPendiente: true));
-            var vista = new AjustesView(viewModel);
+            var vista = SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
 
             var generadas = SnapshotRenderer.GuardarPorPartes(vista, 1366, 768, carpeta + "/AjustesView_ActualizacionPendiente");
             rutas = [.. generadas];

@@ -28,7 +28,7 @@ public class AjustesViewTemaTests
         var preferencias = Substitute.For<IPreferenciasUsuario>();
         preferencias.Tema = vigente;
 
-        return (tema, preferencias, new AjustesView(new AjustesViewModel(tema, preferencias)));
+        return (tema, preferencias, SeccionesAjustes.AbrirTodas(new AjustesView(new AjustesViewModel(tema, preferencias))));
     }
 
     [Fact]

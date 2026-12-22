@@ -1616,4 +1616,82 @@
         </Setter>
     </Style>
 
+    <!-- ================================================================= -->
+    <!-- SECCIÓN DESPLEGABLE (Views/Components/SeccionDesplegable)         -->
+    <!-- ================================================================= -->
+    <Style TargetType="{x:Type components:SeccionDesplegable}">
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type components:SeccionDesplegable}">
+                    <Border Background="{DynamicResource SurfaceCardBrush}" CornerRadius="{StaticResource RadiusLg}">
+                        <StackPanel>
+                            <ToggleButton x:Name="Cabecera"
+                                          IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          AutomationProperties.Name="{TemplateBinding Header}"
+                                          FocusVisualStyle="{StaticResource FocusVisualRetailStyle}"
+                                          Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="fondo"
+                                                Background="Transparent"
+                                                CornerRadius="{StaticResource RadiusLg}"
+                                                Padding="{StaticResource InsetCard}">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="fondo" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <DockPanel>
+                                    <iconPacks:PackIconBoxIcons DockPanel.Dock="Left"
+                                                                Kind="{Binding Icono, RelativeSource={RelativeSource AncestorType={x:Type components:SeccionDesplegable}}}"
+                                                                Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                                Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <iconPacks:PackIconBoxIcons x:Name="flecha"
+                                                                DockPanel.Dock="Right"
+                                                                Kind="RegularChevronDown"
+                                                                Width="18" Height="18" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                                Foreground="{DynamicResource TextMutedBrush}" />
+                                    <Border x:Name="aviso"
+                                            DockPanel.Dock="Right"
+                                            Style="{StaticResource BadgeWarningStyle}"
+                                            VerticalAlignment="Center"
+                                            Margin="12,0,0,0">
+                                        <TextBlock Text="{Binding Aviso, RelativeSource={RelativeSource AncestorType={x:Type components:SeccionDesplegable}}}"
+                                                   FontSize="{StaticResource FontSizeXs}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource WarningForegroundBrush}" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType={x:Type components:SeccionDesplegable}}}"
+                                                   Style="{StaticResource CardHeaderTextStyle}" />
+                                        <TextBlock Text="{Binding Resumen, RelativeSource={RelativeSource AncestorType={x:Type components:SeccionDesplegable}}}"
+                                                   FontSize="{StaticResource FontSizeSm}"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="cuerpo" Margin="16,4,16,16" Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="cuerpo" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="flecha" Property="Kind" Value="RegularChevronUp" />
+                        </Trigger>
+                        <Trigger Property="Aviso" Value="{x:Null}">
+                            <Setter TargetName="aviso" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>
