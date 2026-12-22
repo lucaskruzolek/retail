@@ -107,7 +107,7 @@ public static class ReglasComprobanteFiscal
     /// <c>SegunMedioDePago</c>, se sugiere facturar si algún pago no es en efectivo ni por transferencia o QR; así los
     /// pagos con tarjeta, los mixtos con tarjeta y la cuenta corriente quedan marcados. Un receptor Responsable
     /// Inscripto siempre se factura, porque necesita el comprobante para su crédito fiscal. Sin pagos todavía, la
-    /// sugerencia es conservadora: facturar.
+    /// sugerencia es conservadora: facturar. Con <c>Manual</c>, nunca se sugiere: decide el cajero.
     /// </summary>
     public static bool SugerirFacturacion(
         PoliticaFacturacionEnum politica,
@@ -115,6 +115,11 @@ public static class ReglasComprobanteFiscal
         CondicionIvaEnum? condicionReceptor)
     {
         ArgumentNullException.ThrowIfNull(medios);
+
+        if (politica == PoliticaFacturacionEnum.Manual)
+        {
+            return false;
+        }
 
         if (politica == PoliticaFacturacionEnum.SiempreFacturar
             || condicionReceptor == CondicionIvaEnum.ResponsableInscripto)

@@ -168,7 +168,7 @@ public class PosViewModelTests
             EsServicio = false
         };
 
-        viewModel.ResultadosBusqueda.Add(articulo);
+        viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(articulo));
         viewModel.IndiceResultadoSeleccionado = 0;
         viewModel.MostrarPopupBusqueda = true;
         viewModel.TextoBusqueda = "cuad";
@@ -191,8 +191,8 @@ public class PosViewModelTests
     {
         // Arrange
         var viewModel = await CrearViewModelAsync();
-        viewModel.ResultadosBusqueda.Add(new ArticuloVentaDto { IdArticulo = 10, Descripcion = "Lápiz HB", PrecioVenta = 300m, StockActual = 5, EsServicio = false });
-        viewModel.ResultadosBusqueda.Add(new ArticuloVentaDto { IdArticulo = 11, Descripcion = "Lápiz 2B", PrecioVenta = 350m, StockActual = 5, EsServicio = false });
+        viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(new ArticuloVentaDto { IdArticulo = 10, Descripcion = "Lápiz HB", PrecioVenta = 300m, StockActual = 5, EsServicio = false }));
+        viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(new ArticuloVentaDto { IdArticulo = 11, Descripcion = "Lápiz 2B", PrecioVenta = 350m, StockActual = 5, EsServicio = false }));
         viewModel.IndiceResultadoSeleccionado = 0;
         viewModel.MostrarPopupBusqueda = true;
 
@@ -274,8 +274,8 @@ public class PosViewModelTests
     {
         // Arrange
         var viewModel = await CrearViewModelAsync();
-        viewModel.ResultadosBusqueda.Add(new ArticuloVentaDto { IdArticulo = 10, Descripcion = "Lápiz HB", PrecioVenta = 300m, StockActual = 5, EsServicio = false });
-        viewModel.ResultadosBusqueda.Add(new ArticuloVentaDto { IdArticulo = 11, Descripcion = "Lápiz 2B", PrecioVenta = 350m, StockActual = 5, EsServicio = false });
+        viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(new ArticuloVentaDto { IdArticulo = 10, Descripcion = "Lápiz HB", PrecioVenta = 300m, StockActual = 5, EsServicio = false }));
+        viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(new ArticuloVentaDto { IdArticulo = 11, Descripcion = "Lápiz 2B", PrecioVenta = 350m, StockActual = 5, EsServicio = false }));
         viewModel.IndiceResultadoSeleccionado = 0;
 
         // Act + Assert
@@ -283,6 +283,65 @@ public class PosViewModelTests
         viewModel.IndiceResultadoSeleccionado.Should().Be(1);
         viewModel.MoverSeleccionPopupAbajo();
         viewModel.IndiceResultadoSeleccionado.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ProcesarEnterAsync_ConVariosResultadosMarcados_AgregaLosMarcadosYNoElResaltado()
+    {
+        // Arrange
+        var viewModel = await CrearViewModelAsync();
+        foreach (var id in new[] { 10, 11, 12 })
+        {
+            viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(Articulo(id, $"Lápiz {id}", 300m, stock: 5)));
+        }
+
+        viewModel.ResultadosBusqueda[0].Marcado = true;
+        viewModel.ResultadosBusqueda[2].Marcado = true;
+        viewModel.IndiceResultadoSeleccionado = 1;
+        viewModel.MostrarPopupBusqueda = true;
+
+        // Act
+        await viewModel.ProcesarEnterAsync();
+
+        // Assert
+        viewModel.Items.Select(i => i.IdArticulo).Should().Equal(10, 12);
+        viewModel.MostrarPopupBusqueda.Should().BeFalse();
+        viewModel.ResultadosBusqueda.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AgregarResultado_ConOtrosMarcados_AgregaSoloElDeLaFila()
+    {
+        // Arrange
+        var viewModel = await CrearViewModelAsync();
+        var marcado = new ResultadoBusquedaViewModel(Articulo(10, "Lápiz HB", 300m, stock: 5)) { Marcado = true };
+        var cliqueado = new ResultadoBusquedaViewModel(Articulo(11, "Lápiz 2B", 350m, stock: 5));
+        viewModel.ResultadosBusqueda.Add(marcado);
+        viewModel.ResultadosBusqueda.Add(cliqueado);
+        viewModel.MostrarPopupBusqueda = true;
+
+        // Act
+        viewModel.AgregarResultado(cliqueado);
+
+        // Assert
+        viewModel.Items.Should().ContainSingle().Which.IdArticulo.Should().Be(11);
+        viewModel.MostrarPopupBusqueda.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TextoBusqueda_AlCambiar_DescartaLasMarcas()
+    {
+        // Arrange: un código escaneado encima de una selección manda su Enter antes de la búsqueda nueva
+        var viewModel = await CrearViewModelAsync();
+        var resultado = new ResultadoBusquedaViewModel(Articulo(10, "Lápiz HB", 300m, stock: 5));
+        viewModel.ResultadosBusqueda.Add(resultado);
+        resultado.Marcado = true;
+
+        // Act
+        viewModel.TextoBusqueda = "7790001";
+
+        // Assert
+        resultado.Marcado.Should().BeFalse();
     }
 
     [Fact]
@@ -302,7 +361,7 @@ public class PosViewModelTests
 
         viewModel.AgregarArticuloAlTicket(articulo);
 
-        viewModel.ResultadosBusqueda.Add(articulo);
+        viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(articulo));
         viewModel.IndiceResultadoSeleccionado = 0;
         viewModel.MostrarPopupBusqueda = true;
 
