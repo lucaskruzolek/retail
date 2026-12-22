@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Retail.App.Views.Components;
 
@@ -15,6 +16,9 @@ namespace Retail.App.Views.Components;
 /// y los comandos de navegación, incluido <c>IrAPaginaCommand</c>). Los números visibles se calculan acá con
 /// <see cref="CalcularElementos"/>: siempre siete lugares, para que la barra no cambie de ancho al navegar.
 /// </para>
+/// <para>
+/// Al cambiar de página, la grilla que comparte contenedor con la barra vuelve a la primera fila.
+/// </para>
 /// </summary>
 public partial class PaginationBar : UserControl
 {
@@ -22,7 +26,7 @@ public partial class PaginationBar : UserControl
     private const int LugaresVisibles = 7;
 
     public static readonly DependencyProperty PaginaActualProperty =
-        DependencyProperty.Register(nameof(PaginaActual), typeof(int), typeof(PaginationBar), new PropertyMetadata(1, AlCambiarPaginas));
+        DependencyProperty.Register(nameof(PaginaActual), typeof(int), typeof(PaginationBar), new PropertyMetadata(1, AlCambiarPaginaActual));
 
     public static readonly DependencyProperty TotalPaginasProperty =
         DependencyProperty.Register(nameof(TotalPaginas), typeof(int), typeof(PaginationBar), new PropertyMetadata(1, AlCambiarPaginas));
@@ -88,6 +92,41 @@ public partial class PaginationBar : UserControl
         }
 
         return numeros.Select(n => new ElementoPaginacion(n, n == actual)).ToList();
+    }
+
+    private static void AlCambiarPaginaActual(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var barra = (PaginationBar)d;
+        barra.ActualizarElementos();
+        barra.SubirGrilla();
+    }
+
+    // La grilla es la del ancestro más cercano que contiene una: así ninguna página tiene que conectarlas
+    private void SubirGrilla()
+    {
+        for (DependencyObject? actual = VisualTreeHelper.GetParent(this); actual is not null; actual = VisualTreeHelper.GetParent(actual))
+        {
+            if (BuscarDescendiente<DataGrid>(actual) is { } grilla)
+            {
+                BuscarDescendiente<ScrollViewer>(grilla)?.ScrollToTop();
+                return;
+            }
+        }
+    }
+
+    private static T? BuscarDescendiente<T>(DependencyObject raiz)
+        where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(raiz); i++)
+        {
+            var hijo = VisualTreeHelper.GetChild(raiz, i);
+            if ((hijo as T ?? BuscarDescendiente<T>(hijo)) is { } encontrado)
+            {
+                return encontrado;
+            }
+        }
+
+        return null;
     }
 
     private static void AlCambiarPaginas(DependencyObject d, DependencyPropertyChangedEventArgs e)
