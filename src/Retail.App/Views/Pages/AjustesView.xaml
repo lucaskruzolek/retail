@@ -54,6 +54,34 @@
                 </StackPanel>
             </Border>
 
+            <!-- Cobro: estado inicial del check "Imprimir ticket". Preferencia de este equipo, se guarda al elegir. -->
+            <Border Style="{StaticResource DialogSectionStyle}"
+                    Margin="{StaticResource StackLg}">
+                <StackPanel>
+                    <TextBlock Text="Cobro" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
+
+                    <TextBlock Text="Check &quot;Imprimir ticket&quot; al cobrar"
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               Margin="{StaticResource StackSm}" />
+
+                    <components:SelectorSegmentado>
+                        <UniformGrid Columns="2">
+                            <RadioButton IsChecked="{Binding ImprimirTicketMarcado, Mode=TwoWay}"
+                                         Style="{StaticResource SegmentedRadioButtonStyle}"
+                                         Content="Marcado" />
+                            <RadioButton IsChecked="{Binding ImprimirTicketDesmarcado, Mode=TwoWay}"
+                                         Style="{StaticResource SegmentedRadioButtonStyle}"
+                                         Content="Desmarcado" />
+                        </UniformGrid>
+                    </components:SelectorSegmentado>
+
+                    <TextBlock Text="Vale para este equipo. En cada venta se puede cambiar en el modal de cobro."
+                               Style="{StaticResource TextBlockCaption}"
+                               TextWrapping="Wrap"
+                               Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
             <!-- Precios (solo Gerente, D-38): redondeo global del precio de venta calculado con el markup. Se guarda con
                  "Aplicar" y no al elegir, porque cambia los precios que calcula todo el comercio. -->
             <Border Style="{StaticResource DialogSectionStyle}"

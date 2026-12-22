@@ -36,6 +36,21 @@ public class AjustesViewModelTests
     }
 
     [Fact]
+    public void ImprimirTicketDesmarcado_AlElegirlo_GuardaLaPreferencia()
+    {
+        // Arrange
+        _preferencias.ImprimirTicketPorDefecto = true;
+        var viewModel = CrearViewModel();
+
+        // Act
+        viewModel.ImprimirTicketDesmarcado = true;
+
+        // Assert
+        _preferencias.ImprimirTicketPorDefecto.Should().BeFalse();
+        _preferencias.Received(1).Guardar();
+    }
+
+    [Fact]
     public void TemaOscuro_CambiaAVerdadero_AplicaYGuardaElTemaOscuro()
     {
         // Arrange

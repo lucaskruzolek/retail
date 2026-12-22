@@ -20,8 +20,14 @@ public class VentaDialogService : IVentaDialogService
     private readonly IServiceProvider _serviceProvider;
     private readonly IAvisoFlotanteService _avisos;
 
-    public VentaDialogService(IServiceProvider serviceProvider, IAvisoFlotanteService avisos)
+    private readonly IPreferenciasUsuario _preferencias;
+
+    public VentaDialogService(
+        IServiceProvider serviceProvider,
+        IAvisoFlotanteService avisos,
+        IPreferenciasUsuario preferencias)
     {
+        _preferencias = preferencias ?? throw new ArgumentNullException(nameof(preferencias));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
     }
@@ -31,7 +37,11 @@ public class VentaDialogService : IVentaDialogService
         ClienteDto? cliente,
         OpcionesFacturacionCobro opcionesFacturacion)
     {
-        var viewModel = new CobroModalViewModel(totalVenta, cliente, opcionesFacturacion);
+        var viewModel = new CobroModalViewModel(
+            totalVenta,
+            cliente,
+            opcionesFacturacion,
+            _preferencias.ImprimirTicketPorDefecto);
         var dialog = new CobroModalDialog(viewModel)
         {
             Owner = System.Windows.Application.Current?.MainWindow

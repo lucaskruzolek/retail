@@ -11,7 +11,7 @@ namespace Retail.App.Services;
 /// Guarda las preferencias del usuario en un JSON del perfil de Windows (<c>%LOCALAPPDATA%\Retail POS\preferencias.json</c>).
 /// </summary>
 /// <remarks>
-/// Lectura tolerante: un archivo inexistente o dañado no es un error de la aplicación, se vuelve al tema claro.
+/// Lectura tolerante: un archivo inexistente o dañado no es un error de la aplicación, se vuelve a los valores por defecto.
 /// La escritura es atómica (archivo temporal + movimiento) y un fallo de disco se registra pero no interrumpe la UI:
 /// perder una preferencia es menos grave que cerrar la pantalla de Ajustes con una excepción.
 /// </remarks>
@@ -43,6 +43,8 @@ public sealed class PreferenciasUsuario : IPreferenciasUsuario
 
     public TemaVisual Tema { get; set; } = TemaVisual.Claro;
 
+    public bool ImprimirTicketPorDefecto { get; set; } = true;
+
     /// <summary>
     /// Ruta por defecto: <c>%LOCALAPPDATA%\Retail POS\preferencias.json</c>, en la misma carpeta que los registros y
     /// los avisos de restauración. Si la carpeta base está vacía se usa la temporal del sistema.
@@ -57,6 +59,7 @@ public sealed class PreferenciasUsuario : IPreferenciasUsuario
     public void Cargar()
     {
         Tema = TemaVisual.Claro;
+        ImprimirTicketPorDefecto = true;
 
         if (!File.Exists(_ruta))
         {
@@ -67,14 +70,15 @@ public sealed class PreferenciasUsuario : IPreferenciasUsuario
         {
             var json = File.ReadAllText(_ruta);
             var datos = JsonSerializer.Deserialize<DatosPreferencias>(json, s_opciones);
-            if (datos is not null && Enum.IsDefined(datos.Tema))
+            if (datos is not null)
             {
-                Tema = datos.Tema;
+                Tema = Enum.IsDefined(datos.Tema) ? datos.Tema : TemaVisual.Claro;
+                ImprimirTicketPorDefecto = datos.ImprimirTicketPorDefecto;
             }
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            _logger.LogWarning(ex, "No se pudieron leer las preferencias de {Ruta}; se usa el tema claro.", _ruta);
+            _logger.LogWarning(ex, "No se pudieron leer las preferencias de {Ruta}; se usan los valores por defecto.", _ruta);
         }
     }
 
@@ -89,7 +93,11 @@ public sealed class PreferenciasUsuario : IPreferenciasUsuario
             }
 
             var temporal = _ruta + ".tmp";
-            File.WriteAllText(temporal, JsonSerializer.Serialize(new DatosPreferencias { Tema = Tema }, s_opciones));
+            File.WriteAllText(temporal, JsonSerializer.Serialize(new DatosPreferencias
+            {
+                Tema = Tema,
+                ImprimirTicketPorDefecto = ImprimirTicketPorDefecto
+            }, s_opciones));
             File.Move(temporal, _ruta, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -102,5 +110,7 @@ public sealed class PreferenciasUsuario : IPreferenciasUsuario
     private sealed class DatosPreferencias
     {
         public TemaVisual Tema { get; set; } = TemaVisual.Claro;
+
+        public bool ImprimirTicketPorDefecto { get; set; } = true;
     }
 }

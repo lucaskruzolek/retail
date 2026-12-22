@@ -18,7 +18,7 @@ public class DialogServicesMostrarAvisoTests
     public static IEnumerable<object[]> Servicios()
     {
         yield return Caso("Venta", (avisos, tipo) =>
-            new VentaDialogService(Substitute.For<IServiceProvider>(), avisos).MostrarAviso("texto", tipo, Duracion));
+            new VentaDialogService(Substitute.For<IServiceProvider>(), avisos, Substitute.For<IPreferenciasUsuario>()).MostrarAviso("texto", tipo, Duracion));
         yield return Caso("Articulo", (avisos, tipo) =>
             new ArticuloDialogService(avisos: avisos).MostrarAviso("texto", tipo, Duracion));
         yield return Caso("Caja", (avisos, tipo) =>
