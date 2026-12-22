@@ -35,14 +35,6 @@ public class CrearItemCatalogoValidator : AbstractValidator<CrearItemCatalogoDto
             .MaximumLength(CatalogoProveedor.LongitudMaximaCodigoBarras)
             .WithMessage($"El código de barras no puede superar los {CatalogoProveedor.LongitudMaximaCodigoBarras} caracteres.");
 
-        RuleFor(x => x.RubroProveedor)
-            .MaximumLength(ReglasClasificacion.LongitudMaximaTextoDeProveedor)
-            .WithMessage($"El rubro no puede superar los {ReglasClasificacion.LongitudMaximaTextoDeProveedor} caracteres.");
-
-        RuleFor(x => x.CategoriaProveedor)
-            .MaximumLength(ReglasClasificacion.LongitudMaximaTextoDeProveedor)
-            .WithMessage($"La categoría no puede superar los {ReglasClasificacion.LongitudMaximaTextoDeProveedor} caracteres.");
-
         RuleFor(x => x.MarcaProveedor)
             .MaximumLength(ReglasClasificacion.LongitudMaximaTextoDeProveedor)
             .WithMessage($"La marca no puede superar los {ReglasClasificacion.LongitudMaximaTextoDeProveedor} caracteres.");

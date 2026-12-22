@@ -55,7 +55,8 @@ public class FuentesMultiplesIntegrationTests : IAsyncLifetime, IDisposable
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
             new CrearItemCatalogoValidator(),
-            ConfiguracionComercialDePrueba.ConRedondeoEntero());
+            ConfiguracionComercialDePrueba.ConRedondeoEntero(),
+            new DiccionariosClasificacionQueryService(_context));
 
         _inventario = new InventarioService(
             articulos,

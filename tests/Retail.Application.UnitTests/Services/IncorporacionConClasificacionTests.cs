@@ -53,7 +53,8 @@ public class IncorporacionConClasificacionTests
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
             new CrearItemCatalogoValidator(),
-            ConfiguracionComercialConRedondeoEntero());
+            ConfiguracionComercialConRedondeoEntero(),
+            Substitute.For<IDiccionariosClasificacionQueryService>());
     }
 
     private static IConfiguracionComercialService ConfiguracionComercialConRedondeoEntero()

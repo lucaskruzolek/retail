@@ -6,6 +6,7 @@ using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
+using Retail.Application.Services.Clasificacion;
 using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
@@ -35,6 +36,7 @@ public class ProveedorService : IProveedorService
     private readonly IValidator<ConsultaCatalogoProveedorDto> _consultaCatalogoValidator;
     private readonly IValidator<CrearItemCatalogoDto> _crearItemCatalogoValidator;
     private readonly IConfiguracionComercialService _configuracionComercial;
+    private readonly IDiccionariosClasificacionQueryService _diccionarios;
 
     public ProveedorService(
         IRepository<Proveedor> proveedorRepository,
@@ -48,7 +50,8 @@ public class ProveedorService : IProveedorService
         IValidator<IncorporarCatalogoArticulosDto> incorporarArticulosValidator,
         IValidator<ConsultaCatalogoProveedorDto> consultaCatalogoValidator,
         IValidator<CrearItemCatalogoDto> crearItemCatalogoValidator,
-        IConfiguracionComercialService configuracionComercial)
+        IConfiguracionComercialService configuracionComercial,
+        IDiccionariosClasificacionQueryService diccionarios)
     {
         _proveedorRepository = proveedorRepository ?? throw new ArgumentNullException(nameof(proveedorRepository));
         _catalogoQueryService = catalogoQueryService ?? throw new ArgumentNullException(nameof(catalogoQueryService));
@@ -62,6 +65,7 @@ public class ProveedorService : IProveedorService
         _consultaCatalogoValidator = consultaCatalogoValidator ?? throw new ArgumentNullException(nameof(consultaCatalogoValidator));
         _crearItemCatalogoValidator = crearItemCatalogoValidator ?? throw new ArgumentNullException(nameof(crearItemCatalogoValidator));
         _configuracionComercial = configuracionComercial ?? throw new ArgumentNullException(nameof(configuracionComercial));
+        _diccionarios = diccionarios ?? throw new ArgumentNullException(nameof(diccionarios));
     }
 
     public async Task<IReadOnlyList<ProveedorDto>> ListarProveedoresAsync(CancellationToken cancellationToken = default)
@@ -453,10 +457,13 @@ public class ProveedorService : IProveedorService
             dto.Descripcion,
             dto.CostoReposicion,
             dto.CodigoBarras,
-            dto.RubroProveedor,
-            dto.CategoriaProveedor,
+            rubroProveedor: null,
+            categoriaProveedor: null,
             dto.MarcaProveedor,
             esCargaManual: true);
+
+        // El ítem nace clasificado con las reglas vigentes, en la misma unidad de trabajo que el alta (M-85).
+        await ClasificarItemNuevoAsync(catalogo, cancellationToken);
 
         await _catalogoQueryService.AgregarAsync(catalogo, cancellationToken);
         try
@@ -482,6 +489,18 @@ public class ProveedorService : IProveedorService
             FechaActualizacion = catalogo.FechaActualizacion,
             EsCargaManual = catalogo.EsCargaManual
         };
+    }
+
+    private async Task ClasificarItemNuevoAsync(CatalogoProveedor catalogo, CancellationToken cancellationToken)
+    {
+        var item = ItemAClasificar.Desde(catalogo);
+        string[] terminos = item.Termino.Length > 0 ? [item.Termino] : [];
+        string[] prefijos = item.PrefijoTitular is { } prefijo ? [prefijo] : [];
+
+        var diccionarios = new DiccionariosDelLote(
+            await _diccionarios.ObtenerParaLoteAsync(catalogo.IdProveedor, terminos, prefijos, cancellationToken));
+
+        MotorDeClasificacion.RegistrarSugerencia(catalogo, item, diccionarios, []);
     }
 
     public async Task EliminarItemCatalogoAsync(int idCatalogoProveedor, CancellationToken cancellationToken = default)

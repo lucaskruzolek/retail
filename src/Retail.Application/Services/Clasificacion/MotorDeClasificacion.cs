@@ -1,5 +1,6 @@
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Domain.Common;
+using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 
 namespace Retail.Application.Services.Clasificacion;
@@ -11,6 +12,24 @@ namespace Retail.Application.Services.Clasificacion;
 /// </summary>
 internal static class MotorDeClasificacion
 {
+    /// <summary>
+    /// Clasificación pasiva de un ítem (M-72, M-73): aplica las reglas vigentes y guarda en él lo que sugieren. La usan
+    /// la clasificación del catálogo y el alta manual, para que no diverjan.
+    /// </summary>
+    internal static (bool ConCategoria, bool ConMarca) RegistrarSugerencia(
+        CatalogoProveedor catalogo,
+        ItemAClasificar item,
+        DiccionariosDelLote diccionarios,
+        Dictionary<(TipoEquivalenciaEnum, string?, string), int> sinTraducir)
+    {
+        var marca = SugerirMarca(item, diccionarios, sinTraducir);
+        var categoria = ClasificarCategoria(item, diccionarios, sinTraducir).Sugerencia;
+
+        // Lo que ninguna regla resuelve queda fechado y sin categoría (M-74).
+        catalogo.RegistrarClasificacionSugerida(categoria?.Id, marca?.Id);
+        return (categoria is not null, marca is not null);
+    }
+
     internal static SugerenciaDto? SugerirMarca(
         ItemAClasificar item,
         DiccionariosDelLote diccionarios,

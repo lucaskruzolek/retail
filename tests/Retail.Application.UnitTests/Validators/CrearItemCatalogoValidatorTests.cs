@@ -18,8 +18,6 @@ public class CrearItemCatalogoValidatorTests
         Descripcion = "Cuaderno Rivadavia",
         CostoReposicion = 2500m,
         CodigoBarras = "7791234567890",
-        RubroProveedor = "Papelería",
-        CategoriaProveedor = "Cuadernos",
         MarcaProveedor = "Rivadavia"
     };
 
@@ -100,15 +98,12 @@ public class CrearItemCatalogoValidatorTests
     }
 
     [Fact]
-    public void Validate_ConTextosDelProveedorMasLargosQueElMaximo_FallaEnCadaUno()
+    public void Validate_ConMarcaMasLargaQueElMaximo_Falla()
     {
         var largo = new string('X', ReglasClasificacion.LongitudMaximaTextoDeProveedor + 1);
 
-        var result = _validator.Validate(AltaValida with { RubroProveedor = largo, CategoriaProveedor = largo, MarcaProveedor = largo });
+        var result = _validator.Validate(AltaValida with { MarcaProveedor = largo });
 
-        result.Errors.Select(e => e.PropertyName).Should().BeEquivalentTo(
-            nameof(CrearItemCatalogoDto.RubroProveedor),
-            nameof(CrearItemCatalogoDto.CategoriaProveedor),
-            nameof(CrearItemCatalogoDto.MarcaProveedor));
+        result.Errors.Should().ContainSingle(e => e.PropertyName == nameof(CrearItemCatalogoDto.MarcaProveedor));
     }
 }

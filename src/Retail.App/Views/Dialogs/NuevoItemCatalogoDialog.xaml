@@ -35,7 +35,7 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
             <StackPanel>
                 <!-- Datos del ítem -->
-                <Border Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}">
+                <Border Style="{StaticResource DialogSectionStyle}">
                     <StackPanel>
                         <TextBlock Text="Datos del ítem" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
 
@@ -86,42 +86,10 @@
                         <ui:TextBox Text="{Binding CodigoBarras, UpdateSourceTrigger=PropertyChanged}"
                                     helpers:EntradaNumericaHelper.SoloDigitos="True"
                                     FontFamily="{StaticResource FontFamilyMonospace}"
-                                    MaxLength="50" />
-                    </StackPanel>
-                </Border>
+                                    MaxLength="50"
+                                    Margin="{StaticResource StackMd}" />
 
-                <!-- Clasificación del proveedor -->
-                <Border Style="{StaticResource DialogSectionStyle}">
-                    <StackPanel>
-                        <TextBlock Text="Clasificación" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
-
-                        <!-- Rubro y categoría lado a lado: la categoría sugerida depende del rubro escrito -->
-                        <Grid Margin="{StaticResource StackMd}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Rubro"
-                                           Style="{StaticResource TextBlockBodySecondary}"
-                                           Margin="{StaticResource StackXs}" />
-                                <ComboBox IsEditable="True"
-                                          ItemsSource="{Binding RubrosSugeridos}"
-                                          Text="{Binding Rubro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="Categoría"
-                                           Style="{StaticResource TextBlockBodySecondary}"
-                                           Margin="{StaticResource StackXs}" />
-                                <ComboBox IsEditable="True"
-                                          ItemsSource="{Binding CategoriasSugeridas}"
-                                          Text="{Binding Categoria, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                            </StackPanel>
-                        </Grid>
-
+                        <!-- Marca (opcional). Rubro y categoría no se piden: se resuelven al incorporar (M-85). -->
                         <TextBlock Text="Marca"
                                    Style="{StaticResource TextBlockBodySecondary}"
                                    Margin="{StaticResource StackXs}" />

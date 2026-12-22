@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Articulos;
 using System.Linq.Expressions;
 using FluentAssertions;
 using FluentValidation;
@@ -27,6 +28,7 @@ public class ProveedorServiceTests
     private readonly IUnitOfWork _unitOfWorkMock;
     private readonly IExcelCatalogParser _excelParserMock;
     private readonly IConfiguracionComercialService _configuracionComercialMock;
+    private readonly IDiccionariosClasificacionQueryService _diccionariosMock;
     private readonly ProveedorService _service;
 
     public ProveedorServiceTests()
@@ -38,6 +40,8 @@ public class ProveedorServiceTests
         _excelParserMock = Substitute.For<IExcelCatalogParser>();
         _configuracionComercialMock = Substitute.For<IConfiguracionComercialService>();
         _configuracionComercialMock.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
+        _diccionariosMock = Substitute.For<IDiccionariosClasificacionQueryService>();
+        ConDiccionarios();
 
         _service = new ProveedorService(
             _proveedorRepoMock,
@@ -51,7 +55,8 @@ public class ProveedorServiceTests
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
             new CrearItemCatalogoValidator(),
-            _configuracionComercialMock
+            _configuracionComercialMock,
+            _diccionariosMock
         );
     }
 
@@ -1263,6 +1268,54 @@ public class ProveedorServiceTests
         await _catalogoQueryMock.Received(1).AgregarAsync(
             Arg.Is<CatalogoProveedor>(c => c.IdProveedor == 5 && c.CodigoProveedor == "COD-001" && c.EsCargaManual),
             Arg.Any<CancellationToken>());
+        await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    private void ConDiccionarios(
+        IReadOnlyList<TerminoDiccionarioDto>? terminos = null,
+        IReadOnlyList<MarcaDiccionarioDto>? marcas = null,
+        IReadOnlyList<CategoriaDto>? categorias = null)
+    {
+        _diccionariosMock.ObtenerParaLoteAsync(
+                Arg.Any<int>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<IReadOnlyCollection<string>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DiccionariosClasificacionDto
+            {
+                Terminos = terminos ?? [],
+                Pares = [],
+                Marcas = marcas ?? [],
+                Prefijos = [],
+                Equivalencias = [],
+                Categorias = categorias ?? []
+            });
+    }
+
+    [Fact]
+    public async Task CrearItemCatalogoAsync_ConReglasQueLoReconocen_LoGuardaYaClasificado()
+    {
+        // Arrange
+        DarProveedorExistente();
+        _catalogoQueryMock.ObtenerMapaPorCodigosProveedorAsync(5, Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, CatalogoProveedor>());
+        ConDiccionarios(
+            terminos: [new TerminoDiccionarioDto { Termino = "CUADERNO", IdCategoria = 10 }],
+            marcas: [new MarcaDiccionarioDto { IdMarca = 20, NombreMarca = "Rivadavia", Alias = [] }],
+            categorias: [new CategoriaDto { IdCategoria = 10, NombreCategoria = "Cuadernos", IdRubro = 1, NombreRubro = "Papelería" }]);
+        CatalogoProveedor? guardado = null;
+        await _catalogoQueryMock.AgregarAsync(Arg.Do<CatalogoProveedor>(c => guardado = c), Arg.Any<CancellationToken>());
+
+        // Act
+        await _service.CrearItemCatalogoAsync(ItemManualValido() with { MarcaProveedor = "rivadavia" });
+
+        // Assert: se clasifica antes de guardar, en la misma unidad de trabajo que el alta.
+        guardado.Should().NotBeNull();
+        guardado!.IdCategoriaSugerida.Should().Be(10);
+        guardado.IdMarcaSugerida.Should().Be(20);
+        guardado.ClasificacionPendiente.Should().BeFalse();
+        guardado.RubroProveedor.Should().BeNull();
+        guardado.CategoriaProveedor.Should().BeNull();
         await _unitOfWorkMock.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
