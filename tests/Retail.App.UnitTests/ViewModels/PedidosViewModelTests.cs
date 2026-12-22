@@ -559,6 +559,9 @@ public class PedidosViewModelTests : IDisposable
         _sut.PedidoSeleccionado = null;
 
         _sut.PedidoSeleccionado.Should().BeSameAs(fila, "el usuario eligió quedarse a guardar");
+
+        // Los accesos a datos van en fila: al terminar este, también habría terminado una recarga del detalle.
+        await _sut.CargarPedidosAsync();
         _sut.Renglones[0].Cantidad.Should().Be(7);
         _sut.HayCambiosSinGuardar.Should().BeTrue();
     }
