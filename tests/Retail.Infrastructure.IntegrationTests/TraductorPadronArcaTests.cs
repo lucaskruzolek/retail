@@ -182,6 +182,17 @@ public class TraductorPadronArcaTests
         datos.DomicilioFiscal.Should().HaveLength(ReglasTexto.LongitudMaximaDomicilio);
     }
 
+    [Fact]
+    public void Traducir_TextoConEntidadesHtml_LasDecodifica()
+    {
+        var (datos, _) = Traducir(Contribuyente(
+            razonSocial: "PE&#209;A SRL",
+            domicilio: new DomicilioArca { Direccion = "ESPA&#209;A 1328", Localidad = "CORRIENTES" }));
+
+        datos.RazonSocialONombre.Should().Be("PEÑA SRL");
+        datos.DomicilioFiscal.Should().Be("ESPAÑA 1328, CORRIENTES");
+    }
+
     [Theory]
     [InlineData("ACTIVO")]
     [InlineData("activo")]
