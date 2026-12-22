@@ -725,7 +725,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         return ids.Count == 0 ? Task.CompletedTask : CambiarEstadoActivoAsync(ids, activo: VerInactivos);
     }
 
-    private async Task CambiarEstadoActivoAsync(IReadOnlyCollection<int> idsArticulos, bool activo)
+    private async Task CambiarEstadoActivoAsync(List<int> idsArticulos, bool activo)
     {
         try
         {
@@ -744,7 +744,7 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task CambiarAvisoStockAsync(IReadOnlyCollection<int> idsArticulos, bool avisar)
+    private async Task CambiarAvisoStockAsync(List<int> idsArticulos, bool avisar)
     {
         if (idsArticulos.Count == 0)
         {
