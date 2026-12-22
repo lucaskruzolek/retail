@@ -31,6 +31,18 @@ public interface IInventarioService
 
     Task<IReadOnlyList<AlertaStockDto>> ObtenerAlertasStockMinimoAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Activa o desactiva las alertas de stock mínimo (RF-08) de los artículos indicados, en una única transacción. Los
+    /// identificadores que no corresponden a un artículo activo se ignoran.
+    /// </summary>
+    Task CambiarAvisoStockBajoAsync(IReadOnlyCollection<int> idsArticulos, bool avisar, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marca como inactivos o reactiva (RF-06) los artículos indicados, en una única transacción. Los identificadores que
+    /// no corresponden a un artículo existente se ignoran.
+    /// </summary>
+    Task CambiarEstadoActivoAsync(IReadOnlyCollection<int> idsArticulos, bool activo, CancellationToken cancellationToken = default);
+
     Task ActualizarCostoYPrecioAsync(int idArticulo, decimal nuevoCostoReposicion, CancellationToken cancellationToken = default);
 
     /// <summary>

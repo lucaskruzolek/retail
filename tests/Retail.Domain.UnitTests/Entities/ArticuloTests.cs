@@ -125,6 +125,24 @@ public class ArticuloTests
     }
 
     [Fact]
+    public void CambiarAvisoStockBajo_Desactivado_DejaDeIndicarCriticoYSigueContandoStock()
+    {
+        // Arrange
+        var articulo = new Articulo { Descripcion = "Sobres (pack x100)", StockActual = 1, StockMinimo = 5 };
+
+        // Act
+        articulo.CambiarAvisoStockBajo(false);
+        articulo.DescontarStock(1);
+
+        // Assert
+        articulo.TieneStockBajo.Should().BeFalse();
+        articulo.StockActual.Should().Be(0);
+
+        articulo.CambiarAvisoStockBajo(true);
+        articulo.TieneStockBajo.Should().BeTrue();
+    }
+
+    [Fact]
     public void TieneStockBajo_EsServicio_NuncaDebeIndicarCritico()
     {
         // Arrange

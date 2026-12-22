@@ -27,12 +27,13 @@ public class ArticuloQueryService : IArticuloQueryService
     {
         ArgumentNullException.ThrowIfNull(consulta);
 
-        // 1. Agregaciones globales en servidor (Ley 8)
-        int totalArticulos = await _context.Articulos.CountAsync(cancellationToken);
-        int totalAlertasStock = await _context.Articulos.CountAsync(a => !a.EsServicio && a.StockActual <= a.StockMinimo, cancellationToken);
+        // 1. Agregaciones globales en servidor (Ley 8). El total es el de la vista: artículos activos o inactivos (RF-06).
+        bool activos = !consulta.SoloInactivos;
+        int totalArticulos = await _context.Articulos.CountAsync(a => a.EstaActivo == activos, cancellationToken);
+        int totalAlertasStock = await _context.Articulos.CountAsync(a => !a.EsServicio && a.EstaActivo && a.AvisaStockBajo && a.StockActual <= a.StockMinimo, cancellationToken);
 
         // 2. Consulta filtrada con proyección y sin tracking (RNF-03)
-        IQueryable<Articulo> query = _context.Articulos.AsNoTracking();
+        IQueryable<Articulo> query = _context.Articulos.AsNoTracking().Where(a => a.EstaActivo == activos);
 
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
@@ -124,6 +125,8 @@ public class ArticuloQueryService : IArticuloQueryService
                 PrecioVenta = a.PrecioVenta,
                 StockActual = a.StockActual,
                 StockMinimo = a.StockMinimo,
+                AvisaStockBajo = a.AvisaStockBajo,
+                EstaActivo = a.EstaActivo,
                 EsServicio = a.EsServicio,
                 TratamientoIva = a.TratamientoIva
             })
@@ -148,9 +151,9 @@ public class ArticuloQueryService : IArticuloQueryService
 
         // Primero el principal (caso común, índice único). Los adicionales se buscan solo si no hay, con su propio índice:
         // un OR entre las dos tablas impediría usar cualquiera de los dos.
-        return await ProyectarParaVenta(_context.Articulos.Where(a => a.CodigoBarras == codigoBarras))
+        return await ProyectarParaVenta(_context.Articulos.Where(a => a.EstaActivo && a.CodigoBarras == codigoBarras))
                 .SingleOrDefaultAsync(cancellationToken)
-            ?? await ProyectarParaVenta(_context.Articulos.Where(a => a.CodigosAdicionales.Any(c => c.Codigo == codigoBarras)))
+            ?? await ProyectarParaVenta(_context.Articulos.Where(a => a.EstaActivo && a.CodigosAdicionales.Any(c => c.Codigo == codigoBarras)))
                 .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -162,6 +165,7 @@ public class ArticuloQueryService : IArticuloQueryService
         ArgumentException.ThrowIfNullOrWhiteSpace(termino);
 
         var query = _context.Articulos
+            .Where(a => a.EstaActivo)
             .Where(a => a.Descripcion.Contains(termino)
                 || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino))
                 || a.CodigosAdicionales.Any(c => c.Codigo.Contains(termino)))
@@ -301,10 +305,12 @@ public class ArticuloQueryService : IArticuloQueryService
         bool sinStock = estados.Contains(FiltroStockArticuloEnum.SinStock);
         bool stockBajo = estados.Contains(FiltroStockArticuloEnum.StockBajo);
         bool conStock = estados.Contains(FiltroStockArticuloEnum.ConStock);
+        bool sinAviso = estados.Contains(FiltroStockArticuloEnum.SinAviso);
 
         return query.Where(a => !a.EsServicio && (
-            (sinStock && a.StockActual <= 0) ||
-            (stockBajo && a.StockActual > 0 && a.StockActual <= a.StockMinimo) ||
-            (conStock && a.StockActual > 0 && a.StockActual > a.StockMinimo)));
+            (sinAviso && !a.AvisaStockBajo) ||
+            (sinStock && a.AvisaStockBajo && a.StockActual <= 0) ||
+            (stockBajo && a.AvisaStockBajo && a.StockActual > 0 && a.StockActual <= a.StockMinimo) ||
+            (conStock && a.AvisaStockBajo && a.StockActual > 0 && a.StockActual > a.StockMinimo)));
     }
 }

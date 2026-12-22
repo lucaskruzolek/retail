@@ -111,12 +111,13 @@ public class EnumsTests
     }
 
     [Fact]
-    public void FiltroStockArticuloEnum_DebeContenerLosTresEstadosDisjuntosDeInventario()
+    public void FiltroStockArticuloEnum_DebeContenerLosCuatroEstadosDisjuntosDeInventario()
     {
         // Sin valor "Todos": no marcar ningún estado es no filtrar
         ((int)FiltroStockArticuloEnum.SinStock).Should().Be(1);
         ((int)FiltroStockArticuloEnum.StockBajo).Should().Be(2);
         ((int)FiltroStockArticuloEnum.ConStock).Should().Be(3);
-        Enum.GetValues<FiltroStockArticuloEnum>().Should().HaveCount(3);
+        ((int)FiltroStockArticuloEnum.SinAviso).Should().Be(4);
+        Enum.GetValues<FiltroStockArticuloEnum>().Should().HaveCount(4);
     }
 }

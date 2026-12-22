@@ -144,8 +144,70 @@ public class ArticulosViewModelTests : IDisposable
         _sut = new ArticulosViewModel(_inventarioService, _dialogService, _proveedorService);
     }
 
+    [Fact]
+    public async Task SilenciarAvisoStockSeleccionados_ConFilasMarcadas_CambiaSoloEsasYRecarga()
+    {
+        // Arrange
+        await _sut.CargarArticulosAsync();
+        _sut.Articulos[0].EstaSeleccionado = true;
+        _inventarioService.ClearReceivedCalls();
+
+        // Act
+        await _sut.SilenciarAvisoStockSeleccionadosCommand.ExecuteAsync(null);
+
+        // Assert
+        await _inventarioService.Received(1).CambiarAvisoStockBajoAsync(
+            Arg.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 1),
+            false,
+            Arg.Any<CancellationToken>());
+        await _inventarioService.Received(1).ListarArticulosPaginadosAsync(Arg.Any<ConsultaArticulosDto>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AlternarActivoSeleccionados_SegunLaVista_InactivaOReactivaLosMarcados(bool verInactivos)
+    {
+        // Arrange
+        _sut.VerInactivos = verInactivos;
+        await _sut.CargarArticulosAsync();
+        _sut.Articulos[0].EstaSeleccionado = true;
+
+        // Act
+        await _sut.AlternarActivoSeleccionadosCommand.ExecuteAsync(null);
+
+        // Assert
+        await _inventarioService.Received(1).CambiarEstadoActivoAsync(
+            Arg.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 1),
+            verInactivos,
+            Arg.Any<CancellationToken>());
+        await _inventarioService.Received().ListarArticulosPaginadosAsync(
+            Arg.Is<ConsultaArticulosDto>(c => c.SoloInactivos == verInactivos),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AlternarAvisoStock_DeUnaFila_PideLoContrarioDeComoEsta(bool avisaHoy)
+    {
+        // Act
+        await _sut.AlternarAvisoStockCommand.ExecuteAsync(_articulosEjemplo[0] with { AvisaStockBajo = avisaHoy });
+
+        // Assert
+        await _inventarioService.Received(1).CambiarAvisoStockBajoAsync(
+            Arg.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 1),
+            !avisaHoy,
+            Arg.Any<CancellationToken>());
+    }
+
     private static FiltroStockArticuloEnum EstadoDeStock(ArticuloDto articulo)
     {
+        if (!articulo.AvisaStockBajo)
+        {
+            return FiltroStockArticuloEnum.SinAviso;
+        }
+
         if (articulo.StockActual <= 0)
         {
             return FiltroStockArticuloEnum.SinStock;
@@ -196,7 +258,7 @@ public class ArticulosViewModelTests : IDisposable
         OpcionesDe(_sut.FiltroMarca).Should().HaveCount(3);
         OpcionesDe(_sut.FiltroDistribuidor).Should().HaveCount(3); // "Ninguno (o manual)" + 2 proveedores
         OpcionesDe(_sut.FiltroDistribuidor)[0].Id.Should().Be(ConsultaArticulosDto.IdProveedorManual);
-        OpcionesDe(_sut.FiltroEstadoStock).Should().HaveCount(3); // sin stock, stock bajo, con stock
+        OpcionesDe(_sut.FiltroEstadoStock).Should().HaveCount(4); // sin stock, stock bajo, con stock, sin aviso
     }
 
     [Fact]
@@ -398,6 +460,7 @@ public class ArticulosViewModelTests : IDisposable
             PorcentajeGanancia = 40m,
             StockActual = 5,
             StockMinimo = 2,
+            AvisaStockBajo = true,
             EsServicio = false
         };
 

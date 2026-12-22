@@ -45,6 +45,13 @@
                     <components:NavegadorSeccion SeccionId="inventario" />
                 </components:PageHeader.Navegacion>
                 <StackPanel Orientation="Horizontal">
+                    <!-- Artículos inactivos (RF-06): reemplazan a los activos en la grilla -->
+                    <ui:ToggleSwitch Content="Ver inactivos"
+                                     IsChecked="{Binding VerInactivos, Mode=TwoWay}"
+                                     Margin="0,0,16,0"
+                                     VerticalAlignment="Center"
+                                     ToolTip="Mostrar los artículos inactivos, para consultarlos o reactivarlos" />
+
                     <!-- Administrar rubros, categorías y marcas (solo Gerente y Encargado; sin atajo, D-27) -->
                     <Button Command="{Binding AdministrarClasificacionCommand}"
                             Style="{StaticResource KeycapButtonStyle}"
@@ -119,8 +126,8 @@
                             </StackPanel>
                         </Button>
 
-                        <!-- Más acciones (último: el menú abre alineado a su borde derecho). Todavía sin lógica: quedan
-                             deshabilitadas en el menú, con su tooltip, hasta implementar cada una -->
+                        <!-- Más acciones (último: el menú abre alineado a su borde derecho). Las que todavía no tienen lógica
+                             quedan deshabilitadas en el menú, con su tooltip, hasta implementar cada una -->
                         <ToggleButton Style="{StaticResource GhostNeutralToggleButtonStyle}"
                                 IsEnabled="{Binding TieneArticulosSeleccionados}"
                                 helpers:MenuDesplegableHelper.AbrirAlHacerClic="True"
@@ -142,7 +149,45 @@
                                       VerticalAlignment="Center" />
                             </StackPanel>
                             <ToggleButton.ContextMenu>
-                                <ContextMenu>
+                                <!-- El menú no está en el árbol visual de la vista: toma el ViewModel del botón que lo abre -->
+                                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <!-- Aviso de stock bajo (RF-08) -->
+                                    <MenuItem Header="No avisar stock bajo"
+                                              FontWeight="Normal"
+                                              Command="{Binding SilenciarAvisoStockSeleccionadosCommand}"
+                                              ToolTip="Los seleccionados dejan de aparecer como stock crítico; su stock se sigue contando">
+                                        <MenuItem.Icon>
+                                            <iconPacks:PackIconBoxIcons Kind="RegularBellSlash" Width="14" Height="14" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="Avisar stock bajo"
+                                              FontWeight="Normal"
+                                              Command="{Binding ActivarAvisoStockSeleccionadosCommand}"
+                                              ToolTip="Los seleccionados vuelven a avisar cuando llegan a su stock mínimo">
+                                        <MenuItem.Icon>
+                                            <iconPacks:PackIconBoxIcons Kind="RegularBell" Width="14" Height="14" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <!-- Inactivar o reactivar (RF-06), según lo que muestra la grilla -->
+                                    <MenuItem FontWeight="Normal"
+                                              Command="{Binding AlternarActivoSeleccionadosCommand}">
+                                        <MenuItem.Icon>
+                                            <iconPacks:PackIconBoxIcons Kind="RegularArchive" Width="14" Height="14" />
+                                        </MenuItem.Icon>
+                                        <MenuItem.Style>
+                                            <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                <Setter Property="Header" Value="Marcar como inactivos" />
+                                                <Setter Property="ToolTip" Value="Dejan de aparecer en el punto de venta y en el catálogo; se pueden reactivar" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding VerInactivos}" Value="True">
+                                                        <Setter Property="Header" Value="Reactivar" />
+                                                        <Setter Property="ToolTip" Value="Vuelven al punto de venta y al catálogo" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </MenuItem.Style>
+                                    </MenuItem>
+                                    <Separator />
                                     <MenuItem Header="Cambiar rubro"
                                               FontWeight="Normal"
                                               IsEnabled="False"
@@ -438,7 +483,8 @@
                                                                     VerticalAlignment="Center"
                                                                     ToolTip="Stock en o por debajo del mínimo"
                                                                     Visibility="Collapsed" />
-                                        <TextBlock Text="{Binding Articulo.StockActual}"
+                                        <TextBlock x:Name="TextoStock"
+                                                   Text="{Binding Articulo.StockActual}"
                                                    Style="{StaticResource TextBlockNumericCell}" />
                                     </StackPanel>
                                 </Grid>
@@ -448,6 +494,12 @@
                                         <!-- El ícono de advertencia reemplaza al punto: la alerta no depende solo del color -->
                                         <Setter TargetName="PuntoStock" Property="Visibility" Value="Collapsed" />
                                         <Setter TargetName="AvisoStock" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <!-- Sin aviso: solo la cantidad, atenuada y sin semáforo -->
+                                    <DataTrigger Binding="{Binding Articulo.AvisaStockBajo}" Value="False">
+                                        <Setter TargetName="PuntoStock" Property="Visibility" Value="Collapsed" />
+                                        <Setter TargetName="TextoStock" Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                        <Setter TargetName="PanelStock" Property="ToolTip" Value="Sin aviso de stock bajo" />
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Articulo.EsServicio}" Value="True">
                                         <Setter TargetName="BadgeServicio" Property="Visibility" Value="Visible" />
@@ -550,7 +602,46 @@
                                                 </MenuItem.Icon>
                                             </MenuItem>
 
+                                            <!-- Aviso de stock bajo (RF-08): el texto dice lo que hace; los servicios no llevan stock -->
+                                            <MenuItem Command="{Binding PlacementTarget.Tag.AlternarAvisoStockCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="{Binding PlacementTarget.DataContext.Articulo, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                                                <MenuItem.Icon>
+                                                    <iconPacks:PackIconBoxIcons Kind="RegularBell" Width="14" Height="14" />
+                                                </MenuItem.Icon>
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                        <Setter Property="Header" Value="No avisar stock bajo" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Articulo.AvisaStockBajo, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="False">
+                                                                <Setter Property="Header" Value="Avisar stock bajo" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Articulo.EsServicio, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
+
                                             <Separator />
+
+                                            <!-- Inactivar o reactivar (RF-06) -->
+                                            <MenuItem Command="{Binding PlacementTarget.Tag.AlternarActivoCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                      CommandParameter="{Binding PlacementTarget.DataContext.Articulo, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                                                <MenuItem.Icon>
+                                                    <iconPacks:PackIconBoxIcons Kind="RegularArchive" Width="14" Height="14" />
+                                                </MenuItem.Icon>
+                                                <MenuItem.Style>
+                                                    <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                                        <Setter Property="Header" Value="Marcar como inactivo" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding PlacementTarget.DataContext.Articulo.EstaActivo, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Value="False">
+                                                                <Setter Property="Header" Value="Reactivar" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </MenuItem.Style>
+                                            </MenuItem>
 
                                             <!-- Baja lógica (soft delete) -->
                                             <MenuItem Header="Dar de baja"

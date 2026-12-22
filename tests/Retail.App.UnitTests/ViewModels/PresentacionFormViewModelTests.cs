@@ -110,6 +110,19 @@ public class PresentacionFormViewModelTests
         _sut.MensajeError.Should().Contain(fragmentoMensaje);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Configurar_SegunElAvisoDelOrigen_OfreceSilenciarloSoloSiAvisa(bool origenAvisa)
+    {
+        // Act
+        _sut.Configurar(Origen() with { AvisaStockBajo = origenAvisa });
+
+        // Assert
+        _sut.OrigenAvisaStockBajo.Should().Be(origenAvisa);
+        _sut.ObtenerDto().SilenciarAvisoStockOrigen.Should().Be(origenAvisa);
+    }
+
     [Fact]
     public void ObtenerDto_DatosCargados_NormalizaTextoYMapeaCampos()
     {

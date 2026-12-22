@@ -72,6 +72,20 @@ public class Articulo : BaseEntity, IAggregateRoot
 
     public int StockMinimo { get; set; }
 
+    /// <summary>
+    /// Si el artículo participa de las alertas de stock mínimo (RF-08). En <c>false</c> el stock se sigue contando y
+    /// descontando igual, pero no genera avisos: por ejemplo, un pack que solo se compra para fraccionarlo o un artículo
+    /// que ya no se repone. Solo cambia con <see cref="CambiarAvisoStockBajo"/>.
+    /// </summary>
+    public bool AvisaStockBajo { get; private set; } = true;
+
+    /// <summary>
+    /// Si la tienda trabaja hoy con el artículo (RF-06). Uno inactivo no se ofrece en el punto de venta ni aparece en el
+    /// catálogo salvo que se pida, y no genera alertas de stock. A diferencia de la baja, conserva sus códigos, fuentes y
+    /// presentaciones, y se puede reactivar. Solo cambia con <see cref="CambiarEstadoActivo"/>.
+    /// </summary>
+    public bool EstaActivo { get; private set; } = true;
+
     public bool EsServicio { get; set; }
 
     /// <summary>
@@ -91,7 +105,7 @@ public class Articulo : BaseEntity, IAggregateRoot
 
     public ICollection<DetalleCompra> DetallesCompras { get; set; } = new List<DetalleCompra>();
 
-    public bool TieneStockBajo => !EsServicio && StockActual <= StockMinimo;
+    public bool TieneStockBajo => !EsServicio && EstaActivo && AvisaStockBajo && StockActual <= StockMinimo;
 
     public bool EsDerivado => IdArticuloOrigen.HasValue;
 
@@ -509,6 +523,18 @@ public class Articulo : BaseEntity, IAggregateRoot
         }
 
         ActualizarCostoYRecalcularPrecio(CalcularCostoPresentacion(costoOrigen, unidadesPorOrigen), redondeo);
+    }
+
+    /// <summary>Activa o desactiva las alertas de stock mínimo del artículo (RF-08), sin tocar su stock.</summary>
+    public void CambiarAvisoStockBajo(bool avisar)
+    {
+        AvisaStockBajo = avisar;
+    }
+
+    /// <summary>Marca el artículo como inactivo o lo reactiva (RF-06), sin tocar su stock ni sus precios.</summary>
+    public void CambiarEstadoActivo(bool activo)
+    {
+        EstaActivo = activo;
     }
 
     public void DescontarStock(int cantidad)

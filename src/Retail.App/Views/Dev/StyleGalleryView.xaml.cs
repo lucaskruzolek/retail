@@ -88,7 +88,8 @@ public partial class StyleGalleryView : UserControl
         [
             new OpcionFiltroColumna((int)FiltroStockArticuloEnum.SinStock, "Sin stock"),
             new OpcionFiltroColumna((int)FiltroStockArticuloEnum.StockBajo, "Stock bajo"),
-            new OpcionFiltroColumna((int)FiltroStockArticuloEnum.ConStock, "Con stock")
+            new OpcionFiltroColumna((int)FiltroStockArticuloEnum.ConStock, "Con stock"),
+            new OpcionFiltroColumna((int)FiltroStockArticuloEnum.SinAviso, "Sin aviso")
         ]);
         FiltroStock.EstaAbierto = true;
         FiltroStock.Grupos[0].Opciones[1].Seleccionada = true;

@@ -561,12 +561,16 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
     [InlineData(FiltroStockArticuloEnum.SinStock, "Sin stock")]
     [InlineData(FiltroStockArticuloEnum.StockBajo, "Stock bajo")]
     [InlineData(FiltroStockArticuloEnum.ConStock, "Con stock")]
+    [InlineData(FiltroStockArticuloEnum.SinAviso, "Pack sin aviso")]
     public async Task ObtenerArticulosPaginadosAsync_UnEstadoDeStock_DevuelveSoloSuProductoYNuncaElServicio(
         FiltroStockArticuloEnum estado,
         string descripcionEsperada)
     {
         // Arrange
+        var packSinAviso = CrearArticulo("Pack sin aviso", stock: 0, stockMinimo: 5);
+        packSinAviso.CambiarAvisoStockBajo(false);
         _context.Articulos.AddRange(
+            packSinAviso,
             CrearArticulo("Sin stock", stock: 0, stockMinimo: 5),
             CrearArticulo("Stock bajo", stock: 2, stockMinimo: 5),
             CrearArticulo("Con stock", stock: 20, stockMinimo: 5),
@@ -580,6 +584,34 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
         // Assert
         resultado.Items.Should().ContainSingle().Which.Descripcion.Should().Be(descripcionEsperada);
         resultado.TotalRegistros.Should().Be(1);
+        resultado.TotalAlertasStock.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ArticuloInactivo_NoSeOfreceEnVentaNiEnElCatalogo_YSoloApareceAlPedirInactivos()
+    {
+        // Arrange
+        var inactivo = CrearArticulo("Lapicera inactiva", codigoBarras: "111", stock: 0, stockMinimo: 5);
+        inactivo.ReemplazarCodigosAdicionales(["222"]);
+        inactivo.CambiarEstadoActivo(false);
+        _context.Articulos.AddRange(inactivo, CrearArticulo("Lapicera activa", codigoBarras: "333", stock: 20));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var catalogo = await _sut.ObtenerArticulosPaginadosAsync(new ConsultaArticulosDto());
+        var inactivos = await _sut.ObtenerArticulosPaginadosAsync(new ConsultaArticulosDto { SoloInactivos = true });
+        var busqueda = await _sut.BuscarParaVentaAsync("Lapicera", 10);
+
+        // Assert
+        catalogo.Items.Should().ContainSingle().Which.Descripcion.Should().Be("Lapicera activa");
+        catalogo.TotalArticulos.Should().Be(1);
+        catalogo.TotalAlertasStock.Should().Be(0);
+        inactivos.Items.Should().ContainSingle().Which.EstaActivo.Should().BeFalse();
+        busqueda.Should().ContainSingle().Which.Descripcion.Should().Be("Lapicera activa");
+        (await _sut.ObtenerParaVentaPorCodigoBarrasAsync("111")).Should().BeNull();
+        (await _sut.ObtenerParaVentaPorCodigoBarrasAsync("222")).Should().BeNull();
+        (await _sut.ObtenerParaVentaPorCodigoBarrasAsync("333")).Should().NotBeNull();
     }
 
     [Fact]

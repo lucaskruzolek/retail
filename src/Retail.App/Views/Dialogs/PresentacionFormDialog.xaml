@@ -7,7 +7,7 @@
                   xmlns:helpers="clr-namespace:Retail.App.Helpers"
                   Title="Nueva Presentación de Venta"
                   Width="540"
-                  Height="664"
+                  Height="694"
                   MinWidth="500"
                   MinHeight="584"
                   WindowStartupLocation="CenterOwner"
@@ -146,6 +146,13 @@
                                    Style="{StaticResource TextBlockCaption}"
                                    TextWrapping="Wrap"
                                    Margin="0,12,0,0" />
+
+                        <!-- Aviso de stock del origen (RF-08): oculto si el origen ya no avisa -->
+                        <CheckBox Content="No avisar más el stock bajo del artículo de origen"
+                                  IsChecked="{Binding SilenciarAvisoStockOrigen, Mode=TwoWay}"
+                                  Visibility="{Binding OrigenAvisaStockBajo, Converter={StaticResource BoolToVisConverter}}"
+                                  ToolTip="El origen deja de aparecer como stock crítico al quedar en cero; el aviso pasa a ser el de esta presentación"
+                                  Margin="0,8,0,0" />
                     </StackPanel>
                 </Border>
 

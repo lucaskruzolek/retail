@@ -63,7 +63,7 @@ public class PedidoQueryService : IPedidoQueryService
         var articulos = await _context.Articulos
             .AsNoTracking()
             .Where(a => idsArticulos.Contains(a.Id))
-            .Select(a => new { a.Id, a.StockActual, a.StockMinimo, a.IdCatalogoProveedor })
+            .Select(a => new { a.Id, a.StockActual, a.StockMinimo, AvisaStockBajo = a.EstaActivo && a.AvisaStockBajo, a.IdCatalogoProveedor })
             .ToDictionaryAsync(a => a.Id, cancellationToken);
 
         // Todas las fuentes de los artículos del lote en una sola consulta (Track 4.3, K1): el combo del modal cambia de
@@ -162,6 +162,7 @@ public class PedidoQueryService : IPedidoQueryService
                 IdArticulo = idArticulo,
                 StockActual = stock.StockActual,
                 StockMinimo = stock.StockMinimo,
+                AvisaStockBajo = stock.AvisaStockBajo,
                 CantidadEnBorrador = porDefecto.CantidadEnBorrador,
                 Fuentes = opciones
             });

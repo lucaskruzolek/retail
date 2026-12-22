@@ -119,6 +119,10 @@ public partial class ArticuloFormViewModel : ObservableObject
     [ObservableProperty]
     private int _stockMinimo = 5;
 
+    /// <summary>Si el artículo participa de las alertas de stock mínimo (RF-08).</summary>
+    [ObservableProperty]
+    private bool _avisaStockBajo = true;
+
     /// <summary>
     /// Elegir Servicio no borra el stock cargado: así, volver a Producto no lo pierde ni muestra un ajuste que nadie
     /// hizo. Al guardar un servicio, el DTO envía 0 y el dominio lo fuerza.
@@ -443,6 +447,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         EstaAjustandoStock = false;
         NotificarAjusteStock();
         StockMinimo = 5;
+        AvisaStockBajo = true;
         EsServicio = false;
         EsDerivado = false;
         UnidadesPorOrigen = null;
@@ -492,6 +497,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         EstaAjustandoStock = false;
         NotificarAjusteStock();
         StockMinimo = articulo.StockMinimo;
+        AvisaStockBajo = articulo.AvisaStockBajo;
         EsServicio = articulo.EsServicio;
         EsDerivado = articulo.EsDerivado;
         UnidadesPorOrigen = articulo.UnidadesPorOrigen;
@@ -736,6 +742,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         PorcentajeGanancia = EsServicio ? 0m : PorcentajeGanancia,
         StockActual = EsServicio ? 0 : StockActual,
         StockMinimo = EsServicio ? 0 : StockMinimo,
+        AvisaStockBajo = AvisaStockBajo,
         EsServicio = EsServicio,
         PrecioVenta = EsServicio ? PrecioManual : null,
         TratamientoIva = TratamientoIva
@@ -755,6 +762,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         PorcentajeGanancia = EsServicio ? 0m : PorcentajeGanancia,
         StockActual = EsServicio ? 0 : StockActual,
         StockMinimo = EsServicio ? 0 : StockMinimo,
+        AvisaStockBajo = AvisaStockBajo,
         EsServicio = EsServicio,
         PrecioVenta = EsServicio ? PrecioManual : null
     };

@@ -156,6 +156,7 @@ public class ArticuloValidatorTests
             PorcentajeGanancia = 20m,
             StockActual = 10,
             StockMinimo = 2,
+            AvisaStockBajo = true,
             EsServicio = false
         };
 
@@ -355,6 +356,7 @@ public class ArticuloValidatorTests
             PorcentajeGanancia = 50m,
             StockActual = 0,
             StockMinimo = 1,
+            AvisaStockBajo = true,
             EsServicio = false,
             IdsFuentes = [25],
             IdCatalogoProveedor = 26
@@ -410,6 +412,7 @@ public class ArticuloValidatorTests
             PorcentajeGanancia = 50m,
             StockActual = 0,
             StockMinimo = 0,
+            AvisaStockBajo = true,
             EsServicio = esServicio,
             PrecioVenta = esServicio ? 100m : null,
             IdsFuentes = idsFuentes
@@ -513,6 +516,7 @@ public class ArticuloValidatorTests
             PorcentajeGanancia = 0m,
             StockActual = 0,
             StockMinimo = 0,
+            AvisaStockBajo = true,
             EsServicio = true,
             PrecioVenta = precio
         };

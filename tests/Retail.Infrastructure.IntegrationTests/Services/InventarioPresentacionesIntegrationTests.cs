@@ -97,6 +97,41 @@ public class InventarioPresentacionesIntegrationTests : IAsyncLifetime, IDisposa
     }
 
     [Fact]
+    public async Task CambiosEnLote_AvisoYEstadoActivo_PersistenYSeRevierten()
+    {
+        // Arrange
+        var origen = await GuardarOrigenAsync(stock: 5);
+        _context.ChangeTracker.Clear();
+        var presentacion = await _sut.CrearPresentacionAsync(new CrearPresentacionDto
+        {
+            IdArticuloOrigen = origen.Id,
+            UnidadesPorOrigen = 100,
+            Descripcion = "Sobre manila (unidad)",
+            PorcentajeGanancia = 50m,
+            StockMinimo = 10,
+            SilenciarAvisoStockOrigen = true
+        });
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var trasCrear = await _context.Articulos.AsNoTracking().SingleAsync(a => a.Id == origen.Id);
+        await _sut.CambiarAvisoStockBajoAsync([origen.Id, presentacion.IdArticulo], avisar: true);
+        await _sut.CambiarEstadoActivoAsync([origen.Id, presentacion.IdArticulo], activo: false);
+        _context.ChangeTracker.Clear();
+        var inactivos = await _context.Articulos.AsNoTracking().ToListAsync();
+        await _sut.CambiarEstadoActivoAsync([presentacion.IdArticulo], activo: true);
+        _context.ChangeTracker.Clear();
+        var final = await _context.Articulos.AsNoTracking().ToDictionaryAsync(a => a.Id);
+
+        // Assert
+        trasCrear.AvisaStockBajo.Should().BeFalse();
+        inactivos.Should().HaveCount(2).And.OnlyContain(a => a.AvisaStockBajo && !a.EstaActivo);
+        final[origen.Id].EstaActivo.Should().BeFalse();
+        final[origen.Id].StockActual.Should().Be(5);
+        final[presentacion.IdArticulo].EstaActivo.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task BajaArticuloAsync_OrigenConPresentacionActiva_SeRechazaHastaDarDeBajaLaPresentacion()
     {
         // Arrange

@@ -228,6 +228,7 @@ public class FuentesMultiplesIntegrationTests : IAsyncLifetime, IDisposable
             PorcentajeGanancia = articulo.PorcentajeGanancia,
             StockActual = articulo.StockActual,
             StockMinimo = articulo.StockMinimo,
+            AvisaStockBajo = true,
             EsServicio = articulo.EsServicio,
             IdsFuentes = idsFuentes,
             IdCatalogoProveedor = idPrincipal

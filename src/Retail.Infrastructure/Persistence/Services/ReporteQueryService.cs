@@ -362,7 +362,7 @@ public class ReporteQueryService : IReporteQueryService
             .Select(g => new
             {
                 Considerados = g.Count(),
-                BajoMinimo = g.Sum(a => a.StockActual <= a.StockMinimo ? 1 : 0),
+                BajoMinimo = g.Sum(a => a.EstaActivo && a.AvisaStockBajo && a.StockActual <= a.StockMinimo ? 1 : 0),
                 Costo = g.Sum(a => a.StockActual * a.CostoReposicion),
                 Venta = g.Sum(a => a.StockActual * a.PrecioVenta)
             })
@@ -380,7 +380,7 @@ public class ReporteQueryService : IReporteQueryService
         ArgumentNullException.ThrowIfNull(filtro);
 
         var filas = await ArticulosFisicos(filtro)
-            .Where(a => a.StockActual <= a.StockMinimo)
+            .Where(a => a.EstaActivo && a.AvisaStockBajo && a.StockActual <= a.StockMinimo)
             .OrderByDescending(a => a.StockMinimo - a.StockActual)
             .ThenBy(a => a.Descripcion)
             .Select(a => new
