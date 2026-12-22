@@ -172,7 +172,8 @@ public class ImportacionPlanillaRendimientoTests : IAsyncLifetime, IDisposable
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
             new CrearItemCatalogoValidator(),
-            ConfiguracionComercialDePrueba.ConRedondeoEntero());
+            ConfiguracionComercialDePrueba.ConRedondeoEntero(),
+            new DiccionariosClasificacionQueryService(medido));
 
         _comandos.Reiniciar();
         _guardado.Reiniciar();

@@ -56,7 +56,8 @@ public class ImportacionPlanillaIntegrationTests : IAsyncLifetime, IDisposable
             new IncorporarCatalogoArticulosValidator(),
             new ConsultaCatalogoProveedorValidator(),
             new CrearItemCatalogoValidator(),
-            ConfiguracionComercialDePrueba.ConRedondeoEntero());
+            ConfiguracionComercialDePrueba.ConRedondeoEntero(),
+            new DiccionariosClasificacionQueryService(_context));
     }
 
     public async Task DisposeAsync()

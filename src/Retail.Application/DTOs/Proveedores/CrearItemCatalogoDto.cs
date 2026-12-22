@@ -10,7 +10,5 @@ public record class CrearItemCatalogoDto
     public required string Descripcion { get; init; }
     public required decimal CostoReposicion { get; init; }
     public string? CodigoBarras { get; init; }
-    public string? RubroProveedor { get; init; }
-    public string? CategoriaProveedor { get; init; }
     public string? MarcaProveedor { get; init; }
 }

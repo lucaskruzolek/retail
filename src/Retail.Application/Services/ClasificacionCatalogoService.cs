@@ -110,13 +110,9 @@ public class ClasificacionCatalogoService : IClasificacionCatalogoService
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    var marca = MotorDeClasificacion.SugerirMarca(items[i], diccionarios, sinTraducir);
-                    var categoria = MotorDeClasificacion.ClasificarCategoria(items[i], diccionarios, sinTraducir).Sugerencia;
-
-                    // Pasiva (M-73): lo que ninguna regla resuelve queda fechado y sin categoría (M-74).
-                    catalogos[i].RegistrarClasificacionSugerida(categoria?.Id, marca?.Id);
-                    conCategoria += categoria is null ? 0 : 1;
-                    conMarca += marca is null ? 0 : 1;
+                    var sugerido = MotorDeClasificacion.RegistrarSugerencia(catalogos[i], items[i], diccionarios, sinTraducir);
+                    conCategoria += sugerido.ConCategoria ? 1 : 0;
+                    conMarca += sugerido.ConMarca ? 1 : 0;
                 }
             }
         }
