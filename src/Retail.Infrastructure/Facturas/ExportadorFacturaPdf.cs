@@ -159,7 +159,6 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
         {
             tabla.ColumnsDefinition(c =>
             {
-                c.ConstantColumn(60);
                 c.RelativeColumn();
                 c.ConstantColumn(38);
                 c.ConstantColumn(80);
@@ -174,7 +173,6 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
 
             tabla.Header(encabezado =>
             {
-                encabezado.Cell().Element(CeldaEncabezado).Text("Código").Bold();
                 encabezado.Cell().Element(CeldaEncabezado).Text("Descripción").Bold();
                 encabezado.Cell().Element(CeldaEncabezado).AlignRight().Text("Cant.").Bold();
                 encabezado.Cell().Element(CeldaEncabezado).AlignRight().Text("P. unitario").Bold();
@@ -189,7 +187,6 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
 
             foreach (var renglon in contenido.Renglones)
             {
-                tabla.Cell().Element(CeldaCuerpo).Text(renglon.Codigo);
                 tabla.Cell().Element(CeldaCuerpo).Text(renglon.Descripcion);
                 tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.Cantidad);
                 tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.PrecioUnitario);

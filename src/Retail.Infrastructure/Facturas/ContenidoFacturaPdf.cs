@@ -142,7 +142,6 @@ internal sealed record ContenidoFacturaPdf(
 
         foreach (var renglon in Renglones)
         {
-            yield return renglon.Codigo;
             yield return renglon.Descripcion;
             yield return renglon.Cantidad;
             yield return renglon.PrecioUnitario;
@@ -219,7 +218,6 @@ internal sealed record ContenidoFacturaPdf(
     private static RenglonFacturaPdf CrearRenglon(RenglonFacturaDto renglon, bool discriminaIva)
     {
         return new RenglonFacturaPdf(
-            Codigo: renglon.Codigo ?? string.Empty,
             Descripcion: renglon.Descripcion,
             Cantidad: renglon.Cantidad.ToString(Cultura),
             PrecioUnitario: Importe(discriminaIva ? renglon.PrecioUnitarioSinIva : renglon.PrecioUnitario),

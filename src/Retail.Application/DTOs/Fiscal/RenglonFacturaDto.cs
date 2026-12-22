@@ -9,8 +9,6 @@ namespace Retail.Application.DTOs.Fiscal;
 /// </summary>
 public record class RenglonFacturaDto
 {
-    public string? Codigo { get; init; }
-
     public required string Descripcion { get; init; }
 
     public required int Cantidad { get; init; }
