@@ -1,6 +1,7 @@
 using Retail.Domain.Common;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -48,7 +49,18 @@ public class Venta : BaseEntity, IAggregateRoot
 
     public decimal Subtotal { get; private set; }
 
+    public TipoDescuentoEnum? TipoDescuento { get; private set; }
+
+    public decimal? ValorDescuento { get; private set; }
+
+    /// <summary>Importe del descuento general, ya calculado sobre el <see cref="Subtotal"/> (DC-03, DC-09).</summary>
     public decimal Descuento { get; private set; }
+
+    /// <summary>Suma de los descuentos de las líneas (DC-12).</summary>
+    public decimal DescuentoItems { get; private set; }
+
+    /// <summary>Descuento general, o <c>null</c>.</summary>
+    public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
 
     public decimal Total { get; private set; }
 
@@ -125,7 +137,13 @@ public class Venta : BaseEntity, IAggregateRoot
     /// no mezcla precios ni costos distintos. El tratamiento de IVA también es una foto (FE-07) y es obligatorio, para
     /// que ningún llamador lo olvide.
     /// </summary>
-    public void AgregarItem(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario, TratamientoIvaEnum tratamientoIva)
+    public void AgregarItem(
+        int idArticulo,
+        int cantidad,
+        decimal precioUnitario,
+        decimal costoUnitario,
+        TratamientoIvaEnum tratamientoIva,
+        DescuentoComercial? descuento = null)
     {
         var existente = _detalles.FirstOrDefault(d => d.IdArticulo == idArticulo);
         if (existente != null)
@@ -145,29 +163,29 @@ public class Venta : BaseEntity, IAggregateRoot
                 throw new DomainException($"El artículo ID {idArticulo} ya figura en la venta con otro tratamiento de IVA.");
             }
 
+            if (existente.DescuentoComercial != descuento)
+            {
+                throw new DomainException($"El artículo ID {idArticulo} ya figura en la venta con otro descuento.");
+            }
+
             existente.SumarCantidad(cantidad);
         }
         else
         {
-            _detalles.Add(new DetalleVenta(idArticulo, cantidad, precioUnitario, costoUnitario, tratamientoIva));
+            _detalles.Add(new DetalleVenta(idArticulo, cantidad, precioUnitario, costoUnitario, tratamientoIva, descuento));
         }
 
         RecalcularTotales();
     }
 
-    public void AplicarDescuento(decimal monto)
+    /// <summary>
+    /// Fija o quita (<c>null</c>) el descuento general. Su importe se recalcula con cada cambio de los ítems y se topa
+    /// en el subtotal (DC-05).
+    /// </summary>
+    public void AplicarDescuento(DescuentoComercial? descuento)
     {
-        if (monto < 0m)
-        {
-            throw new DomainException("El descuento no puede ser negativo.");
-        }
-
-        if (monto > Subtotal)
-        {
-            throw new DomainException($"El descuento ({monto:C}) no puede superar el subtotal de la venta ({Subtotal:C}).");
-        }
-
-        Descuento = monto;
+        TipoDescuento = descuento?.Tipo;
+        ValorDescuento = descuento?.Valor;
         RecalcularTotales();
     }
 
@@ -208,6 +226,8 @@ public class Venta : BaseEntity, IAggregateRoot
     private void RecalcularTotales()
     {
         Subtotal = _detalles.Sum(d => d.SubtotalItem);
+        DescuentoItems = _detalles.Sum(d => d.MontoDescuento);
+        Descuento = DescuentoComercial?.CalcularSobre(Subtotal) ?? 0m;
         Total = Subtotal - Descuento;
     }
 }

@@ -5,6 +5,7 @@ using Retail.App.ViewModels.Terminales;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
@@ -409,7 +410,7 @@ internal static class DatosDeMuestra
             ClienteNombre = null,
             EstaVigente = vigente,
             FechaVencimiento = new DateOnly(2026, 11, 29),
-            Descuento = 500m,
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 500m),
             Renglones = renglones,
             Discrepancias = discrepancias,
             Faltantes = faltantes,

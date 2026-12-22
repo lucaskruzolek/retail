@@ -151,6 +151,11 @@ internal sealed record ContenidoFacturaPdf(
                 yield return renglon.Alicuota;
             }
 
+            if (renglon.Bonificacion is not null)
+            {
+                yield return renglon.Bonificacion;
+            }
+
             yield return renglon.Importe;
         }
 
@@ -222,6 +227,9 @@ internal sealed record ContenidoFacturaPdf(
             Cantidad: renglon.Cantidad.ToString(Cultura),
             PrecioUnitario: Importe(discriminaIva ? renglon.PrecioUnitarioSinIva : renglon.PrecioUnitario),
             Alicuota: discriminaIva ? Porcentaje(renglon) : null,
+            Bonificacion: renglon.Bonificacion > 0m
+                ? "-" + Importe(discriminaIva ? renglon.BonificacionSinIva : renglon.Bonificacion)
+                : null,
             Importe: Importe(discriminaIva ? renglon.ImporteSinIva : renglon.Importe));
     }
 

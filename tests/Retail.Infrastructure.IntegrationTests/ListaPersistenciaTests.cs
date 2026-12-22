@@ -46,7 +46,7 @@ public class ListaPersistenciaTests : ListasPruebaBase
         await SembrarListaAsync("Lista Música", (articulo, 1));
 
         var (repositorio, unidadDeTrabajo) = NuevoRepositorioDeListas(Contexto);
-        await repositorio.AddAsync(ListaArticulos.Crear("LISTA MUSICA", IdUsuario, [(articulo.Id, 1)]));
+        await repositorio.AddAsync(ListaArticulos.Crear("LISTA MUSICA", IdUsuario, [new RenglonAListar(articulo.Id, 1)]));
 
         // Act
         var act = () => unidadDeTrabajo.SaveChangesAsync();
@@ -65,7 +65,7 @@ public class ListaPersistenciaTests : ListasPruebaBase
         await Contexto.SaveChangesAsync();
 
         var (repositorio, unidadDeTrabajo) = NuevoRepositorioDeListas(Contexto);
-        await repositorio.AddAsync(ListaArticulos.Crear("Lista Música", IdUsuario, [(articulo.Id, 1)]));
+        await repositorio.AddAsync(ListaArticulos.Crear("Lista Música", IdUsuario, [new RenglonAListar(articulo.Id, 1)]));
 
         // Act
         var act = () => unidadDeTrabajo.SaveChangesAsync();

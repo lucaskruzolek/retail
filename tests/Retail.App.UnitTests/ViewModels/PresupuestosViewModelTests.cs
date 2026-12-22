@@ -548,7 +548,6 @@ public class PresupuestosViewModelTests : IDisposable
             IdPresupuesto = IdPresupuesto,
             EstaVigente = true,
             FechaVencimiento = new DateOnly(2026, 11, 29),
-            Descuento = 0m,
             Renglones = [],
             Discrepancias = [],
             Faltantes = [],

@@ -2,9 +2,11 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
+using Retail.App.ViewModels.Comun;
 using Retail.App.ViewModels.Ventas;
 using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Interfaces.Services;
 
@@ -69,6 +71,21 @@ public class VentaDialogService : IVentaDialogService
         }
 
         return Task.FromResult(clienteActual);
+    }
+
+    public ResultadoDescuento? MostrarDescuento(string titulo, decimal importe, DescuentoDto? actual)
+    {
+        var viewModel = new DescuentoDialogViewModel(titulo, importe, actual);
+        // Puede abrirse desde otro modal (el editor de presupuestos o de listas): el dueño es la ventana activa.
+        var dialog = new DescuentoDialog(viewModel)
+        {
+            Owner = System.Windows.Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                ?? System.Windows.Application.Current?.MainWindow
+        };
+
+        dialog.ShowDialog();
+
+        return viewModel.Resultado;
     }
 
     public bool Confirmar(string titulo, string mensaje)

@@ -1,6 +1,7 @@
 using Retail.Domain.Common;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -51,7 +52,18 @@ public class Presupuesto : BaseEntity, IAggregateRoot
 
     public decimal Subtotal { get; private set; }
 
+    public TipoDescuentoEnum? TipoDescuento { get; private set; }
+
+    public decimal? ValorDescuento { get; private set; }
+
+    /// <summary>Importe del descuento general, ya calculado sobre el <see cref="Subtotal"/> (DC-03, DC-09).</summary>
     public decimal Descuento { get; private set; }
+
+    /// <summary>Suma de los descuentos de las líneas (DC-12).</summary>
+    public decimal DescuentoItems { get; private set; }
+
+    /// <summary>Descuento general, o <c>null</c>.</summary>
+    public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
 
     public decimal Total { get; private set; }
 
@@ -79,7 +91,7 @@ public class Presupuesto : BaseEntity, IAggregateRoot
     /// <param name="idCliente">Cliente, o <c>null</c> para Consumidor Final.</param>
     /// <param name="titulo">Nota interna opcional; vacío o en blanco equivale a sin título.</param>
     /// <param name="renglones">Renglones a presupuestar; al menos uno.</param>
-    /// <param name="descuento">Descuento total, entre 0 y el subtotal.</param>
+    /// <param name="descuento">Descuento general (porcentaje o monto), o <c>null</c>; se topa en el subtotal (DC-05).</param>
     /// <param name="vigenciaDias">Días de validez, entre <see cref="VigenciaMinimaDias"/> y <see cref="VigenciaMaximaDias"/>.</param>
     /// <param name="hoy">
     /// Fecha calendario local de hoy. El dominio no lee el reloj para la vigencia (PS-09): la capa de aplicación
@@ -91,7 +103,7 @@ public class Presupuesto : BaseEntity, IAggregateRoot
         int? idCliente,
         string? titulo,
         IReadOnlyList<RenglonAPresupuestar> renglones,
-        decimal descuento,
+        DescuentoComercial? descuento,
         int vigenciaDias,
         DateOnly hoy,
         int? idPresupuestoReemplazado = null)
@@ -143,14 +155,12 @@ public class Presupuesto : BaseEntity, IAggregateRoot
         }
 
         var subtotal = ReglasMonetarias.Redondear(presupuesto._detalles.Sum(d => d.SubtotalItem));
-        if (descuento < 0m || descuento > subtotal)
-        {
-            throw new DomainException("El descuento del presupuesto debe estar entre cero y el subtotal.");
-        }
-
         presupuesto.Subtotal = subtotal;
-        presupuesto.Descuento = descuento;
-        presupuesto.Total = subtotal - descuento;
+        presupuesto.TipoDescuento = descuento?.Tipo;
+        presupuesto.ValorDescuento = descuento?.Valor;
+        presupuesto.Descuento = descuento?.CalcularSobre(subtotal) ?? 0m;
+        presupuesto.DescuentoItems = presupuesto._detalles.Sum(d => d.MontoDescuento);
+        presupuesto.Total = subtotal - presupuesto.Descuento;
 
         return presupuesto;
     }
@@ -295,13 +305,18 @@ public class Presupuesto : BaseEntity, IAggregateRoot
         var existente = _detalles.FirstOrDefault(d => d.IdArticulo == renglon.IdArticulo);
         if (existente is null)
         {
-            _detalles.Add(new DetallePresupuesto(renglon.IdArticulo, descripcion, renglon.Cantidad, renglon.PrecioUnitario));
+            _detalles.Add(new DetallePresupuesto(renglon.IdArticulo, descripcion, renglon.Cantidad, renglon.PrecioUnitario, renglon.Descuento));
             return;
         }
 
         if (existente.PrecioUnitarioPactado != renglon.PrecioUnitario)
         {
             throw new DomainException($"El artículo ID {renglon.IdArticulo} figura en el presupuesto con precios unitarios distintos.");
+        }
+
+        if (existente.DescuentoComercial != renglon.Descuento)
+        {
+            throw new DomainException($"El artículo ID {renglon.IdArticulo} figura en el presupuesto con descuentos distintos.");
         }
 
         existente.SumarCantidad(renglon.Cantidad);

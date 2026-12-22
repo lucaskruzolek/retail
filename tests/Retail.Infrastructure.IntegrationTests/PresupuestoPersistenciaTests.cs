@@ -13,6 +13,7 @@ using Retail.Application.Validators.Ventas;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 using Retail.Infrastructure.IntegrationTests.TestData;
 using Retail.Infrastructure.Persistence.Context;
 using Retail.Infrastructure.Persistence.Repositories;
@@ -54,7 +55,7 @@ public class PresupuestoPersistenciaTests : PedidosPruebaBase
                 new RenglonAPresupuestar(cuaderno.Id, cuaderno.Descripcion, 2, 1200m),
                 new RenglonAPresupuestar(lapiz.Id, lapiz.Descripcion, 10, 250m)
             ],
-            descuento: 100m,
+            descuento: DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 100m),
             vigenciaDias: 15,
             hoy);
         Contexto.Presupuestos.Add(emitido);
@@ -357,7 +358,7 @@ public class PresupuestoPersistenciaTests : PedidosPruebaBase
             idCliente: null,
             titulo: null,
             [new RenglonAPresupuestar(articulo.Id, articulo.Descripcion, cantidad, precioPactado)],
-            descuento: 0m,
+            descuento: null,
             vigenciaDias: 15,
             hoy: DateOnly.FromDateTime(DateTime.Now));
         Contexto.Presupuestos.Add(presupuesto);
@@ -393,7 +394,7 @@ public class PresupuestoPersistenciaTests : PedidosPruebaBase
             idCliente: null,
             titulo: null,
             [new RenglonAPresupuestar(articulo.Id, articulo.Descripcion, 1, 1500m)],
-            descuento: 0m,
+            descuento: null,
             vigenciaDias: 15,
             hoy: DateOnly.FromDateTime(DateTime.Now),
             idPresupuestoReemplazado: idReemplazado);

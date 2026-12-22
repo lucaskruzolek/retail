@@ -71,7 +71,8 @@ public class ListaService : IListaService
             var lista = ListaArticulos.Crear(
                 dto.Nombre,
                 dto.IdUsuario,
-                dto.Renglones.Select(r => (r.IdArticulo, r.Cantidad)));
+                dto.Renglones.Select(AListar),
+                dto.Descuento?.ADominio());
 
             await _listaRepository.AddAsync(lista, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -120,7 +121,8 @@ public class ListaService : IListaService
                 cancellationToken);
 
             lista.Renombrar(dto.Nombre);
-            lista.ReemplazarRenglones(dto.Renglones.Select(r => (r.IdArticulo, r.Cantidad)));
+            lista.ReemplazarRenglones(dto.Renglones.Select(AListar));
+            lista.AplicarDescuento(dto.Descuento?.ADominio());
 
             // El row_version vive en la lista: UpdateAsync la marca como modificada para que SaveChanges lo verifique.
             await _listaRepository.UpdateAsync(lista, cancellationToken);
@@ -210,6 +212,7 @@ public class ListaService : IListaService
                 CodigoBarras = disponible.CodigoBarras,
                 Descripcion = renglon.Descripcion,
                 Cantidad = renglon.Cantidad,
+                Descuento = renglon.Descuento,
                 PrecioActual = disponible.PrecioVenta,
                 EsServicio = disponible.EsServicio,
                 StockActual = disponible.StockActual
@@ -225,6 +228,7 @@ public class ListaService : IListaService
         {
             IdLista = lista.IdLista,
             Nombre = lista.Nombre,
+            Descuento = lista.Descuento,
             FechaModificacion = lista.FechaModificacion,
             Renglones = renglones,
             Faltantes = faltantes,
@@ -246,6 +250,11 @@ public class ListaService : IListaService
         var lista = await ObtenerExistenteAsync(idLista, cancellationToken);
 
         await _exportadorPdf.ExportarAsync(lista, ObtenerHoy(), destino, cancellationToken);
+    }
+
+    private static RenglonAListar AListar(RenglonListaEntradaDto renglon)
+    {
+        return new RenglonAListar(renglon.IdArticulo, renglon.Cantidad, renglon.Descuento?.ADominio());
     }
 
     /// <summary>

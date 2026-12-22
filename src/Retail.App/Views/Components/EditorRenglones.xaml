@@ -220,15 +220,35 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <DataGridTextColumn Header="Subtotal"
-                                            HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
-                                            Binding="{Binding Subtotal, StringFormat=C0}"
-                                            ElementStyle="{StaticResource CeldaImporteStyle}"
-                                            Width="112" />
+                        <!-- Con descuento (RF-38): el importe original tachado y la etiqueta, sobre el neto -->
+                        <DataGridTemplateColumn Header="Subtotal"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                Width="120">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal"
+                                                    HorizontalAlignment="Right"
+                                                    Visibility="{Binding TieneDescuento, Converter={StaticResource BoolToVisConverter}}">
+                                            <TextBlock Text="{Binding ImporteBruto, StringFormat=C0}"
+                                                       Style="{StaticResource CeldaPrecioAnteriorStyle}"
+                                                       Margin="0,0,4,0" />
+                                            <TextBlock Text="{Binding TextoDescuento}"
+                                                       FontSize="{StaticResource FontSizeXs}"
+                                                       FontWeight="SemiBold"
+                                                       LineHeight="13"
+                                                       LineStackingStrategy="BlockLineHeight"
+                                                       Foreground="{DynamicResource SuccessForegroundBrush}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Subtotal, StringFormat=C0}" Style="{StaticResource CeldaImporteStyle}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
                         <!-- Quitar: si el anfitrión exige al menos un renglón, el tooltip explica también el botón deshabilitado -->
                         <DataGridTemplateColumn Header=""
-                                                Width="36"
+                                                Width="68"
                                                 CanUserResize="False"
                                                 CanUserSort="False">
                             <!-- Columna de acción de la galería: angosta y sin relleno -->
@@ -239,15 +259,24 @@
                             </DataGridTemplateColumn.CellStyle>
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.QuitarRenglonCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                            CommandParameter="{Binding}"
-                                            Style="{StaticResource IconDangerButtonStyle}"
-                                            ToolTip="{Binding DataContext.TextoQuitarRenglon, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                            ToolTipService.ShowOnDisabled="True"
-                                            AutomationProperties.Name="Quitar artículo"
-                                            HorizontalAlignment="Center">
-                                        <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="14" Height="14" />
-                                    </Button>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button Command="{Binding DataContext.AplicarDescuentoRenglonCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource RowActionButtonStyle}"
+                                                IsEnabled="{Binding EstaDisponible}"
+                                                ToolTip="Descuento de la línea"
+                                                AutomationProperties.Name="Aplicar descuento al artículo">
+                                            <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="14" Height="14" />
+                                        </Button>
+                                        <Button Command="{Binding DataContext.QuitarRenglonCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource IconDangerButtonStyle}"
+                                                ToolTip="{Binding DataContext.TextoQuitarRenglon, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                ToolTipService.ShowOnDisabled="True"
+                                                AutomationProperties.Name="Quitar artículo">
+                                            <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="14" Height="14" />
+                                        </Button>
+                                    </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>

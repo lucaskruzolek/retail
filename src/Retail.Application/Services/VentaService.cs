@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Articulos;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -264,10 +265,16 @@ public class VentaService : IVentaService
             }
 
             // La foto del costo de reposición se toma en el mismo momento que la del precio (RF-25).
-            venta.AgregarItem(articulo.Id, item.Cantidad, precioEsperado, articulo.CostoReposicion, articulo.TratamientoIva);
+            venta.AgregarItem(
+                articulo.Id,
+                item.Cantidad,
+                precioEsperado,
+                articulo.CostoReposicion,
+                articulo.TratamientoIva,
+                item.Descuento?.ADominio());
         }
 
-        venta.AplicarDescuento(dto.Descuento);
+        venta.AplicarDescuento(dto.Descuento?.ADominio());
 
         foreach (var pago in dto.Pagos)
         {
@@ -601,6 +608,8 @@ public class VentaService : IVentaService
             FechaHora = venta.FechaHora,
             Subtotal = venta.Subtotal,
             Descuento = venta.Descuento,
+            DescuentoGeneral = DescuentoDto.Desde(venta.DescuentoComercial),
+            DescuentoItems = venta.DescuentoItems,
             Total = venta.Total,
             Items = venta.Detalles
                 .Select(d => new DetalleVentaDto
@@ -609,7 +618,9 @@ public class VentaService : IVentaService
                     CodigoBarras = articulosPorId[d.IdArticulo].CodigoBarras,
                     Descripcion = articulosPorId[d.IdArticulo].Descripcion,
                     Cantidad = d.Cantidad,
-                    PrecioUnitario = d.PrecioUnitario
+                    PrecioUnitario = d.PrecioUnitario,
+                    Descuento = DescuentoDto.Desde(d.DescuentoComercial),
+                    MontoDescuento = d.MontoDescuento
                 })
                 .ToList(),
             Pagos = pagos,

@@ -11,14 +11,14 @@ public class ListaArticulosTests
 
     private static ListaArticulos ListaConDosRenglones()
     {
-        return ListaArticulos.Crear("Lista", IdUsuario, new[] { (10, 2), (11, 3) });
+        return ListaArticulos.Crear("Lista", IdUsuario, new[] { new RenglonAListar(10, 2), new RenglonAListar(11, 3) });
     }
 
     [Fact]
     public void Crear_DatosValidos_NormalizaNombreYCargaRenglones()
     {
         // Act
-        var lista = ListaArticulos.Crear("  3.º grado   Colegio N ", IdUsuario, new[] { (10, 2), (11, 1) });
+        var lista = ListaArticulos.Crear("  3.º grado   Colegio N ", IdUsuario, new[] { new RenglonAListar(10, 2), new RenglonAListar(11, 1) });
 
         // Assert
         lista.Nombre.Should().Be("3.º grado Colegio N");
@@ -31,7 +31,7 @@ public class ListaArticulosTests
     public void Crear_ArticulosRepetidos_AgrupaYSumaCantidades()
     {
         // Act
-        var lista = ListaArticulos.Crear("Lista", IdUsuario, new[] { (10, 2), (11, 1), (10, 3) });
+        var lista = ListaArticulos.Crear("Lista", IdUsuario, new[] { new RenglonAListar(10, 2), new RenglonAListar(11, 1), new RenglonAListar(10, 3) });
 
         // Assert
         lista.Renglones.Select(r => (r.IdArticulo, r.Cantidad)).Should().Equal((10, 5), (11, 1));
@@ -43,7 +43,7 @@ public class ListaArticulosTests
     public void Crear_NombreVacio_LanzaDomainException(string nombre)
     {
         // Act
-        var act = () => ListaArticulos.Crear(nombre, IdUsuario, new[] { (10, 1) });
+        var act = () => ListaArticulos.Crear(nombre, IdUsuario, new[] { new RenglonAListar(10, 1) });
 
         // Assert
         act.Should().Throw<DomainException>();
@@ -53,7 +53,7 @@ public class ListaArticulosTests
     public void Crear_NombreDe101Caracteres_LanzaDomainException()
     {
         // Act
-        var act = () => ListaArticulos.Crear(new string('a', 101), IdUsuario, new[] { (10, 1) });
+        var act = () => ListaArticulos.Crear(new string('a', 101), IdUsuario, new[] { new RenglonAListar(10, 1) });
 
         // Assert
         act.Should().Throw<DomainException>().WithMessage("*100*");
@@ -63,7 +63,7 @@ public class ListaArticulosTests
     public void Crear_NombreDe100Caracteres_LoAcepta()
     {
         // Act
-        var lista = ListaArticulos.Crear(new string('a', 100), IdUsuario, new[] { (10, 1) });
+        var lista = ListaArticulos.Crear(new string('a', 100), IdUsuario, new[] { new RenglonAListar(10, 1) });
 
         // Assert
         lista.Nombre.Should().HaveLength(100);
@@ -73,7 +73,7 @@ public class ListaArticulosTests
     public void Crear_UsuarioNoPositivo_LanzaArgumentOutOfRangeException()
     {
         // Act
-        var act = () => ListaArticulos.Crear("Lista", 0, new[] { (10, 1) });
+        var act = () => ListaArticulos.Crear("Lista", 0, new[] { new RenglonAListar(10, 1) });
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
@@ -83,7 +83,7 @@ public class ListaArticulosTests
     public void Crear_SinRenglones_LanzaDomainException()
     {
         // Act
-        var act = () => ListaArticulos.Crear("Lista", IdUsuario, Array.Empty<(int, int)>());
+        var act = () => ListaArticulos.Crear("Lista", IdUsuario, Array.Empty<RenglonAListar>());
 
         // Assert
         act.Should().Throw<DomainException>();
@@ -95,7 +95,7 @@ public class ListaArticulosTests
     public void Crear_CantidadMenorAUno_LanzaDomainException(int cantidad)
     {
         // Act
-        var act = () => ListaArticulos.Crear("Lista", IdUsuario, new[] { (10, cantidad) });
+        var act = () => ListaArticulos.Crear("Lista", IdUsuario, new[] { new RenglonAListar(10, cantidad) });
 
         // Assert
         act.Should().Throw<DomainException>();
@@ -105,7 +105,7 @@ public class ListaArticulosTests
     public void Crear_ArticuloNoPositivo_LanzaArgumentOutOfRangeException()
     {
         // Act
-        var act = () => ListaArticulos.Crear("Lista", IdUsuario, new[] { (0, 1) });
+        var act = () => ListaArticulos.Crear("Lista", IdUsuario, new[] { new RenglonAListar(0, 1) });
 
         // Assert
         act.Should().Throw<ArgumentOutOfRangeException>();
@@ -211,7 +211,7 @@ public class ListaArticulosTests
     public void QuitarRenglon_UnicoRenglon_LanzaDomainException()
     {
         // Arrange
-        var lista = ListaArticulos.Crear("Lista", IdUsuario, new[] { (10, 1) });
+        var lista = ListaArticulos.Crear("Lista", IdUsuario, new[] { new RenglonAListar(10, 1) });
 
         // Act
         var act = () => lista.QuitarRenglon(10);
@@ -242,7 +242,7 @@ public class ListaArticulosTests
         var renglonConservado = lista.Renglones.Single(r => r.IdArticulo == 10);
 
         // Act
-        lista.ReemplazarRenglones(new[] { (10, 8), (12, 1) });
+        lista.ReemplazarRenglones(new[] { new RenglonAListar(10, 8), new RenglonAListar(12, 1) });
 
         // Assert
         lista.Renglones.Select(r => (r.IdArticulo, r.Cantidad)).Should().BeEquivalentTo(new[] { (10, 8), (12, 1) });
@@ -256,7 +256,7 @@ public class ListaArticulosTests
         var lista = ListaConDosRenglones();
 
         // Act
-        lista.ReemplazarRenglones(new[] { (12, 1), (12, 2) });
+        lista.ReemplazarRenglones(new[] { new RenglonAListar(12, 1), new RenglonAListar(12, 2) });
 
         // Assert
         lista.Renglones.Select(r => (r.IdArticulo, r.Cantidad)).Should().Equal((12, 3));
@@ -269,7 +269,7 @@ public class ListaArticulosTests
         var lista = ListaConDosRenglones();
 
         // Act
-        var act = () => lista.ReemplazarRenglones(Array.Empty<(int, int)>());
+        var act = () => lista.ReemplazarRenglones(Array.Empty<RenglonAListar>());
 
         // Assert
         act.Should().Throw<DomainException>();
@@ -283,7 +283,7 @@ public class ListaArticulosTests
         var lista = ListaConDosRenglones();
 
         // Act
-        var act = () => lista.ReemplazarRenglones(new[] { (10, 5), (12, 0) });
+        var act = () => lista.ReemplazarRenglones(new[] { new RenglonAListar(10, 5), new RenglonAListar(12, 0) });
 
         // Assert
         act.Should().Throw<DomainException>();

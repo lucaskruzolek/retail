@@ -104,6 +104,14 @@
 * **Persistencia:** migración `AgregarGastos` (tabla `GASTOS`, solo agrega).
 * **Estado:** ✅ F1 a F6 escritas (2026-12-19); verificación Release completa pendiente en Windows.
 
+### Módulo 5.9: Descuentos por Ítem y a la Compra Entera
+**Plan de diseño detallado:** [`etapa-5-modulo-5.9-descuentos.md`](file:///c:/Users/lucas/Proyectos/retail/docs/roadmap/etapa-5-modulo-5.9-descuentos.md) (decisiones DC-01 a DC-15, fases F1 a F7) | **Requisitos:** RF-38, RF-11, RF-12, RF-25, RF-30, IU-02, IU-13, IU-14
+
+* **Objetivo:** descontar en porcentaje o en pesos cada línea y la compra entera, y que ventas, presupuestos y listas lo conserven.
+* **Dominio:** objeto de valor `DescuentoComercial` en ventas, presupuestos y listas.
+* **Persistencia:** migración `AgregarDescuentos` (columnas y `CHECK`, con *backfill*).
+* **Estado:** F1 a F6 escritas (2026-12-22); las pruebas de la App y las capturas quedan pendientes de la CI de Windows.
+
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación

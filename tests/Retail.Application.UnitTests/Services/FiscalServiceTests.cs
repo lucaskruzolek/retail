@@ -1664,7 +1664,7 @@ public class FiscalServiceTests
         venta.Id = IdVentaPosterior;
         venta.AgregarItem(IdArticulo, 1, 1210m, 0m, TratamientoIvaEnum.Gravado21);
         venta.AgregarItem(IdArticulo + 1, 1, 1000m, 0m, TratamientoIvaEnum.Exento);
-        venta.AplicarDescuento(210m);
+        venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 210m));
         venta.ImputarPago(MedioPagoEnum.Efectivo, venta.Total);
         _ventas.Con(venta);
         _articulos.Con(new Articulo { Id = IdArticulo + 1, Descripcion = "Libro", PrecioVenta = 1000m });

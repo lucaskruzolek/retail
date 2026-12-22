@@ -7,6 +7,7 @@ using Retail.App.Helpers;
 using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Interfaces.Services;
@@ -71,6 +72,7 @@ public partial class PresupuestoFormViewModel : ObservableObject
             ventaService,
             acceso,
             logger,
+            _ventaDialogService.MostrarDescuento,
             exigirAlMenosUnRenglon: false,
             textoQuitar: "Quitar el artículo del presupuesto");
         Editor.ContenidoCambiado += (_, _) => ActualizarTotales();
@@ -108,7 +110,7 @@ public partial class PresupuestoFormViewModel : ObservableObject
     {
         // PE-06: el corregido es una cotización nueva, con los precios de catálogo de hoy; PE-11: los dados de baja no se cargan.
         Titulo = original.Titulo ?? string.Empty;
-        Descuento = (double)original.Descuento;
+        DescuentoGeneral = original.Descuento;
 
         Editor.CargarRenglones(original.Renglones.Select(r => new RenglonEditableFila(
             r.IdArticulo,
@@ -117,7 +119,8 @@ public partial class PresupuestoFormViewModel : ObservableObject
             r.PrecioActual,
             r.Cantidad,
             estaDisponible: true,
-            precioAnterior: r.PrecioPactado != r.PrecioActual ? r.PrecioPactado : null)));
+            precioAnterior: r.PrecioPactado != r.PrecioActual ? r.PrecioPactado : null,
+            descuento: r.Descuento)));
 
         if (original.ArticulosNoDisponibles.Count > 0)
         {
@@ -225,55 +228,70 @@ public partial class PresupuestoFormViewModel : ObservableObject
 
     private DateTime FechaVencimiento => _reloj.GetLocalNow().Date.AddDays((int)Math.Round(VigenciaDias ?? 0, MidpointRounding.AwayFromZero));
 
-    /// <summary>Descuento en pesos. Es <c>double?</c> porque es el tipo del valor de <c>NumberBox</c> (<c>null</c> si lo borran).</summary>
+    /// <summary>Descuento sobre el total del presupuesto (RF-38), o <c>null</c>.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DescuentoEsValido))]
-    [NotifyPropertyChangedFor(nameof(TieneErrorDescuento))]
-    [NotifyPropertyChangedFor(nameof(TextoErrorDescuento))]
+    [NotifyPropertyChangedFor(nameof(TextoDescuentoGeneral))]
     [NotifyPropertyChangedFor(nameof(DescuentoAplicado))]
     [NotifyPropertyChangedFor(nameof(Total))]
     [NotifyPropertyChangedFor(nameof(TotalAPreciosAnteriores))]
-    [NotifyCanExecuteChangedFor(nameof(GuardarCommand))]
-    private double? _descuento = 0d;
+    private DescuentoDto? _descuentoGeneral;
 
-    private decimal DescuentoIngresado => (decimal)(Descuento ?? 0d);
+    public string TextoDescuentoGeneral => DescuentoGeneral is null ? "Sin descuento" : DescuentoGeneral.Etiqueta;
 
-    public bool DescuentoEsValido => DescuentoIngresado >= 0m && DescuentoIngresado <= Subtotal;
+    /// <summary>Importe del descuento general, sobre el subtotal ya descontado por línea (DC-03).</summary>
+    public decimal DescuentoAplicado => DescuentoGeneral?.CalcularSobre(Subtotal) ?? 0m;
 
-    public bool TieneErrorDescuento => !DescuentoEsValido;
+    /// <summary>Subtotal antes de los descuentos.</summary>
+    public decimal SubtotalBruto => Editor.SubtotalBruto;
 
-    public string? TextoErrorDescuento => DescuentoEsValido ? null : "No puede ser negativo ni mayor al subtotal.";
+    public decimal DescuentoItems => Editor.DescuentoItems;
 
-    /// <summary>Descuento que se resta en los totales: cero si lo ingresado no es válido.</summary>
-    public decimal DescuentoAplicado => DescuentoEsValido ? DescuentoIngresado : 0m;
+    public bool TieneDescuentoItems => Editor.TieneDescuentoItems;
 
     public decimal Subtotal => Editor.Subtotal;
 
     /// <summary>Subtotal a los precios anteriores, tachado junto al actual cuando hubo cambios de precio (PE-14).</summary>
-    public decimal SubtotalAPreciosAnteriores => Editor.SubtotalAPreciosAnteriores;
+    public decimal SubtotalAPreciosAnteriores => Editor.SubtotalBrutoAPreciosAnteriores;
 
     public bool HayPreciosCambiados => Editor.HayPreciosCambiados;
 
-    public decimal Total => Math.Max(0m, Subtotal - DescuentoAplicado);
+    public decimal Total => Subtotal - DescuentoAplicado;
 
     /// <summary>
-    /// Total a los precios anteriores, tachado junto al total actual (PE-14): el mismo descuento sobre
-    /// <see cref="SubtotalAPreciosAnteriores"/>, así la diferencia entre los dos totales es solo el cambio de precios.
+    /// Total a los precios anteriores, tachado junto al total actual (PE-14): los mismos descuentos sobre los precios
+    /// anteriores, así la diferencia entre los dos totales es solo el cambio de precios.
     /// </summary>
-    public decimal TotalAPreciosAnteriores => Math.Max(0m, SubtotalAPreciosAnteriores - DescuentoAplicado);
+    public decimal TotalAPreciosAnteriores =>
+        Editor.SubtotalAPreciosAnteriores - (DescuentoGeneral?.CalcularSobre(Editor.SubtotalAPreciosAnteriores) ?? 0m);
 
     private void ActualizarTotales()
     {
+        OnPropertyChanged(nameof(SubtotalBruto));
+        OnPropertyChanged(nameof(DescuentoItems));
+        OnPropertyChanged(nameof(TieneDescuentoItems));
         OnPropertyChanged(nameof(Subtotal));
         OnPropertyChanged(nameof(SubtotalAPreciosAnteriores));
         OnPropertyChanged(nameof(HayPreciosCambiados));
-        OnPropertyChanged(nameof(DescuentoEsValido));
-        OnPropertyChanged(nameof(TieneErrorDescuento));
-        OnPropertyChanged(nameof(TextoErrorDescuento));
         OnPropertyChanged(nameof(DescuentoAplicado));
         OnPropertyChanged(nameof(Total));
         OnPropertyChanged(nameof(TotalAPreciosAnteriores));
+        AplicarDescuentoGeneralCommand.NotifyCanExecuteChanged();
         GuardarCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool PuedeAplicarDescuentoGeneral()
+    {
+        return Subtotal > 0m;
+    }
+
+    [RelayCommand(CanExecute = nameof(PuedeAplicarDescuentoGeneral))]
+    private void AplicarDescuentoGeneral()
+    {
+        var resultado = _ventaDialogService.MostrarDescuento("Descuento del presupuesto", Subtotal, DescuentoGeneral);
+        if (resultado is not null)
+        {
+            DescuentoGeneral = resultado.Descuento;
+        }
     }
 
     [RelayCommand]
@@ -365,7 +383,6 @@ public partial class PresupuestoFormViewModel : ObservableObject
         return !Guardado
             && !IsBusy
             && VigenciaEsValida
-            && DescuentoEsValido
             && Editor.Renglones.Any(r => r.EstaDisponible);
     }
 
@@ -383,7 +400,7 @@ public partial class PresupuestoFormViewModel : ObservableObject
             IdUsuario = idUsuario,
             IdCliente = Cliente?.IdCliente,
             Titulo = string.IsNullOrWhiteSpace(Titulo) ? null : Titulo.Trim(),
-            Descuento = DescuentoIngresado,
+            Descuento = DescuentoGeneral,
             VigenciaDias = (int)Math.Round(VigenciaDias!.Value, MidpointRounding.AwayFromZero),
             Items = ArmarItems()
         };
@@ -439,7 +456,8 @@ public partial class PresupuestoFormViewModel : ObservableObject
                 CodigoBarras = r.CodigoBarras,
                 Descripcion = r.Descripcion,
                 Cantidad = r.Cantidad,
-                PrecioUnitarioPactado = r.PrecioUnitario
+                PrecioUnitarioPactado = r.PrecioUnitario,
+                Descuento = r.Descuento
             })
             .ToList();
     }

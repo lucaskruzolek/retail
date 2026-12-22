@@ -96,8 +96,15 @@ public partial class DetallePresupuestoViewModel : ObservableObject
 
     public ObservableCollection<DetallePresupuestoDto> Renglones { get; } = new();
 
+    /// <summary>Subtotal antes de los descuentos.</summary>
     [ObservableProperty]
     private decimal _subtotal;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TieneDescuentoItems))]
+    private decimal _descuentoItems;
+
+    public bool TieneDescuentoItems => DescuentoItems > 0m;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TieneDescuento))]
@@ -175,7 +182,8 @@ public partial class DetallePresupuestoViewModel : ObservableObject
             Renglones.Add(renglon);
         }
 
-        Subtotal = presupuesto.Subtotal;
+        Subtotal = presupuesto.Subtotal + presupuesto.DescuentoItems;
+        DescuentoItems = presupuesto.DescuentoItems;
         Descuento = presupuesto.Descuento;
         Total = presupuesto.Total;
         Cargado = true;

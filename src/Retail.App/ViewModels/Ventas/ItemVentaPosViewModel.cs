@@ -1,5 +1,6 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Retail.Application.DTOs.Common;
 
 namespace Retail.App.ViewModels.Ventas;
 
@@ -26,15 +27,32 @@ public partial class ItemVentaPosViewModel : ObservableObject
     // El precio puede cambiar después de cargado el ítem: el POS lo actualiza al verificar el ticket (D-14).
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PrecioUnitarioFormateado))]
+    [NotifyPropertyChangedFor(nameof(ImporteBruto))]
+    [NotifyPropertyChangedFor(nameof(ImporteBrutoFormateado))]
+    [NotifyPropertyChangedFor(nameof(MontoDescuento))]
+    [NotifyPropertyChangedFor(nameof(TieneDescuento))]
     [NotifyPropertyChangedFor(nameof(SubtotalItem))]
     [NotifyPropertyChangedFor(nameof(SubtotalItemFormateado))]
     private decimal _precioUnitario;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImporteBruto))]
+    [NotifyPropertyChangedFor(nameof(ImporteBrutoFormateado))]
+    [NotifyPropertyChangedFor(nameof(MontoDescuento))]
+    [NotifyPropertyChangedFor(nameof(TieneDescuento))]
     [NotifyPropertyChangedFor(nameof(SubtotalItem))]
     [NotifyPropertyChangedFor(nameof(SubtotalItemFormateado))]
     [NotifyPropertyChangedFor(nameof(TieneAlertaStockBajo))]
     private int _cantidad = 1;
+
+    /// <summary>Descuento de la línea completa, o <c>null</c> (DC-02).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MontoDescuento))]
+    [NotifyPropertyChangedFor(nameof(TieneDescuento))]
+    [NotifyPropertyChangedFor(nameof(TextoDescuento))]
+    [NotifyPropertyChangedFor(nameof(SubtotalItem))]
+    [NotifyPropertyChangedFor(nameof(SubtotalItemFormateado))]
+    private DescuentoDto? _descuento;
 
     /// <summary>
     /// D-25: la cantidad se puede tipear en la grilla. Un valor menor a 1 se descarta y vuelve el anterior: quitar un
@@ -81,7 +99,18 @@ public partial class ItemVentaPosViewModel : ObservableObject
     [ObservableProperty]
     private bool _esServicio;
 
-    public decimal SubtotalItem => Cantidad * PrecioUnitario;
+    public decimal ImporteBruto => Cantidad * PrecioUnitario;
+
+    public decimal MontoDescuento => Descuento?.CalcularSobre(ImporteBruto) ?? 0m;
+
+    public bool TieneDescuento => Descuento is not null;
+
+    public string TextoDescuento => Descuento is null ? string.Empty : $"-{Descuento.Etiqueta}";
+
+    public string ImporteBrutoFormateado => ImporteBruto.ToString("C0", CulturaArgentina);
+
+    /// <summary>Importe neto de la línea (DC-11).</summary>
+    public decimal SubtotalItem => ImporteBruto - MontoDescuento;
 
     public string PrecioUnitarioFormateado => PrecioUnitario.ToString("C0", CulturaArgentina);
 

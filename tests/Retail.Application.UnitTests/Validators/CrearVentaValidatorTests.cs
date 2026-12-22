@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Validators.Ventas;
 using Retail.Domain.Enums;
@@ -123,7 +124,7 @@ public class CrearVentaValidatorTests
     public void Validate_DescuentoNegativo_Falla()
     {
         // Arrange
-        var dto = CrearDtoValido() with { Descuento = -1m };
+        var dto = CrearDtoValido() with { Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, -1m) };
 
         // Act
         var result = _validator.Validate(dto);

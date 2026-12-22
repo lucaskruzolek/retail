@@ -1,10 +1,13 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Retail.App.Services;
 using Retail.App.Helpers;
 using Retail.App.ViewModels.Comun;
 using Retail.Application.DTOs.Articulos;
+using Retail.Application.DTOs.Common;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Enums;
 using Xunit;
 
 namespace Retail.App.UnitTests.ViewModels;
@@ -13,6 +16,8 @@ public class EditorRenglonesViewModelTests : IDisposable
 {
     private readonly IVentaService _ventaService = Substitute.For<IVentaService>();
     private readonly CargaSerializada _acceso = new();
+    private readonly Func<string, decimal, DescuentoDto?, ResultadoDescuento?> _pedirDescuento =
+        Substitute.For<Func<string, decimal, DescuentoDto?, ResultadoDescuento?>>();
 
     public void Dispose()
     {
@@ -26,11 +31,29 @@ public class EditorRenglonesViewModelTests : IDisposable
             _ventaService,
             _acceso,
             NullLogger.Instance,
+            _pedirDescuento,
             exigirAlMenosUnRenglon,
             textoQuitar: "Quitar",
             textoUltimoRenglon: "No se puede quitar el último");
         sut.CargarRenglones(renglones);
         return sut;
+    }
+
+    [Fact]
+    public void AplicarDescuentoRenglon_Aceptado_DescuentaLaLineaYActualizaLosTotales()
+    {
+        var sut = Crear(renglones: Fila(1, "Libro", 2, 500m));
+        _pedirDescuento.Invoke(Arg.Any<string>(), Arg.Any<decimal>(), Arg.Any<DescuentoDto?>())
+            .Returns(new ResultadoDescuento(new DescuentoDto(TipoDescuentoEnum.Monto, 100m)));
+        var cambios = 0;
+        sut.ContenidoCambiado += (_, _) => cambios++;
+
+        sut.AplicarDescuentoRenglonCommand.Execute(sut.Renglones[0]);
+
+        sut.SubtotalBruto.Should().Be(1000m);
+        sut.DescuentoItems.Should().Be(100m);
+        sut.Subtotal.Should().Be(900m);
+        cambios.Should().Be(1);
     }
 
     private static RenglonEditableFila Fila(int idArticulo, string descripcion, int cantidad, decimal precio, bool disponible = true)

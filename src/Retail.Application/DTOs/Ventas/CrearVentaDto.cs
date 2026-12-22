@@ -1,3 +1,5 @@
+using Retail.Application.DTOs.Common;
+
 namespace Retail.Application.DTOs.Ventas;
 
 /// <summary>
@@ -15,7 +17,9 @@ public record class CrearVentaDto
     /// de catálogo como cualquier otra (L-08). No puede combinarse con <see cref="IdPresupuestoOrigen"/>.
     /// </summary>
     public int? IdListaOrigen { get; init; }
-    public decimal Descuento { get; init; } = 0;
+
+    /// <summary>Descuento general de la compra, o <c>null</c> (RF-38). El importe lo calcula el servidor (DC-09).</summary>
+    public DescuentoDto? Descuento { get; init; }
     public required IReadOnlyList<DetalleVentaDto> Items { get; init; }
     public required IReadOnlyList<PagoVentaDto> Pagos { get; init; }
 

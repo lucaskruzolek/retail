@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Listas;
+using Retail.Application.Validators.Common;
 
 namespace Retail.Application.Validators.Listas;
 
@@ -15,5 +16,9 @@ public class RenglonListaEntradaValidator : AbstractValidator<RenglonListaEntrad
 
         RuleFor(x => x.Cantidad)
             .GreaterThanOrEqualTo(1).WithMessage("La cantidad de cada artículo debe ser al menos 1.");
+
+        RuleFor(x => x.Descuento!)
+            .SetValidator(new DescuentoDtoValidator())
+            .When(x => x.Descuento is not null);
     }
 }

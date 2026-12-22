@@ -12,6 +12,8 @@ public class DetalleVentaConfiguration : IEntityTypeConfiguration<DetalleVenta>
         builder.ToTable("DETALLE_VENTAS", t =>
         {
             t.HasCheckConstraint("CK_DETALLE_VENTAS_Valores", "[cantidad] > 0 AND [precio_unitario] >= 0 AND [costo_unitario] >= 0 AND [subtotal_item] >= 0");
+            t.HasCheckConstraint("CK_DETALLE_VENTAS_Descuento", CheckDescuento.Sql);
+            t.HasCheckConstraint("CK_DETALLE_VENTAS_ImporteDescuento", "[monto_descuento] >= 0");
         });
 
         builder.HasKey(dv => dv.Id);
@@ -39,6 +41,23 @@ public class DetalleVentaConfiguration : IEntityTypeConfiguration<DetalleVenta>
         builder.Property(dv => dv.CostoUnitario)
             .HasColumnName("costo_unitario")
             .HasPrecision(18, 2)
+            .IsRequired();
+
+        builder.Property(dv => dv.TipoDescuento)
+            .HasColumnName("tipo_descuento")
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.Property(dv => dv.ValorDescuento)
+            .HasColumnName("valor_descuento")
+            .HasPrecision(18, 2);
+
+        builder.Ignore(dv => dv.DescuentoComercial);
+
+        builder.Property(dv => dv.MontoDescuento)
+            .HasColumnName("monto_descuento")
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m)
             .IsRequired();
 
         builder.Property(dv => dv.SubtotalItem)

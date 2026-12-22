@@ -1,4 +1,6 @@
 using Retail.Domain.Common;
+using Retail.Domain.Enums;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -28,25 +30,44 @@ public class DetallePresupuesto : BaseEntity
 
     public decimal PrecioUnitarioPactado { get; private set; }
 
+    public TipoDescuentoEnum? TipoDescuento { get; private set; }
+
+    public decimal? ValorDescuento { get; private set; }
+
+    /// <summary>Importe descontado sobre la línea completa (DC-02).</summary>
+    public decimal MontoDescuento { get; private set; }
+
     /// <summary>
-    /// Cantidad por precio pactado, sin redondear. Se persiste y se recalcula cuando cambia la cantidad.
+    /// Cantidad por precio pactado menos el descuento (DC-11). Se persiste y se recalcula cuando cambia la cantidad.
     /// </summary>
     public decimal SubtotalItem { get; private set; }
 
+    /// <summary>Descuento de la línea, o <c>null</c>.</summary>
+    public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
+
     protected DetallePresupuesto() { }
 
-    internal DetallePresupuesto(int idArticulo, string descripcion, int cantidad, decimal precioUnitarioPactado)
+    internal DetallePresupuesto(int idArticulo, string descripcion, int cantidad, decimal precioUnitarioPactado, DescuentoComercial? descuento)
     {
         IdArticulo = idArticulo;
         Descripcion = descripcion;
         Cantidad = cantidad;
         PrecioUnitarioPactado = precioUnitarioPactado;
-        SubtotalItem = cantidad * precioUnitarioPactado;
+        TipoDescuento = descuento?.Tipo;
+        ValorDescuento = descuento?.Valor;
+        RecalcularImporte();
     }
 
     internal void SumarCantidad(int cantidad)
     {
         Cantidad = checked(Cantidad + cantidad);
-        SubtotalItem = Cantidad * PrecioUnitarioPactado;
+        RecalcularImporte();
+    }
+
+    private void RecalcularImporte()
+    {
+        var bruto = Cantidad * PrecioUnitarioPactado;
+        MontoDescuento = DescuentoComercial?.CalcularSobre(bruto) ?? 0m;
+        SubtotalItem = bruto - MontoDescuento;
     }
 }

@@ -84,11 +84,28 @@
                 <!-- Total de hoy (informativo: el servidor es la autoridad, L-08) -->
                 <Border Grid.Row="2" BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
                     <DockPanel LastChildFill="False">
+                        <Button DockPanel.Dock="Left"
+                                Command="{Binding AplicarDescuentoGeneralCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                Margin="0,0,12,0"
+                                ToolTip="Descuento sobre el total de la lista"
+                                AutomationProperties.Name="Aplicar descuento a la lista">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TextoDescuentoGeneral}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                         <TextBlock DockPanel.Dock="Left" Text="Total de hoy" Style="{StaticResource TextBlockBodySecondary}" VerticalAlignment="Center" />
                         <TextBlock DockPanel.Dock="Right"
                                    Text="{Binding TotalDeHoy, StringFormat=C0}"
                                    Style="{StaticResource TextBlockCurrencyLarge}"
                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock DockPanel.Dock="Right"
+                                   Text="{Binding DescuentosTotales, StringFormat=Descuentos -{0:C0}}"
+                                   Style="{StaticResource TextBlockCaptionSecondary}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,12,0"
+                                   Visibility="{Binding TieneDescuentos, Converter={StaticResource BoolToVisConverter}}" />
                     </DockPanel>
                 </Border>
             </Grid>

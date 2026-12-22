@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Presupuestos;
+using Retail.Application.Validators.Common;
 using Retail.Domain.Entities;
 
 namespace Retail.Application.Validators.Presupuestos;
@@ -24,8 +25,9 @@ public class CrearPresupuestoValidator : AbstractValidator<CrearPresupuestoDto>
             .When(x => x.Titulo is not null)
             .WithMessage($"El título no puede superar los {Presupuesto.LongitudMaximaTitulo} caracteres.");
 
-        RuleFor(x => x.Descuento)
-            .GreaterThanOrEqualTo(0m).WithMessage("El descuento no puede ser negativo.");
+        RuleFor(x => x.Descuento!)
+            .SetValidator(new DescuentoDtoValidator())
+            .When(x => x.Descuento is not null);
 
         RuleFor(x => x.VigenciaDias)
             .InclusiveBetween(Presupuesto.VigenciaMinimaDias, Presupuesto.VigenciaMaximaDias)
@@ -44,6 +46,10 @@ public class CrearPresupuestoValidator : AbstractValidator<CrearPresupuestoDto>
 
             item.RuleFor(i => i.PrecioUnitarioPactado)
                 .GreaterThanOrEqualTo(0m).WithMessage("El precio unitario no puede ser negativo.");
+
+            item.RuleFor(i => i.Descuento!)
+                .SetValidator(new DescuentoDtoValidator())
+                .When(i => i.Descuento is not null);
         });
     }
 }

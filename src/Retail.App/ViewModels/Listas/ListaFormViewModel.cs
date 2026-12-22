@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
 using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
@@ -26,6 +27,7 @@ public partial class ListaFormViewModel : ObservableObject
     private readonly ICurrentUserSession _sesion;
     private readonly CargaSerializada _acceso;
     private readonly ILogger _logger;
+    private readonly IVentaDialogService _ventaDialogService;
 
     private bool _nombreTocado;
 
@@ -37,18 +39,21 @@ public partial class ListaFormViewModel : ObservableObject
         IVentaService ventaService,
         ICurrentUserSession sesion,
         CargaSerializada acceso,
-        ILogger logger)
+        ILogger logger,
+        IVentaDialogService ventaDialogService)
     {
         _lista = lista;
         _listaService = listaService ?? throw new ArgumentNullException(nameof(listaService));
         _sesion = sesion ?? throw new ArgumentNullException(nameof(sesion));
         _acceso = acceso ?? throw new ArgumentNullException(nameof(acceso));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _ventaDialogService = ventaDialogService ?? throw new ArgumentNullException(nameof(ventaDialogService));
 
         Editor = new EditorRenglonesViewModel(
             ventaService ?? throw new ArgumentNullException(nameof(ventaService)),
             acceso,
             logger,
+            ventaDialogService.MostrarDescuento,
             exigirAlMenosUnRenglon: true,
             textoQuitar: "Quitar el artículo de la lista",
             textoUltimoRenglon: "La lista debe tener al menos un artículo");
@@ -58,13 +63,15 @@ public partial class ListaFormViewModel : ObservableObject
         if (lista is not null)
         {
             _nombre = lista.Nombre;
+            _descuentoGeneral = lista.Descuento;
             Editor.CargarRenglones(lista.Renglones.Select(r => new RenglonEditableFila(
                 r.IdArticulo,
                 r.CodigoBarras,
                 r.Descripcion,
                 r.PrecioActual,
                 r.Cantidad,
-                r.EstaDisponible)));
+                r.EstaDisponible,
+                descuento: r.Descuento)));
         }
 
         ActualizarTotales();
@@ -92,8 +99,26 @@ public partial class ListaFormViewModel : ObservableObject
     /// <summary>Buscador, renglones y aviso de artículos dados de baja (componente compartido con el editor de presupuestos).</summary>
     public EditorRenglonesViewModel Editor { get; }
 
-    /// <summary>Suma de los subtotales de los renglones disponibles, a los precios de hoy.</summary>
-    public decimal TotalDeHoy => Editor.Subtotal;
+    /// <summary>Descuento sobre el total de la lista (RF-38), o <c>null</c>. La lista guarda el tipo y el valor (DC-10).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoDescuentoGeneral))]
+    [NotifyPropertyChangedFor(nameof(DescuentoAplicado))]
+    [NotifyPropertyChangedFor(nameof(DescuentosTotales))]
+    [NotifyPropertyChangedFor(nameof(TieneDescuentos))]
+    [NotifyPropertyChangedFor(nameof(TotalDeHoy))]
+    private DescuentoDto? _descuentoGeneral;
+
+    public string TextoDescuentoGeneral => DescuentoGeneral is null ? "Sin descuento" : DescuentoGeneral.Etiqueta;
+
+    public decimal DescuentoAplicado => DescuentoGeneral?.CalcularSobre(Editor.Subtotal) ?? 0m;
+
+    /// <summary>Descuentos de las líneas más el general, a los precios de hoy.</summary>
+    public decimal DescuentosTotales => Editor.DescuentoItems + DescuentoAplicado;
+
+    public bool TieneDescuentos => DescuentosTotales > 0m;
+
+    /// <summary>Total de los renglones disponibles, con sus descuentos, a los precios de hoy.</summary>
+    public decimal TotalDeHoy => Editor.Subtotal - DescuentoAplicado;
 
     // ------------------------------------------------------------------ //
     // Estado                                                              //
@@ -117,8 +142,27 @@ public partial class ListaFormViewModel : ObservableObject
 
     private void ActualizarTotales()
     {
+        OnPropertyChanged(nameof(DescuentoAplicado));
+        OnPropertyChanged(nameof(DescuentosTotales));
+        OnPropertyChanged(nameof(TieneDescuentos));
         OnPropertyChanged(nameof(TotalDeHoy));
+        AplicarDescuentoGeneralCommand.NotifyCanExecuteChanged();
         GuardarCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool PuedeAplicarDescuentoGeneral()
+    {
+        return Editor.Subtotal > 0m;
+    }
+
+    [RelayCommand(CanExecute = nameof(PuedeAplicarDescuentoGeneral))]
+    private void AplicarDescuentoGeneral()
+    {
+        var resultado = _ventaDialogService.MostrarDescuento("Descuento de la lista", Editor.Subtotal, DescuentoGeneral);
+        if (resultado is not null)
+        {
+            DescuentoGeneral = resultado.Descuento;
+        }
     }
 
     partial void OnNombreChanged(string value)
@@ -140,7 +184,7 @@ public partial class ListaFormViewModel : ObservableObject
     {
         var nombre = Nombre.Trim();
         var renglones = Editor.Renglones
-            .Select(r => new RenglonListaEntradaDto { IdArticulo = r.IdArticulo, Cantidad = r.Cantidad })
+            .Select(r => new RenglonListaEntradaDto { IdArticulo = r.IdArticulo, Cantidad = r.Cantidad, Descuento = r.Descuento })
             .ToList();
 
         IsBusy = true;
@@ -156,7 +200,7 @@ public partial class ListaFormViewModel : ObservableObject
                     return;
                 }
 
-                var dto = new CrearListaDto { IdUsuario = idUsuario, Nombre = nombre, Renglones = renglones };
+                var dto = new CrearListaDto { IdUsuario = idUsuario, Nombre = nombre, Renglones = renglones, Descuento = DescuentoGeneral };
                 var (completado, _) = await _acceso.EjecutarEnFilaAsync(token => _listaService.CrearAsync(dto, token));
                 Finalizar(completado);
             }
@@ -166,6 +210,7 @@ public partial class ListaFormViewModel : ObservableObject
                 {
                     Nombre = nombre,
                     Renglones = renglones,
+                    Descuento = DescuentoGeneral,
                     FechaModificacionLeida = _lista.FechaModificacion
                 };
                 var (completado, _) = await _acceso.EjecutarEnFilaAsync(token => _listaService.ActualizarAsync(_lista.IdLista, dto, token));

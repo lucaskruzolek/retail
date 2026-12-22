@@ -9,6 +9,7 @@ using Retail.App.ViewModels.Ventas;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -920,7 +921,7 @@ public class PosViewModelTests
         viewModel.AgregarArticuloAlTicket(Articulo(2, "Lápiz", 300m));
         viewModel.Items[1].Cantidad = 4;
         viewModel.Cliente = ClienteDeMostrador(7, "Escuela N.º 12");
-        viewModel.Descuento = 200m;
+        viewModel.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 200m);
 
         _presupuestoServiceMock.EmitirAsync(Arg.Any<CrearPresupuestoDto>(), Arg.Any<CancellationToken>())
             .Returns(PresupuestoEmitido());
@@ -947,7 +948,7 @@ public class PosViewModelTests
                 && dto.IdCliente == 7
                 && dto.Titulo == "Lista del colegio"
                 && dto.VigenciaDias == 30
-                && dto.Descuento == 200m
+                && dto.Descuento == new DescuentoDto(TipoDescuentoEnum.Monto, 200m)
                 && dto.Items.Count == 2
                 && dto.Items[0].IdArticulo == 1 && dto.Items[0].Cantidad == 1 && dto.Items[0].PrecioUnitarioPactado == 5000m
                 && dto.Items[1].IdArticulo == 2 && dto.Items[1].Cantidad == 4 && dto.Items[1].PrecioUnitarioPactado == 300m),
@@ -1045,7 +1046,7 @@ public class PosViewModelTests
                 dto.Items.Count == 2
                 && dto.Items[0].PrecioUnitarioPactado == 2700m
                 && dto.Items[1].PrecioUnitarioPactado == 450m
-                && dto.Descuento == 500m
+                && dto.Descuento == new DescuentoDto(TipoDescuentoEnum.Monto, 500m)
                 && dto.Titulo == "Lista escolar 3.º grado — Escuela N.º 12"),
             Arg.Any<CancellationToken>());
         await _presupuestoServiceMock.DidNotReceiveWithAnyArgs().ReemplazarAsync(default, default!, default);
@@ -1284,7 +1285,7 @@ public class PosViewModelTests
         // El descuento era de todo el presupuesto; si se omitieron artículos dados de baja, el subtotal es menor
         var viewModel = await CrearViewModelAsync();
         _presupuestoDialogMock.MostrarRecuperarPresupuesto(Arg.Any<RecuperarPresupuestoViewModel>())
-            .Returns(DatosDeMuestra.PresupuestoParaVenta(vigente: true) with { Descuento = 999999m });
+            .Returns(DatosDeMuestra.PresupuestoParaVenta(vigente: true) with { Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 999999m) });
 
         await viewModel.RecuperarPresupuestoCommand.ExecuteAsync(null);
 
@@ -1441,7 +1442,7 @@ public class PosViewModelTests
             123,
             Arg.Any<CancellationToken>());
         await _ventaServiceMock.Received(1).RegistrarVentaAsync(
-            Arg.Is<CrearVentaDto>(dto => dto.IdPresupuestoOrigen == 123 && dto.Descuento == 500m && dto.Items.Count == 2),
+            Arg.Is<CrearVentaDto>(dto => dto.IdPresupuestoOrigen == 123 && dto.Descuento == new DescuentoDto(TipoDescuentoEnum.Monto, 500m) && dto.Items.Count == 2),
             Arg.Any<CancellationToken>());
         viewModel.Items.Should().BeEmpty();
         viewModel.PresupuestoCargado.Should().BeNull("al registrarse la venta, el ticket y el presupuesto vinculado se limpian juntos");
@@ -1715,6 +1716,25 @@ public class PosViewModelTests
         viewModel.Items.Select(i => i.NumeroItem).Should().Equal(1, 2, 3, 4);
         viewModel.ListaCargada.Should().NotBeNull("agregar una lista a un ticket armado a mano la establece (L-20)");
         viewModel.ListaCargada!.Id.Should().Be(12);
+    }
+
+    [Theory]
+    [InlineData(RespuestaCargaLista.Agregar)]
+    [InlineData(RespuestaCargaLista.Reemplazar)]
+    public async Task CargarLista_ConDescuentos_AlAgregarNoTraeElGeneralYAlReemplazarTraeTodo(RespuestaCargaLista respuesta)
+    {
+        var viewModel = await CrearViewModelConTicketAsync(Articulo(99, "Regla", 700m));
+        var deLinea = new DescuentoDto(TipoDescuentoEnum.Monto, 100m);
+        var general = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m);
+        var lista = DatosDeMuestra.ListaParaVenta();
+        lista = lista with { Descuento = general, Renglones = [.. lista.Renglones.Select(r => r with { Descuento = deLinea })] };
+        ConfigurarListaElegida(lista, confirmaAviso: true);
+        _listaDialogMock.PreguntarReemplazarOAgregar(Arg.Any<string>(), true).Returns(respuesta);
+
+        await viewModel.CargarListaCommand.ExecuteAsync(null);
+
+        viewModel.DescuentoGeneral.Should().Be(respuesta == RespuestaCargaLista.Reemplazar ? general : null);
+        viewModel.Items.Where(i => i.IdArticulo != 99).Should().OnlyContain(i => i.Descuento == deLinea);
     }
 
     [Fact]
@@ -2104,6 +2124,54 @@ public class PosViewModelTests
             LimiteCredito = 0m,
             SaldoCuentaCorriente = 0m
         };
+    }
+
+    // ── Descuentos (RF-38) ──
+
+    [Fact]
+    public async Task AplicarDescuentos_LineaYCompra_RecalculaLosTotalesEnOrden()
+    {
+        var viewModel = await CrearViewModelAsync();
+        viewModel.AgregarArticuloAlTicket(Articulo(1, "Libro", 1235m));
+        _dialogServiceMock.MostrarDescuento(Arg.Any<string>(), Arg.Any<decimal>(), Arg.Any<DescuentoDto?>())
+            .Returns(
+                new ResultadoDescuento(new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m)),
+                new ResultadoDescuento(new DescuentoDto(TipoDescuentoEnum.Monto, 11m)));
+
+        viewModel.AplicarDescuentoItemCommand.Execute(viewModel.Items[0]);
+        viewModel.AplicarDescuentoGeneralCommand.Execute(null);
+
+        viewModel.DescuentoItems.Should().Be(124m);
+        viewModel.Subtotal.Should().Be(1111m);
+        viewModel.Descuento.Should().Be(11m);
+        viewModel.Total.Should().Be(1100m);
+    }
+
+    [Fact]
+    public async Task AplicarDescuentoItem_Cancelado_NoCambiaNada()
+    {
+        var viewModel = await CrearViewModelAsync();
+        viewModel.AgregarArticuloAlTicket(Articulo(1, "Libro", 1000m));
+        _dialogServiceMock.MostrarDescuento(Arg.Any<string>(), Arg.Any<decimal>(), Arg.Any<DescuentoDto?>())
+            .Returns((ResultadoDescuento?)null);
+
+        viewModel.AplicarDescuentoItemCommand.Execute(viewModel.Items[0]);
+
+        viewModel.Items[0].Descuento.Should().BeNull();
+        viewModel.Total.Should().Be(1000m);
+    }
+
+    [Fact]
+    public async Task VaciarElTicket_ConDescuentoGeneral_NoLoDejaParaLaVentaSiguiente()
+    {
+        var viewModel = await CrearViewModelAsync();
+        viewModel.AgregarArticuloAlTicket(Articulo(1, "Libro", 1000m));
+        viewModel.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m);
+
+        viewModel.Items.Clear();
+
+        viewModel.DescuentoGeneral.Should().BeNull();
+        viewModel.AplicarDescuentoGeneralCommand.CanExecute(null).Should().BeFalse();
     }
 
     private static PresupuestoDto PresupuestoEmitido()

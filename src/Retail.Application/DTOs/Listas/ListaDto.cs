@@ -1,3 +1,5 @@
+using Retail.Application.DTOs.Common;
+
 namespace Retail.Application.DTOs.Listas;
 
 /// <summary>
@@ -15,5 +17,12 @@ public record class ListaDto
     public required IReadOnlyList<RenglonListaDto> Renglones { get; init; }
 
     /// <summary>Suma de los subtotales de los renglones disponibles, calculada por la consulta con el precio de hoy.</summary>
+    /// <summary>Descuento general de la lista, o <c>null</c> (DC-10).</summary>
+    public DescuentoDto? Descuento { get; init; }
+
+    /// <summary>Importe del descuento general al precio de hoy.</summary>
+    public decimal MontoDescuento { get; init; }
+
+    /// <summary>Total con los descuentos de las líneas y el general.</summary>
     public required decimal TotalEstimado { get; init; }
 }

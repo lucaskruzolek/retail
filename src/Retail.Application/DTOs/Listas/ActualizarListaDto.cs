@@ -1,3 +1,5 @@
+using Retail.Application.DTOs.Common;
+
 namespace Retail.Application.DTOs.Listas;
 
 /// <summary>
@@ -7,6 +9,9 @@ namespace Retail.Application.DTOs.Listas;
 public record class ActualizarListaDto
 {
     public required string Nombre { get; init; }
+
+    /// <summary>Descuento general de la lista, o <c>null</c> (DC-10).</summary>
+    public DescuentoDto? Descuento { get; init; }
 
     public required IReadOnlyList<RenglonListaEntradaDto> Renglones { get; init; }
 

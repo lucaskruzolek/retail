@@ -1,3 +1,5 @@
+using Retail.Application.DTOs.Common;
+
 namespace Retail.Application.DTOs.Presupuestos;
 
 /// <summary>
@@ -15,6 +17,9 @@ public record class RenglonPresupuestoParaVentaDto
 
     /// <summary>Cantidad presupuestada: tope de lo que se puede cobrar con el precio pactado.</summary>
     public required int Cantidad { get; init; }
+
+    /// <summary>Descuento de la línea, o <c>null</c> (DC-02).</summary>
+    public DescuentoDto? Descuento { get; init; }
 
     public required decimal PrecioPactado { get; init; }
 

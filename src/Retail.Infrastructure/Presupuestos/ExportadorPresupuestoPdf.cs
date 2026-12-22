@@ -113,9 +113,23 @@ public sealed class ExportadorPresupuestoPdf : IExportadorPresupuestoPdf
             foreach (var renglon in contenido.Renglones)
             {
                 tabla.Cell().Element(CeldaCuerpo).Text(renglon.Cantidad);
-                tabla.Cell().Element(CeldaCuerpo).Text(renglon.Descripcion);
+                tabla.Cell().Element(CeldaCuerpo).Column(c =>
+                {
+                    c.Item().Text(renglon.Descripcion);
+                    if (renglon.EtiquetaDescuento is not null)
+                    {
+                        c.Item().Text(renglon.EtiquetaDescuento).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    }
+                });
                 tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.PrecioUnitario);
-                tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.Subtotal);
+                tabla.Cell().Element(CeldaCuerpo).Column(c =>
+                {
+                    c.Item().AlignRight().Text(renglon.Subtotal);
+                    if (renglon.Descuento is not null)
+                    {
+                        c.Item().AlignRight().Text(renglon.Descuento).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    }
+                });
             }
         });
     }

@@ -15,6 +15,7 @@ public class RenglonListaConfiguration : IEntityTypeConfiguration<RenglonLista>
         {
             // Defensa en profundidad de la invariante del agregado (el dominio ya la exige).
             t.HasCheckConstraint("CK_RENGLONES_LISTA_Cantidad", "[cantidad] >= 1");
+            t.HasCheckConstraint("CK_RENGLONES_LISTA_Descuento", CheckDescuento.Sql);
         });
 
         builder.HasKey(r => r.Id);
@@ -33,6 +34,17 @@ public class RenglonListaConfiguration : IEntityTypeConfiguration<RenglonLista>
         builder.Property(r => r.Cantidad)
             .HasColumnName("cantidad")
             .IsRequired();
+
+        builder.Property(r => r.TipoDescuento)
+            .HasColumnName("tipo_descuento")
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.Property(r => r.ValorDescuento)
+            .HasColumnName("valor_descuento")
+            .HasPrecision(18, 2);
+
+        builder.Ignore(r => r.DescuentoComercial);
 
         // Un artículo figura una sola vez por lista (agregarlo de nuevo suma la cantidad, en el dominio). El filtro
         // excluye los renglones quitados (baja lógica): el mismo artículo se puede volver a agregar.

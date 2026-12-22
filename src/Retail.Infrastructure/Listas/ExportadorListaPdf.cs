@@ -111,19 +111,51 @@ public sealed class ExportadorListaPdf : IExportadorListaPdf
             foreach (var renglon in contenido.Renglones)
             {
                 tabla.Cell().Element(CeldaCuerpo).Text(renglon.Cantidad);
-                tabla.Cell().Element(CeldaCuerpo).Text(renglon.Descripcion);
+                tabla.Cell().Element(CeldaCuerpo).Column(c =>
+                {
+                    c.Item().Text(renglon.Descripcion);
+                    if (renglon.EtiquetaDescuento is not null)
+                    {
+                        c.Item().Text(renglon.EtiquetaDescuento).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    }
+                });
                 tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.PrecioUnitario);
-                tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.Subtotal);
+                tabla.Cell().Element(CeldaCuerpo).Column(c =>
+                {
+                    c.Item().AlignRight().Text(renglon.Subtotal);
+                    if (renglon.Descuento is not null)
+                    {
+                        c.Item().AlignRight().Text(renglon.Descuento).FontSize(8).FontColor(Colors.Grey.Darken2);
+                    }
+                });
             }
         });
     }
 
     private static void ComponerTotal(IContainer contenedor, ContenidoListaPdf contenido)
     {
-        contenedor.AlignRight().Width(220).BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(3).Row(fila =>
+        contenedor.AlignRight().Width(220).Column(columna =>
         {
-            fila.RelativeItem().Text("TOTAL").FontSize(13).Bold();
-            fila.AutoItem().Text(contenido.Total).FontSize(13).Bold();
+            // Solo con descuento general (RF-38): de dónde sale el total.
+            if (contenido.Descuento is not null)
+            {
+                columna.Item().Row(fila =>
+                {
+                    fila.RelativeItem().Text("Subtotal");
+                    fila.AutoItem().Text(contenido.Subtotal);
+                });
+                columna.Item().Row(fila =>
+                {
+                    fila.RelativeItem().Text("Descuento");
+                    fila.AutoItem().Text(contenido.Descuento);
+                });
+            }
+
+            columna.Item().BorderTop(1).BorderColor(Colors.Grey.Medium).PaddingTop(3).Row(fila =>
+            {
+                fila.RelativeItem().Text("TOTAL").FontSize(13).Bold();
+                fila.AutoItem().Text(contenido.Total).FontSize(13).Bold();
+            });
         });
     }
 

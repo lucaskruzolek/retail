@@ -36,7 +36,8 @@ public class DialogServicesMostrarAvisoTests
                 Substitute.For<IVentaService>(),
                 Substitute.For<ICurrentUserSession>(),
                 NullLoggerFactory.Instance,
-                avisos).MostrarAviso("texto", tipo, Duracion));
+                avisos,
+                Substitute.For<IVentaDialogService>()).MostrarAviso("texto", tipo, Duracion));
         yield return Caso("Presupuesto", (avisos, tipo) =>
             new PresupuestoDialogService(
                 Substitute.For<IPresupuestoService>(),
