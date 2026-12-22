@@ -146,7 +146,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(PuedeLimpiar))]
     private ListaCargada? _listaCargada;
 
-    public ObservableCollection<ArticuloVentaDto> ResultadosBusqueda { get; } = new();
+    public ObservableCollection<ResultadoBusquedaViewModel> ResultadosBusqueda { get; } = new();
 
     public ObservableCollection<ItemVentaPosViewModel> Items { get; } = new();
 
@@ -341,6 +341,13 @@ public partial class PosViewModel : ObservableObject, IDisposable
 
     partial void OnTextoBusquedaChanged(string value)
     {
+        // Las marcas valen para el texto con el que se hicieron: un código escaneado encima manda su Enter antes de que
+        // llegue la búsqueda nueva y no debe agregar lo que había marcado.
+        foreach (var resultado in ResultadosBusqueda)
+        {
+            resultado.Marcado = false;
+        }
+
         string texto = value.Trim();
 
         if (texto.Length < 2)
@@ -393,7 +400,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
         ResultadosBusqueda.Clear();
         foreach (var item in lista)
         {
-            ResultadosBusqueda.Add(item);
+            ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(item));
         }
 
         MostrarPopupBusqueda = ResultadosBusqueda.Count > 0;
@@ -410,16 +417,29 @@ public partial class PosViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task ProcesarEnterAsync()
     {
-        // 1. Si hay un ítem resaltado en el popup desplegado, cargarlo
+        // 1. Con casillas marcadas en el popup desplegado, cargar todas, en el orden de la lista
+        var marcados = ResultadosBusqueda.Where(r => r.Marcado).Select(r => r.Articulo).ToList();
+        if (MostrarPopupBusqueda && marcados.Count > 0)
+        {
+            LimpiarBuscador();
+            foreach (var articulo in marcados)
+            {
+                AgregarArticuloAlTicket(articulo);
+            }
+
+            return;
+        }
+
+        // 2. Sin marcas, el ítem resaltado
         if (MostrarPopupBusqueda && IndiceResultadoSeleccionado >= 0 && IndiceResultadoSeleccionado < ResultadosBusqueda.Count)
         {
-            var seleccionado = ResultadosBusqueda[IndiceResultadoSeleccionado];
+            var seleccionado = ResultadosBusqueda[IndiceResultadoSeleccionado].Articulo;
             AgregarArticuloAlTicket(seleccionado);
             LimpiarBuscador();
             return;
         }
 
-        // 2. Si se ingresó un valor directo en el campo sin navegar el popup (típico del lector de códigos).
+        // 3. Si se ingresó un valor directo en el campo sin navegar el popup (típico del lector de códigos).
         //    Con el buscador vacío, Enter no hace nada y en particular NO abre el cobro: Enter es la tecla con la que el
         //    lector termina cada código, y un Enter de más seguido de escaneos a ciegas podría cobrar con un monto
         //    absurdo. El cobro queda solo en F12, que el lector nunca envía.
@@ -454,6 +474,14 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 _dialogService.MostrarError("Error de búsqueda", ex.Message);
             });
     }
+    /// <summary>Clic sobre una fila del desplegable: agrega solo ese artículo, haya o no casillas marcadas.</summary>
+    [RelayCommand]
+    public void AgregarResultado(ResultadoBusquedaViewModel resultado)
+    {
+        LimpiarBuscador();
+        AgregarArticuloAlTicket(resultado.Articulo);
+    }
+
     [RelayCommand]
     public void MoverSeleccionPopupArriba()
     {

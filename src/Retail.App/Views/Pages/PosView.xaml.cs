@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Retail.App.ViewModels.Ventas;
 
@@ -220,7 +221,8 @@ public partial class PosView : UserControl
     }
 
     /// <summary>
-    /// Un clic sobre una fila la agrega al ticket (no sobre la barra de desplazamiento).
+    /// Un clic sobre una fila la agrega al ticket (no sobre la barra de desplazamiento). Solo sobre la casilla
+    /// el clic la marca o desmarca y el desplegable sigue abierto: las marcadas se agregan juntas con Enter.
     /// </summary>
     private void OnResultadosPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -230,9 +232,34 @@ public partial class PosView : UserControl
         }
 
         fila.IsSelected = true;
-        ViewModel.ProcesarEnterCommand.Execute(null);
-        TxtBuscador.Focus();
         e.Handled = true;
+
+        if (fila.DataContext is not ResultadoBusquedaViewModel resultado)
+        {
+            return;
+        }
+
+        if (EsSelector(e.OriginalSource))
+        {
+            resultado.Marcado = !resultado.Marcado;
+            return;
+        }
+
+        ViewModel.AgregarResultadoCommand.Execute(resultado);
+        TxtBuscador.Focus();
+    }
+
+    private static bool EsSelector(object origen)
+    {
+        for (var elemento = origen as DependencyObject; elemento is Visual; elemento = VisualTreeHelper.GetParent(elemento))
+        {
+            if (elemento is FrameworkElement { Tag: "Selector" })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

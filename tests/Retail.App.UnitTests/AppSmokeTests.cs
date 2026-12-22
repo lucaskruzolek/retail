@@ -1258,7 +1258,7 @@ public class AppSmokeTests
             var dialogServiceMock = Substitute.For<IVentaDialogService>();
             var inventarioServiceMock = Substitute.For<IInventarioService>();
             var viewModel = new PosViewModel(ventaServiceMock, cajaServiceMock, inventarioServiceMock, sessionMock, dialogServiceMock, Substitute.For<ICajaDialogService>(), Substitute.For<IPresupuestoService>(), Substitute.For<IPresupuestoDialogService>(), Substitute.For<IClienteService>(), Substitute.For<IListaService>(), Substitute.For<IListaDialogService>());
-            viewModel.ResultadosBusqueda.Add(new ArticuloVentaDto
+            viewModel.ResultadosBusqueda.Add(new ResultadoBusquedaViewModel(new ArticuloVentaDto
             {
                 IdArticulo = 1,
                 CodigoBarras = "7790001",
@@ -1266,7 +1266,7 @@ public class AppSmokeTests
                 PrecioVenta = 300m,
                 StockActual = 5,
                 EsServicio = false
-            });
+            }));
             viewModel.IndiceResultadoSeleccionado = 0;
 
             try
