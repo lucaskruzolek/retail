@@ -26,6 +26,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Backups;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.DTOs.Reportes;
 using Retail.Application.DTOs.Usuarios;
@@ -1628,6 +1629,7 @@ public class AppSmokeTests
                 Substitute.For<IVentaService>(),
                 acceso,
                 Substitute.For<ILogger>(),
+                (_, _, _) => null,
                 exigirAlMenosUnRenglon: true);
             viewModel.CargarRenglones(
             [
@@ -3327,7 +3329,8 @@ public class AppSmokeTests
                 Substitute.For<IVentaService>(),
                 Substitute.For<Retail.App.Services.ICurrentUserSession>(),
                 acceso,
-                Substitute.For<ILogger>());
+                Substitute.For<ILogger>(),
+                Substitute.For<Retail.App.Services.IVentaDialogService>());
 
             try
             {
@@ -3430,6 +3433,41 @@ public class AppSmokeTests
 
         // Assert
         xamlException.Should().BeNull("el XAML de SeleccionarListaDialog debe resolverse sin errores (grilla, estados vacío y de error)");
+        dialog.Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DescuentoDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(bool conDescuentoActual)
+    {
+        Exception? xamlException = null;
+        DescuentoDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var viewModel = new Retail.App.ViewModels.Comun.DescuentoDialogViewModel(
+                "Descuento de la compra",
+                12500m,
+                conDescuentoActual
+                    ? new Retail.Application.DTOs.Common.DescuentoDto(Retail.Domain.Enums.TipoDescuentoEnum.Porcentaje, 10m)
+                    : null);
+
+            try
+            {
+                dialog = new DescuentoDialog(viewModel);
+                dialog.Measure(new System.Windows.Size(420, 600));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 420, 600));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de DescuentoDialog debe resolverse sin errores");
         dialog.Should().NotBeNull();
     }
 
@@ -3582,7 +3620,7 @@ public class AppSmokeTests
                 2,
                 7,
                 "Escuela N.º 12 Domingo F. Sarmiento",
-                500m,
+                new DescuentoDto(TipoDescuentoEnum.Monto, 500m),
                 184110m,
                 [new Retail.Application.DTOs.Presupuestos.DetallePresupuestoDto { IdArticulo = 1, Descripcion = "Cuaderno", Cantidad = 3, PrecioUnitarioPactado = 2450m }],
                 servicio,

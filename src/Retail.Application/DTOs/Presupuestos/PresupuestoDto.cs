@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Common;
 using Retail.Domain.Enums;
 
 namespace Retail.Application.DTOs.Presupuestos;
@@ -26,6 +27,13 @@ public record class PresupuestoDto
 
     public required decimal Subtotal { get; init; }
     public required decimal Descuento { get; init; }
+
+    /// <summary>Tipo y valor del descuento general, si lo hay.</summary>
+    public DescuentoDto? DescuentoGeneral { get; init; }
+
+    /// <summary>Suma de los descuentos de las líneas; <see cref="Subtotal"/> ya es neto de ellos (DC-11).</summary>
+    public decimal DescuentoItems { get; init; }
+
     public required decimal Total { get; init; }
     public required EstadoPresupuestoEnum Estado { get; init; }
 

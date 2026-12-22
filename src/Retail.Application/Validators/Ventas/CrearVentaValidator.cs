@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Ventas;
+using Retail.Application.Validators.Common;
 
 namespace Retail.Application.Validators.Ventas;
 
@@ -31,8 +32,9 @@ public class CrearVentaValidator : AbstractValidator<CrearVentaDto>
             .Must(x => !(x.IdPresupuestoOrigen.HasValue && x.IdListaOrigen.HasValue))
             .WithMessage("Una venta no puede originarse a la vez en un presupuesto y en una lista.");
 
-        RuleFor(x => x.Descuento)
-            .GreaterThanOrEqualTo(0m).WithMessage("El descuento no puede ser negativo.");
+        RuleFor(x => x.Descuento!)
+            .SetValidator(new DescuentoDtoValidator())
+            .When(x => x.Descuento is not null);
 
         RuleFor(x => x.Items)
             .NotEmpty().WithMessage("No se puede registrar una venta sin artículos.");
@@ -47,6 +49,10 @@ public class CrearVentaValidator : AbstractValidator<CrearVentaDto>
 
             item.RuleFor(i => i.PrecioUnitario)
                 .GreaterThanOrEqualTo(0m).WithMessage("El precio unitario no puede ser negativo.");
+
+            item.RuleFor(i => i.Descuento!)
+                .SetValidator(new DescuentoDtoValidator())
+                .When(i => i.Descuento is not null);
         });
 
         RuleForEach(x => x.Pagos).ChildRules(pago =>

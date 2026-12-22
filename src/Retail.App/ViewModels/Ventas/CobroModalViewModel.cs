@@ -89,8 +89,11 @@ public partial class CobroModalViewModel : ObservableObject
     /// <summary>Si el pago en curso cubre lo que falta, confirmarlo cobra la venta; si no, agrega un pago parcial.</summary>
     public bool CubreLoQueFalta => TieneSaldoPendiente && Monto >= SaldoPendiente;
 
+    /// <summary>Venta con total $ 0 (descuento del 100 %): se confirma sin pagos (DC-15).</summary>
+    public bool EsSinCargo => TotalVenta == 0m;
+
     /// <summary>El botón principal dice lo que hará Enter: así el doble significado de la tecla queda a la vista.</summary>
-    public string TextoAccionPrincipal => CubreLoQueFalta ? "Cobrar" : "Agregar pago";
+    public string TextoAccionPrincipal => EsSinCargo || CubreLoQueFalta ? "Cobrar" : "Agregar pago";
 
     public string EtiquetaMonto => EsEfectivo ? "Recibido" : "Monto";
 
@@ -294,7 +297,7 @@ public partial class CobroModalViewModel : ObservableObject
 
         if (!TieneSaldoPendiente)
         {
-            OperacionConfirmada = TienePagos;
+            OperacionConfirmada = TienePagos || EsSinCargo;
             return;
         }
 

@@ -536,7 +536,7 @@ public class PresupuestoQueryServiceTests : PedidosPruebaBase
             idCliente,
             titulo,
             [new RenglonAPresupuestar(articulo.Id, articulo.Descripcion, 2, 1200m)],
-            descuento: 0m,
+            descuento: null,
             vigenciaDias: Presupuesto.VigenciaMinimaDias,
             hoy: Hoy.AddDays(venceEn - Presupuesto.VigenciaMinimaDias));
         Contexto.Presupuestos.Add(presupuesto);
@@ -552,7 +552,7 @@ public class PresupuestoQueryServiceTests : PedidosPruebaBase
             idCliente: null,
             titulo: null,
             [new RenglonAPresupuestar(articulo.Id, articulo.Descripcion, 2, 1200m)],
-            descuento: 0m,
+            descuento: null,
             vigenciaDias: 15,
             hoy: Hoy,
             idPresupuestoReemplazado: idReemplazado);

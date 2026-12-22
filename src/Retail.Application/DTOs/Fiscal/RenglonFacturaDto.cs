@@ -15,6 +15,12 @@ public record class RenglonFacturaDto
 
     public required decimal PrecioUnitario { get; init; }
 
+    /// <summary>Bonificación de la línea, con IVA.</summary>
+    public decimal Bonificacion { get; init; }
+
+    /// <summary>Bonificación de la línea sin IVA (Factura A).</summary>
+    public decimal BonificacionSinIva { get; init; }
+
     public required TratamientoIvaEnum TratamientoIva { get; init; }
 
     /// <summary>Alícuota como porcentaje (21, 10,5 o 0 para el exento).</summary>

@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Fiscal;
@@ -240,6 +241,42 @@ public class FileDebugTicketPrinterServiceTests : IDisposable
         contenido.Should().Contain("Precios pactados válidos hasta el 23/09/2026");
         contenido.Should().NotContain("Nota interna del comercio", "el título es de uso interno (PS-20)");
         contenido.Should().Contain("No reserva ni garantiza stock físico");
+    }
+
+    [Fact]
+    public async Task ImprimirPresupuestoAsync_ConDescuentos_ImprimeImporteBrutoYDescuentoDeLaLinea()
+    {
+        var presupuesto = new PresupuestoDto
+        {
+            IdPresupuesto = 9,
+            IdUsuario = 2,
+            FechaEmision = new DateTime(2026, 9, 8, 10, 0, 0, DateTimeKind.Utc),
+            FechaVencimiento = new DateOnly(2026, 9, 23),
+            Subtotal = 900m,
+            DescuentoItems = 100m,
+            Descuento = 90m,
+            Total = 810m,
+            Estado = EstadoPresupuestoEnum.Pendiente,
+            EstaVigente = true,
+            Items =
+            [
+                new DetallePresupuestoDto
+                {
+                    IdArticulo = 20,
+                    Descripcion = "Cuaderno",
+                    Cantidad = 2,
+                    PrecioUnitarioPactado = 500m,
+                    Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 100m)
+                }
+            ]
+        };
+
+        await _sut.ImprimirPresupuestoAsync(presupuesto);
+
+        var contenido = await File.ReadAllTextAsync(_sut.UltimoArchivoGenerado!);
+        var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+        contenido.Should().Contain("Descuento $");
+        contenido.Should().Contain($"-{100m.ToString("C2", cultura)}".Replace(",00", string.Empty));
     }
 
     [Fact]

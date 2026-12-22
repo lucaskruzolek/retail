@@ -8,6 +8,7 @@ using Retail.App.UnitTests.Helpers;
 using Retail.App.ViewModels.Comun;
 using Retail.App.ViewModels.Presupuestos;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Interfaces.Services;
@@ -135,7 +136,7 @@ public class PresupuestoFormViewModelTests : IDisposable
             ClienteNombre = idCliente is null ? null : "Escuela 12",
             EstaVigente = true,
             FechaVencimiento = new DateOnly(2026, 11, 25),
-            Descuento = 500m,
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 500m),
             Renglones = renglones,
             Discrepancias = [],
             Faltantes = [],
@@ -168,7 +169,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         sut.ClienteNombre.Should().Be("Consumidor Final");
         sut.TieneCliente.Should().BeFalse();
         sut.VigenciaDias.Should().Be(15d);
-        sut.Descuento.Should().Be(0d);
+        sut.DescuentoGeneral.Should().BeNull();
         sut.Editor.Renglones.Should().BeEmpty();
         sut.GuardarCommand.CanExecute(null).Should().BeFalse("no hay ningún artículo");
     }
@@ -217,40 +218,16 @@ public class PresupuestoFormViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Descuento_MayorAlSubtotal_EsInvalidoYDeshabilitaGuardar()
+    public void Descuento_MontoMayorAlSubtotal_SeTopaYElTotalEsCero()
     {
         var sut = CrearNuevo();
         sut.Editor.CargarRenglones([Fila(1, 2500m, 3)]);
 
-        sut.Descuento = 7501d;
+        sut.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 7501m);
 
-        sut.DescuentoEsValido.Should().BeFalse();
-        sut.TieneErrorDescuento.Should().BeTrue();
-        sut.DescuentoAplicado.Should().Be(0m, "un descuento inválido no se resta en los totales");
-        sut.GuardarCommand.CanExecute(null).Should().BeFalse();
-    }
-
-    [Fact]
-    public void Descuento_Negativo_EsInvalido()
-    {
-        var sut = CrearNuevo();
-        sut.Editor.CargarRenglones([Fila(1, 2500m, 3)]);
-
-        sut.Descuento = -1d;
-
-        sut.DescuentoEsValido.Should().BeFalse();
-    }
-
-    [Fact]
-    public void Descuento_IgualAlSubtotal_EsValidoYElTotalEsCero()
-    {
-        var sut = CrearNuevo();
-        sut.Editor.CargarRenglones([Fila(1, 2500m, 3)]);
-
-        sut.Descuento = 7500d;
-
-        sut.DescuentoEsValido.Should().BeTrue();
+        sut.DescuentoAplicado.Should().Be(7500m);
         sut.Total.Should().Be(0m);
+        sut.GuardarCommand.CanExecute(null).Should().BeTrue();
     }
 
     [Fact]
@@ -259,7 +236,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         var sut = CrearNuevo();
         sut.Editor.CargarRenglones([Fila(1, 2500m, 3), Fila(2, 500m, 2)]);
 
-        sut.Descuento = 1000d;
+        sut.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 1000m);
 
         sut.Subtotal.Should().Be(8500m);
         sut.DescuentoAplicado.Should().Be(1000m);
@@ -267,17 +244,19 @@ public class PresupuestoFormViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Descuento_SeRecalculaAlCambiarElSubtotal_SiElDescuentoYaNoEntra()
+    public void Totales_ConDescuentoDeLineaYPorcentajeGeneral_AplicaPrimeroLaLinea()
     {
         var sut = CrearNuevo();
-        sut.Editor.CargarRenglones([Fila(1, 2500m, 3)]);
-        sut.Descuento = 7000d;
-        sut.DescuentoEsValido.Should().BeTrue();
+        sut.Editor.CargarRenglones([Fila(1, 2500m, 3), Fila(2, 500m, 2)]);
 
-        sut.Editor.Renglones[0].Cantidad = 1;
+        sut.Editor.Renglones[0].Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 500m);
+        sut.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m);
 
-        sut.DescuentoEsValido.Should().BeFalse("el subtotal bajó a 2.500");
-        sut.GuardarCommand.CanExecute(null).Should().BeFalse();
+        sut.SubtotalBruto.Should().Be(8500m);
+        sut.DescuentoItems.Should().Be(500m);
+        sut.Subtotal.Should().Be(8000m);
+        sut.DescuentoAplicado.Should().Be(800m);
+        sut.Total.Should().Be(7200m);
     }
 
     [Fact]
@@ -298,7 +277,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         sut.Titulo = "  Útiles 3.º grado  ";
         sut.Cliente = Cliente(9, "Escuela 12");
         sut.VigenciaDias = 30d;
-        sut.Descuento = 500d;
+        sut.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 500m);
 
         await sut.GuardarCommand.ExecuteAsync(null);
 
@@ -308,7 +287,7 @@ public class PresupuestoFormViewModelTests : IDisposable
                 d.IdCliente == 9 &&
                 d.Titulo == "Útiles 3.º grado" &&
                 d.VigenciaDias == 30 &&
-                d.Descuento == 500m &&
+                d.Descuento == new DescuentoDto(TipoDescuentoEnum.Monto, 500m) &&
                 d.Items.Count == 2 &&
                 d.Items[0].IdArticulo == 1 && d.Items[0].Cantidad == 3 && d.Items[0].PrecioUnitarioPactado == 2500m &&
                 d.Items[1].IdArticulo == 2 && d.Items[1].Cantidad == 2 && d.Items[1].PrecioUnitarioPactado == 500m),
@@ -325,7 +304,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         await sut.GuardarCommand.ExecuteAsync(null);
 
         await _presupuestoService.Received(1).EmitirAsync(
-            Arg.Is<CrearPresupuestoDto>(d => d.Titulo == null && d.IdCliente == null && d.Descuento == 0m && d.VigenciaDias == 15),
+            Arg.Is<CrearPresupuestoDto>(d => d.Titulo == null && d.IdCliente == null && d.Descuento == null && d.VigenciaDias == 15),
             Arg.Any<CancellationToken>());
     }
 
@@ -550,7 +529,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         sut.EsCorreccion.Should().BeTrue();
         sut.TituloVentana.Should().Be("Corregir presupuesto N.º 00000041");
         sut.Titulo.Should().Be("Lista escolar");
-        sut.Descuento.Should().Be(500d);
+        sut.DescuentoGeneral.Should().Be(new DescuentoDto(TipoDescuentoEnum.Monto, 500m));
         sut.VigenciaDias.Should().Be(15d, "la vigencia del corregido corre desde hoy (PE-05)");
         sut.Editor.Renglones.Should().HaveCount(2);
         sut.Editor.Renglones[0].PrecioUnitario.Should().Be(2700m, "el corregido toma el precio de catálogo de hoy (PE-06)");
@@ -578,7 +557,7 @@ public class PresupuestoFormViewModelTests : IDisposable
         sut.SubtotalAPreciosAnteriores.Should().Be(2 * 2500m + 500m);
 
         // El mismo descuento se resta a los dos totales: la diferencia es solo el cambio de precios.
-        sut.Descuento = 1000d;
+        sut.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 1000m);
         sut.Total.Should().Be(2 * 2700m + 500m - 1000m);
         sut.TotalAPreciosAnteriores.Should().Be(2 * 2500m + 500m - 1000m);
     }
@@ -687,7 +666,7 @@ public class PresupuestoFormViewModelTests : IDisposable
             Arg.Is<CrearPresupuestoDto>(d =>
                 d.IdUsuario == IdUsuario &&
                 d.Titulo == "Lista escolar" &&
-                d.Descuento == 500m &&
+                d.Descuento == new DescuentoDto(TipoDescuentoEnum.Monto, 500m) &&
                 d.VigenciaDias == 15 &&
                 d.Items.Count == 1 &&
                 d.Items[0].PrecioUnitarioPactado == 2700m),

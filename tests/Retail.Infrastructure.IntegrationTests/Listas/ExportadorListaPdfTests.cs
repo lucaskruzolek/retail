@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
+using Retail.Domain.Enums;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Listas;
 using Retail.Infrastructure.Hardware;
 using Retail.Infrastructure.Listas;
@@ -66,6 +68,41 @@ public class ExportadorListaPdfTests
         contenido.Total.Should().Be(3600m.ToString("C0", Cultura));
         contenido.Leyendas.Should().Equal("Documento no válido como factura");
         contenido.TodosLosTextos().Should().NotContain("Lápiz descatalogado");
+    }
+
+    [Fact]
+    public async Task Crear_ListaConDescuentos_InformaLineaSubtotalYDescuentoGeneral()
+    {
+        var lista = CrearLista();
+        var conDescuento = lista.Renglones[0] with
+        {
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 600m),
+            MontoDescuento = 600m,
+            Subtotal = 3000m
+        };
+
+        var contenido = ContenidoListaPdf.Crear(
+            lista with
+            {
+                Renglones = [conDescuento],
+                Descuento = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m),
+                MontoDescuento = 300m,
+                TotalEstimado = 2700m
+            },
+            new DateOnly(2026, 11, 19),
+            Membrete);
+
+        contenido.Renglones.Single().Descuento.Should().Be($"-{600m.ToString("C0", Cultura)}");
+        contenido.Subtotal.Should().Be(3000m.ToString("C0", Cultura));
+        contenido.Descuento.Should().Be($"-{300m.ToString("C0", Cultura)}");
+        contenido.Total.Should().Be(2700m.ToString("C0", Cultura));
+
+        await using var flujo = new MemoryStream();
+        await new ExportadorListaPdf(Options.Create(Membrete)).ExportarAsync(
+            lista with { Descuento = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m), MontoDescuento = 300m },
+            new DateOnly(2026, 11, 19),
+            flujo);
+        flujo.Length.Should().BeGreaterThan(0);
     }
 
     private static ListaDto CrearLista()

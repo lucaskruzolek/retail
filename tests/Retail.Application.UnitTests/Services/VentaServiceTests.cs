@@ -3,6 +3,7 @@ using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -835,7 +836,7 @@ public class VentaServiceTests
             idCliente: null,
             titulo: null,
             renglones.Select(r => new RenglonAPresupuestar(r.IdArticulo, $"Artículo {r.IdArticulo}", r.Cantidad, r.Precio)).ToList(),
-            descuento: 0m,
+            descuento: null,
             Presupuesto.VigenciaPorDefectoDias,
             fechaEmision);
         presupuesto.Id = 5;
@@ -1198,7 +1199,7 @@ public class VentaServiceTests
         ConfigurarArticulos(cuaderno);
         ConfigurarFacturacion(puntoVenta: null);
 
-        var dto = CrearDto([Item(cuaderno, 1)], []) with { Descuento = 1500m };
+        var dto = CrearDto([Item(cuaderno, 1)], []) with { Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 1500m) };
 
         // Act
         var resultado = await _sut.RegistrarVentaAsync(dto);
@@ -1426,7 +1427,7 @@ public class VentaServiceTests
 
         var dto = CrearDto([Item(cuaderno, 1), Item(libro, 1)], [Pago(MedioPagoEnum.Efectivo, 11178m)]) with
         {
-            Descuento = 1242m
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 1242m)
         };
 
         // Act
@@ -1665,5 +1666,49 @@ public class VentaServiceTests
         dto.Facturar.Should().BeTrue();
         await _comprobanteRepository.Received(1).AddAsync(Arg.Any<ComprobanteFiscal>(), Arg.Any<CancellationToken>());
         await _ticketPrinterService.Received(1).ImprimirTicketVentaAsync(Arg.Any<VentaResponseDto>(), Arg.Any<CancellationToken>());
+    }
+
+    // ── Descuentos (RF-38) ──
+
+    [Fact]
+    public async Task RegistrarVentaAsync_ConDescuentos_ElServidorCalculaLosImportes()
+    {
+        // Arrange: el cliente manda importes inventados, que el servidor ignora.
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1235m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        var item = Item(cuaderno, 1) with { Descuento = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m), MontoDescuento = 999m };
+        var dto = CrearDto([item], [Pago(MedioPagoEnum.Efectivo, 1011m)]) with
+        {
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 100m)
+        };
+
+        // Act
+        var resultado = await _sut.RegistrarVentaAsync(dto);
+
+        // Assert
+        resultado.DescuentoItems.Should().Be(124m);
+        resultado.Subtotal.Should().Be(1111m);
+        resultado.Descuento.Should().Be(100m);
+        resultado.DescuentoGeneral.Should().Be(new DescuentoDto(TipoDescuentoEnum.Monto, 100m));
+        resultado.Total.Should().Be(1011m);
+        resultado.Items.Single().MontoDescuento.Should().Be(124m);
+        resultado.Items.Single().SubtotalItem.Should().Be(1111m);
+    }
+
+    [Fact]
+    public async Task RegistrarVentaAsync_DescuentoDelCienPorCiento_GuardaSinPagos()
+    {
+        var cuaderno = CrearArticulo(10, "Cuaderno", precio: 1500m, stock: 8);
+        ConfigurarArticulos(cuaderno);
+        var dto = CrearDto([Item(cuaderno, 1)], []) with
+        {
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 100m)
+        };
+
+        var resultado = await _sut.RegistrarVentaAsync(dto);
+
+        resultado.Total.Should().Be(0m);
+        cuaderno.StockActual.Should().Be(7);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

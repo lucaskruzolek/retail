@@ -27,6 +27,7 @@ using Retail.App.Views.Pages;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Pedidos;
@@ -613,7 +614,8 @@ public class VistaSnapshotTests
                 Substitute.For<IVentaService>(),
                 Substitute.For<ICurrentUserSession>(),
                 acceso,
-                Substitute.For<ILogger>());
+                Substitute.For<ILogger>(),
+                Substitute.For<IVentaDialogService>());
 
             var dialogo = new ListaFormDialog(viewModel);
             return SnapshotRenderer.Guardar(dialogo, 800, 700, carpeta + "/ListaFormDialog", () => viewModel.Editor.Renglones.Count > 0);
@@ -825,7 +827,7 @@ public class VistaSnapshotTests
             viewModel.Editor.Renglones[2].Cantidad = 2;
             viewModel.Titulo = "Útiles de 3.º grado";
             viewModel.Cliente = DatosDeMuestra.Clientes()[0];
-            viewModel.Descuento = 1500d;
+            viewModel.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 1500m);
 
             var dialogo = new PresupuestoFormDialog(viewModel);
             return SnapshotRenderer.Guardar(dialogo, 960, 760, carpeta + "/PresupuestoFormDialog_Nuevo", () => viewModel.Editor.Renglones.Count == 3);
@@ -913,7 +915,7 @@ public class VistaSnapshotTests
                 StockActual = 25,
                 EsServicio = false
             });
-            viewModel.Descuento = presupuesto.Descuento;
+            viewModel.DescuentoGeneral = presupuesto.Descuento;
             viewModel.PresupuestoCargado = new PresupuestoCargado(
                 presupuesto.IdPresupuesto,
                 presupuesto.Titulo,
@@ -922,6 +924,81 @@ public class VistaSnapshotTests
 
             var vista = new PosView(viewModel);
             return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/PosView_Presupuesto", () => viewModel.EstadoCajaVerificado);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void PosView_ConDescuentos_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        // Descuento en una línea (importe tachado y etiqueta) y sobre la compra, separados en el panel (RF-38)
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var caja = Substitute.For<ICajaService>();
+            caja.ObtenerTurnoActivoAsync(Arg.Any<CancellationToken>()).Returns(new TurnoCajaDto
+            {
+                IdTurno = 12,
+                IdUsuario = 1,
+                NombreUsuario = "admin",
+                FechaApertura = DateTime.UtcNow,
+                SaldoInicial = 5000m,
+                SaldoTeoricoEfectivo = 5000m,
+                Estado = EstadoTurnoEnum.Abierto
+            });
+
+            var viewModel = new PosViewModel(
+                Substitute.For<IVentaService>(),
+                caja,
+                Substitute.For<IInventarioService>(),
+                DatosDeMuestraPaginas.Sesion(1, false),
+                Substitute.For<IVentaDialogService>(),
+                Substitute.For<ICajaDialogService>(),
+                Substitute.For<IPresupuestoService>(),
+                Substitute.For<IPresupuestoDialogService>(),
+                Substitute.For<IClienteService>(),
+                Substitute.For<IListaService>(),
+                Substitute.For<IListaDialogService>());
+
+            var presupuesto = DatosDeMuestra.PresupuestoParaVenta(vigente: true);
+            foreach (var renglon in presupuesto.Renglones)
+            {
+                viewModel.Items.Add(new ItemVentaPosViewModel
+                {
+                    NumeroItem = viewModel.Items.Count + 1,
+                    IdArticulo = renglon.IdArticulo,
+                    CodigoBarras = renglon.CodigoBarras,
+                    Descripcion = renglon.Descripcion,
+                    PrecioUnitario = renglon.PrecioACobrar,
+                    Cantidad = renglon.Cantidad,
+                    StockActual = renglon.StockActual,
+                    EsDePresupuesto = true,
+                    CantidadMaxima = renglon.Cantidad
+                });
+            }
+
+            // Una línea nueva, agregada a precio de catálogo y sin tope
+            viewModel.AgregarArticuloAlTicket(new ArticuloVentaDto
+            {
+                IdArticulo = 3,
+                CodigoBarras = "7790001000035",
+                Descripcion = "Regla de plástico 30 cm",
+                PrecioVenta = 700m,
+                StockActual = 25,
+                EsServicio = false
+            });
+            viewModel.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m);
+            viewModel.Items[0].Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 500m);
+            viewModel.PresupuestoCargado = new PresupuestoCargado(
+                presupuesto.IdPresupuesto,
+                presupuesto.Titulo,
+                presupuesto.EstaVigente,
+                presupuesto.FechaVencimiento);
+
+            var vista = new PosView(viewModel);
+            return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/PosView_Descuentos", () => viewModel.EstadoCajaVerificado);
         });
 
         VerificarCaptura(ruta, error);
@@ -943,7 +1020,7 @@ public class VistaSnapshotTests
                 2,
                 7,
                 "Escuela N.º 12 Domingo F. Sarmiento",
-                9690m,
+                new DescuentoDto(TipoDescuentoEnum.Monto, 9690m),
                 184110m,
                 [new DetallePresupuestoDto { IdArticulo = 1, Descripcion = "Cuaderno", Cantidad = 3, PrecioUnitarioPactado = 2450m }],
                 servicio,
@@ -978,7 +1055,7 @@ public class VistaSnapshotTests
                 2,
                 7,
                 "Escuela N.º 12 Domingo F. Sarmiento",
-                500m,
+                new DescuentoDto(TipoDescuentoEnum.Monto, 500m),
                 184110m,
                 [new DetallePresupuestoDto { IdArticulo = 1, Descripcion = "Cuaderno", Cantidad = 3, PrecioUnitarioPactado = 2700m }],
                 Substitute.For<IPresupuestoService>(),
@@ -1168,6 +1245,25 @@ public class VistaSnapshotTests
 
             var vista = new ConsolaFiscalView(viewModel);
             return SnapshotRenderer.Guardar(vista, 1366, 768, carpeta + "/ConsolaFiscalView_Vacia", () => viewModel.EstaVacio);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void DescuentoDialog_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = new Retail.App.ViewModels.Comun.DescuentoDialogViewModel(
+                "Descuento de Cuaderno tapa dura",
+                12500m,
+                new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m));
+
+            var dialogo = new DescuentoDialog(viewModel);
+            return SnapshotRenderer.Guardar(dialogo, 420, 460, carpeta + "/DescuentoDialog");
         });
 
         VerificarCaptura(ruta, error);

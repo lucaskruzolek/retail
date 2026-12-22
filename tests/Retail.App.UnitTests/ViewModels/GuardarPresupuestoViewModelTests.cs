@@ -8,6 +8,7 @@ using NSubstitute.ExceptionExtensions;
 using Retail.App.Helpers;
 using Retail.App.Services;
 using Retail.App.ViewModels.Presupuestos;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Entities;
@@ -35,7 +36,7 @@ public class GuardarPresupuestoViewModelTests : IDisposable
             idUsuario: 2,
             idCliente,
             clienteNombre,
-            descuento,
+            descuento == 0m ? null : new DescuentoDto(TipoDescuentoEnum.Monto, descuento),
             total: 6000m,
             items:
             [
@@ -88,7 +89,7 @@ public class GuardarPresupuestoViewModelTests : IDisposable
             idUsuario: 2,
             idCliente: null,
             clienteNombre: null,
-            descuento: 0m,
+            descuento: null,
             total: 6000m,
             items: [new DetallePresupuestoDto { IdArticulo = 1, Descripcion = "Libro", Cantidad = 2, PrecioUnitarioPactado = 3000m }],
             _presupuestoService,
@@ -176,7 +177,7 @@ public class GuardarPresupuestoViewModelTests : IDisposable
                 && dto.IdCliente == 7
                 && dto.Titulo == "Lista del colegio"
                 && dto.VigenciaDias == 30
-                && dto.Descuento == 250m
+                && dto.Descuento == new DescuentoDto(TipoDescuentoEnum.Monto, 250m)
                 && dto.Items.Count == 1
                 && dto.Items[0].PrecioUnitarioPactado == 3000m),
             Arg.Any<CancellationToken>());

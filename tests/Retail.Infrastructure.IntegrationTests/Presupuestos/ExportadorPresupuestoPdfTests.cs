@@ -3,6 +3,7 @@ using System.Text;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Domain.Enums;
 using Retail.Infrastructure.Hardware;
@@ -134,6 +135,20 @@ public class ExportadorPresupuestoPdfTests
         // Assert
         act.Should().NotThrow();
         flujo.Length.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
+    public void Crear_LineaConDescuento_InformaImporteBrutoEtiquetaYDescuento()
+    {
+        var presupuesto = CrearPresupuesto();
+        var linea = presupuesto.Items[0] with { Descuento = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m) };
+
+        var contenido = ContenidoPresupuestoPdf.Crear(presupuesto with { Items = [linea] }, Membrete);
+
+        var renglon = contenido.Renglones.Should().ContainSingle().Subject;
+        renglon.Subtotal.Should().Be(3600m.ToString("C0", Cultura));
+        renglon.EtiquetaDescuento.Should().Be("Descuento 10 %");
+        renglon.Descuento.Should().Be($"-{360m.ToString("C0", Cultura)}");
     }
 
     private static PresupuestoDto CrearPresupuesto(string? titulo = null, string? clienteNombre = null, decimal descuento = 0m)

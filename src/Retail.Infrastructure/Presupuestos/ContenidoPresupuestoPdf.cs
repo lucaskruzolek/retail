@@ -46,6 +46,12 @@ internal sealed record ContenidoPresupuestoPdf(
             yield return renglon.Descripcion;
             yield return renglon.PrecioUnitario;
             yield return renglon.Subtotal;
+
+            if (renglon.Descuento is not null)
+            {
+                yield return renglon.EtiquetaDescuento!;
+                yield return renglon.Descuento;
+            }
         }
 
         yield return Subtotal;
@@ -81,7 +87,9 @@ internal sealed record ContenidoPresupuestoPdf(
                     i.Cantidad.ToString(Cultura),
                     i.Descripcion,
                     Moneda(i.PrecioUnitarioPactado),
-                    Moneda(i.SubtotalItem)))
+                    Moneda(i.Cantidad * i.PrecioUnitarioPactado),
+                    i.MontoDescuento > 0m ? $"Descuento {i.Descuento!.Etiqueta}" : null,
+                    i.MontoDescuento > 0m ? $"-{Moneda(i.MontoDescuento)}" : null))
                 .ToList(),
             Subtotal: Moneda(presupuesto.Subtotal),
             Descuento: presupuesto.Descuento > 0m ? $"-{Moneda(presupuesto.Descuento)}" : null,
@@ -96,4 +104,10 @@ internal sealed record ContenidoPresupuestoPdf(
 }
 
 /// <summary>Una fila de la tabla del presupuesto, con sus textos ya formateados.</summary>
-internal sealed record RenglonPresupuestoPdf(string Cantidad, string Descripcion, string PrecioUnitario, string Subtotal);
+internal sealed record RenglonPresupuestoPdf(
+    string Cantidad,
+    string Descripcion,
+    string PrecioUnitario,
+    string Subtotal,
+    string? EtiquetaDescuento,
+    string? Descuento);

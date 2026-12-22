@@ -473,23 +473,54 @@
                                             Width="112"
                                             IsReadOnly="True" />
 
-                        <DataGridTextColumn Header="Subtotal"
-                                            HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
-                                            Binding="{Binding SubtotalItemFormateado}"
-                                            ElementStyle="{StaticResource TextBlockCurrencyCell}"
-                                            Width="112"
-                                            IsReadOnly="True" />
-
-                        <DataGridTemplateColumn Width="52">
+                        <!-- Con descuento (RF-38): el importe original tachado y la etiqueta, sobre el neto -->
+                        <DataGridTemplateColumn Header="Subtotal"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                Width="128"
+                                                IsReadOnly="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.EliminarItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                            CommandParameter="{Binding}"
-                                            Style="{StaticResource IconDangerButtonStyle}"
-                                            ToolTip="Quitar la línea [Supr]"
-                                            HorizontalAlignment="Center">
-                                        <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="16" Height="16" />
-                                    </Button>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal"
+                                                    HorizontalAlignment="Right"
+                                                    Visibility="{Binding TieneDescuento, Converter={StaticResource BoolToVisConverter}}">
+                                            <TextBlock Text="{Binding ImporteBrutoFormateado}"
+                                                       FontFamily="{StaticResource FontFamilyNumeric}"
+                                                       Typography.NumeralAlignment="Tabular"
+                                                       FontSize="{StaticResource FontSizeXs}"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextDecorations="Strikethrough"
+                                                       Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding TextoDescuento}"
+                                                       FontSize="{StaticResource FontSizeXs}"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource SuccessForegroundBrush}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding SubtotalItemFormateado}" Style="{StaticResource TextBlockCurrencyCell}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <DataGridTemplateColumn Width="84">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button Command="{Binding DataContext.AplicarDescuentoItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource RowActionButtonStyle}"
+                                                Focusable="False"
+                                                ToolTip="Descuento de la línea"
+                                                AutomationProperties.Name="Aplicar descuento al artículo">
+                                            <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="16" Height="16" />
+                                        </Button>
+                                        <Button Command="{Binding DataContext.EliminarItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource IconDangerButtonStyle}"
+                                                ToolTip="Quitar la línea [Supr]">
+                                            <iconPacks:PackIconBoxIcons Kind="RegularTrash" Width="16" Height="16" />
+                                        </Button>
+                                    </StackPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -586,10 +617,25 @@
                         </DockPanel>
                         <DockPanel Margin="{StaticResource StackSm}">
                             <TextBlock Text="Subtotal" Style="{StaticResource TextBlockBodySecondary}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding SubtotalFormateado}" Style="{StaticResource ResumenValorStyle}" />
+                            <TextBlock Text="{Binding SubtotalBrutoFormateado}" Style="{StaticResource ResumenValorStyle}" />
+                        </DockPanel>
+                        <DockPanel Margin="{StaticResource StackSm}"
+                                   Visibility="{Binding TieneDescuentoItems, Converter={StaticResource BoolToVisConverter}}">
+                            <TextBlock Text="Descuentos por ítem" Style="{StaticResource TextBlockBodySecondary}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding DescuentoItemsFormateado}"
+                                       Style="{StaticResource ResumenValorStyle}"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
                         </DockPanel>
                         <DockPanel>
                             <TextBlock Text="Descuentos" Style="{StaticResource TextBlockBodySecondary}" VerticalAlignment="Center" />
+                            <Button Command="{Binding AplicarDescuentoGeneralCommand}"
+                                    Style="{StaticResource RowActionButtonStyle}"
+                                    Margin="4,0,0,0"
+                                    Focusable="False"
+                                    ToolTip="Descuento de la compra"
+                                    AutomationProperties.Name="Aplicar descuento a la compra">
+                                <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="16" Height="16" />
+                            </Button>
                             <TextBlock Text="{Binding DescuentoFormateado}"
                                        Style="{StaticResource ResumenValorStyle}"
                                        Foreground="{DynamicResource TextMutedBrush}" />

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Domain.Entities;
@@ -128,6 +129,8 @@ public class PresupuestoQueryService : IPresupuestoQueryService
                 FechaVencimiento = p.FechaVencimiento,
                 Subtotal = p.Subtotal,
                 Descuento = p.Descuento,
+                DescuentoGeneral = DescuentoDto.Desde(p.TipoDescuento, p.ValorDescuento),
+                DescuentoItems = p.DescuentoItems,
                 Total = p.Total,
                 Estado = p.Estado,
                 EstaVigente = p.FechaVencimiento >= hoy,
@@ -145,7 +148,9 @@ public class PresupuestoQueryService : IPresupuestoQueryService
                         CodigoBarras = d.Articulo != null ? d.Articulo.CodigoBarras : null,
                         Descripcion = d.Descripcion,
                         Cantidad = d.Cantidad,
-                        PrecioUnitarioPactado = d.PrecioUnitarioPactado
+                        PrecioUnitarioPactado = d.PrecioUnitarioPactado,
+                        Descuento = DescuentoDto.Desde(d.TipoDescuento, d.ValorDescuento),
+                        MontoDescuento = d.MontoDescuento
                     })
                     .ToList()
             })

@@ -14,6 +14,8 @@ public class PresupuestoConfiguration : IEntityTypeConfiguration<Presupuesto>
         builder.ToTable("PRESUPUESTOS", t =>
         {
             t.HasCheckConstraint("CK_PRESUPUESTOS_Totales", "[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0");
+            t.HasCheckConstraint("CK_PRESUPUESTOS_Descuento", CheckDescuento.Sql);
+            t.HasCheckConstraint("CK_PRESUPUESTOS_ImporteDescuento", "[descuento_items] >= 0");
         });
 
         builder.HasKey(p => p.Id);
@@ -54,6 +56,23 @@ public class PresupuestoConfiguration : IEntityTypeConfiguration<Presupuesto>
         builder.Property(p => p.Descuento)
             .HasColumnName("descuento")
             .HasPrecision(18, 2)
+            .IsRequired();
+
+        builder.Property(p => p.TipoDescuento)
+            .HasColumnName("tipo_descuento")
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.Property(p => p.ValorDescuento)
+            .HasColumnName("valor_descuento")
+            .HasPrecision(18, 2);
+
+        builder.Ignore(p => p.DescuentoComercial);
+
+        builder.Property(p => p.DescuentoItems)
+            .HasColumnName("descuento_items")
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m)
             .IsRequired();
 
         builder.Property(p => p.Total)

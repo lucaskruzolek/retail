@@ -41,7 +41,7 @@ public abstract class ListasPruebaBase : PedidosPruebaBase
 
     protected async Task<ListaArticulos> SembrarListaAsync(string nombre, params (Articulo Articulo, int Cantidad)[] renglones)
     {
-        var lista = ListaArticulos.Crear(nombre, IdUsuario, renglones.Select(r => (r.Articulo.Id, r.Cantidad)));
+        var lista = ListaArticulos.Crear(nombre, IdUsuario, renglones.Select(r => new RenglonAListar(r.Articulo.Id, r.Cantidad)));
         Contexto.Listas.Add(lista);
         await Contexto.SaveChangesAsync();
         return lista;

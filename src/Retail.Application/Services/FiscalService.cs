@@ -521,6 +521,8 @@ public class FiscalService : IFiscalService
             Descripcion = articulo?.Descripcion ?? $"Artículo {detalle.IdArticulo}",
             Cantidad = detalle.Cantidad,
             PrecioUnitario = detalle.PrecioUnitario,
+            Bonificacion = detalle.MontoDescuento,
+            BonificacionSinIva = ReglasMonetarias.Redondear(detalle.MontoDescuento / divisor),
             TratamientoIva = detalle.TratamientoIva,
             AlicuotaPorcentaje = discriminaIva ? alicuota * 100m : 0m,
             Importe = detalle.SubtotalItem,

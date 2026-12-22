@@ -1,5 +1,7 @@
 using Retail.Domain.Common;
+using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -23,9 +25,16 @@ public class RenglonLista : BaseEntity
 
     public int Cantidad { get; private set; }
 
+    public TipoDescuentoEnum? TipoDescuento { get; private set; }
+
+    public decimal? ValorDescuento { get; private set; }
+
+    /// <summary>Descuento de la línea, o <c>null</c>. No guarda el importe (DC-10).</summary>
+    public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
+
     protected RenglonLista() { }
 
-    internal RenglonLista(int idArticulo, int cantidad)
+    internal RenglonLista(int idArticulo, int cantidad, DescuentoComercial? descuento)
     {
         if (idArticulo <= 0)
         {
@@ -36,6 +45,13 @@ public class RenglonLista : BaseEntity
 
         IdArticulo = idArticulo;
         Cantidad = cantidad;
+        AplicarDescuento(descuento);
+    }
+
+    internal void AplicarDescuento(DescuentoComercial? descuento)
+    {
+        TipoDescuento = descuento?.Tipo;
+        ValorDescuento = descuento?.Valor;
     }
 
     internal void SumarCantidad(int cantidad)

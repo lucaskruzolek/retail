@@ -164,6 +164,16 @@ El Punto de Venta (`PosView`, tecla rápida **`[F1]`**) es el centro neurálgico
    * **`[F8]`:** Cancela el ticket completo previa confirmación rápida, limpiando la grilla.
    * **`[F12]`:** Dispara el diálogo de cobro final.
 
+### Descuentos
+Cualquier operador puede descontar. Se hace solo con botones, sin atajos de teclado.
+
+* **En una línea:** el botón de etiqueta, junto al de quitar, abre el diálogo de descuento. Elija **Porcentaje** o **Importe**; el diálogo muestra cuánto se descuenta y cómo queda. El descuento es sobre la línea completa, no por unidad. La fila muestra el importe original tachado y el descontado.
+* **En la compra:** el botón de la fila "Descuentos", en el panel derecho, descuenta sobre el total ya rebajado por los descuentos de línea. El panel muestra por separado "Descuentos por ítem" y "Descuentos".
+* **Cambiar o quitar:** vuelva a tocar el mismo botón; el diálogo ofrece **Quitar descuento**.
+* Un porcentaje se redondea a pesos enteros y un descuento nunca supera el importe sobre el que se aplica.
+* **Presupuestos y listas:** los descuentos se guardan y vuelven al cargarlos. Si un presupuesto venció, se recalculan sobre los precios de hoy. Al **agregar** una lista a un ticket con artículos no se trae el descuento de la compra (se avisa); al **reemplazar** el ticket se traen todos. En las pantallas de presupuestos y listas se cargan con los mismos botones.
+* **Total $ 0:** con un 100 % de descuento el cobro se confirma sin pagos y sin comprobante fiscal.
+
 ---
 
 ## Capítulo 5: Diálogo de Cobro Multimedio y Facturación Fiscal

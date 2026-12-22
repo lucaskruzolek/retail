@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Ventas;
 
 namespace Retail.Application.DTOs.Presupuestos;
@@ -21,8 +22,8 @@ public record class PresupuestoParaVentaDto
 
     public required DateOnly FechaVencimiento { get; init; }
 
-    /// <summary>Descuento del presupuesto: valor inicial editable del ticket (PS-15).</summary>
-    public required decimal Descuento { get; init; }
+    /// <summary>Descuento general del presupuesto; un porcentaje se recalcula sobre los precios a cobrar (DC-14).</summary>
+    public DescuentoDto? Descuento { get; init; }
 
     /// <summary>Solo los renglones cuyo artículo sigue activo.</summary>
     public required IReadOnlyList<RenglonPresupuestoParaVentaDto> Renglones { get; init; }

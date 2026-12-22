@@ -2,6 +2,7 @@ using FluentAssertions;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 using Xunit;
 
 namespace Retail.Domain.UnitTests.Entities;
@@ -26,7 +27,12 @@ public class PresupuestoTests
         decimal descuento = 0m,
         int vigenciaDias = Presupuesto.VigenciaPorDefectoDias)
     {
-        return Presupuesto.Emitir(1, idCliente, titulo, renglones ?? [Renglon()], descuento, vigenciaDias, Hoy);
+        return Presupuesto.Emitir(1, idCliente, titulo, renglones ?? [Renglon()], Monto(descuento), vigenciaDias, Hoy);
+    }
+
+    private static DescuentoComercial? Monto(decimal valor)
+    {
+        return valor == 0m ? null : DescuentoComercial.Crear(TipoDescuentoEnum.Monto, valor);
     }
 
     // ───────────────────── Emisión ─────────────────────
@@ -76,7 +82,7 @@ public class PresupuestoTests
     [InlineData(1, 1, -4)]
     public void Emitir_IdentificadoresInvalidos_LanzaArgumentOutOfRangeException(int idUsuario, int idArticulo, int? idCliente)
     {
-        var act = () => Presupuesto.Emitir(idUsuario, idCliente, null, [Renglon(idArticulo)], 0m, 15, Hoy);
+        var act = () => Presupuesto.Emitir(idUsuario, idCliente, null, [Renglon(idArticulo)], null, 15, Hoy);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -84,7 +90,7 @@ public class PresupuestoTests
     [Fact]
     public void Emitir_ConRenglonesNulos_LanzaArgumentNullException()
     {
-        var act = () => Presupuesto.Emitir(1, null, null, null!, 0m, 15, Hoy);
+        var act = () => Presupuesto.Emitir(1, null, null, null!, null, 15, Hoy);
 
         act.Should().Throw<ArgumentNullException>();
     }
@@ -182,11 +188,12 @@ public class PresupuestoTests
     }
 
     [Fact]
-    public void Emitir_ConDescuentoMayorAlSubtotal_LanzaDomainException()
+    public void Emitir_ConDescuentoMayorAlSubtotal_LoTopaEnElSubtotal()
     {
-        var act = () => Emitir([Renglon(cantidad: 1, precio: 100m)], descuento: 100.01m);
+        var presupuesto = Emitir([Renglon(cantidad: 1, precio: 100m)], descuento: 100.01m);
 
-        act.Should().Throw<DomainException>();
+        presupuesto.Descuento.Should().Be(100m);
+        presupuesto.Total.Should().Be(0m);
     }
 
     [Fact]
@@ -450,7 +457,7 @@ public class PresupuestoTests
     [Fact]
     public void Emitir_ConIdPresupuestoReemplazado_LoGuarda()
     {
-        var presupuesto = Presupuesto.Emitir(1, 5, null, [Renglon()], 0m, Presupuesto.VigenciaPorDefectoDias, Hoy, idPresupuestoReemplazado: 41);
+        var presupuesto = Presupuesto.Emitir(1, 5, null, [Renglon()], null, Presupuesto.VigenciaPorDefectoDias, Hoy, idPresupuestoReemplazado: 41);
 
         presupuesto.IdPresupuestoReemplazado.Should().Be(41);
     }
@@ -466,7 +473,7 @@ public class PresupuestoTests
     [InlineData(-3)]
     public void Emitir_ConIdPresupuestoReemplazadoInvalido_LanzaArgumentOutOfRangeException(int idReemplazado)
     {
-        var act = () => Presupuesto.Emitir(1, 5, null, [Renglon()], 0m, Presupuesto.VigenciaPorDefectoDias, Hoy, idReemplazado);
+        var act = () => Presupuesto.Emitir(1, 5, null, [Renglon()], null, Presupuesto.VigenciaPorDefectoDias, Hoy, idReemplazado);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }

@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Common;
 using Retail.Domain.Entities;
 
 namespace Retail.Application.DTOs.Presupuestos;
@@ -19,7 +20,8 @@ public record class CrearPresupuestoDto
     /// <summary>Nota interna opcional (PS-20): nunca se entrega al cliente.</summary>
     public string? Titulo { get; init; }
 
-    public decimal Descuento { get; init; } = 0;
+    /// <summary>Descuento general del presupuesto, o <c>null</c> (RF-38).</summary>
+    public DescuentoDto? Descuento { get; init; }
 
     /// <summary>Días de validez, entre <see cref="Presupuesto.VigenciaMinimaDias"/> y <see cref="Presupuesto.VigenciaMaximaDias"/>.</summary>
     public int VigenciaDias { get; init; } = Presupuesto.VigenciaPorDefectoDias;

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Reportes;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
+using Retail.Domain.ValueObjects;
 using Retail.Infrastructure.IntegrationTests.TestData;
 using Retail.Infrastructure.Persistence.Context;
 using Retail.Infrastructure.Persistence.Services;
@@ -95,6 +96,30 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
         resumen.Descuentos.Should().Be(100m);
         resumen.CostoTotal.Should().Be(2 * 100m + 400m);
         idVenta.Should().BePositive();
+    }
+
+    [Fact]
+    public async Task ObtenerResumenVentas_ConDescuentoDeLineaYGeneral_SumaAmbos()
+    {
+        // Arrange: línea de 1000 con $ 100 de descuento; 10 % general sobre 900.
+        var a = await ArticuloAsync("Cuaderno", precio: 500m, costo: 100m);
+        var venta = Venta.Registrar(_idTurno, _idCajero1, null);
+        venta.AgregarItem(a.Id, 2, 500m, 100m, a.TratamientoIva, DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 100m));
+        venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Porcentaje, 10m));
+        venta.ImputarPago(MedioPagoEnum.Efectivo, venta.Total);
+        _context.Ventas.Add(venta);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        await _context.Database.ExecuteSqlRawAsync(
+            "UPDATE VENTAS SET fecha_hora = {0} WHERE id_venta = {1}", Utc(2026, 10, 14, 15), venta.Id);
+        var rango = RangoLocal(new DateOnly(2026, 10, 14), new DateOnly(2026, 10, 14));
+
+        // Act
+        var resumen = await _sut.ObtenerResumenVentasAsync(rango);
+
+        // Assert
+        resumen.TotalVendido.Should().Be(810m);
+        resumen.Descuentos.Should().Be(190m);
     }
 
     [Fact]
@@ -491,7 +516,7 @@ public class ReporteQueryServiceTests : IAsyncLifetime, IDisposable
 
         if (descuento > 0m)
         {
-            venta.AplicarDescuento(descuento);
+            venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Monto, descuento));
         }
 
         venta.ImputarPago(MedioPagoEnum.Efectivo, venta.Total);

@@ -11,6 +11,8 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
         builder.ToTable("VENTAS", t =>
         {
             t.HasCheckConstraint("CK_VENTAS_Totales", "[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0");
+            t.HasCheckConstraint("CK_VENTAS_Descuento", CheckDescuento.Sql);
+            t.HasCheckConstraint("CK_VENTAS_ImporteDescuento", "[descuento_items] >= 0");
         });
 
         builder.HasKey(v => v.Id);
@@ -50,6 +52,23 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
             .HasPrecision(18, 2)
             .IsRequired();
 
+        builder.Property(v => v.TipoDescuento)
+            .HasColumnName("tipo_descuento")
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.Property(v => v.ValorDescuento)
+            .HasColumnName("valor_descuento")
+            .HasPrecision(18, 2);
+
+        builder.Ignore(v => v.DescuentoComercial);
+
+        builder.Property(v => v.DescuentoItems)
+            .HasColumnName("descuento_items")
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m)
+            .IsRequired();
+
         builder.Property(v => v.Total)
             .HasColumnName("total")
             .HasPrecision(18, 2)
@@ -69,7 +88,7 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
         builder.HasIndex(v => v.FechaHora)
             .HasDatabaseName("IX_VENTAS_fecha_hora")
             .HasFilter("[deleted_at] IS NULL")
-            .IncludeProperties(v => new { v.Subtotal, v.Descuento, v.Total, v.IdUsuario });
+            .IncludeProperties(v => new { v.Subtotal, v.Descuento, v.DescuentoItems, v.Total, v.IdUsuario });
 
         builder.HasOne(v => v.TurnoCaja)
             .WithMany(tc => tc.Ventas)

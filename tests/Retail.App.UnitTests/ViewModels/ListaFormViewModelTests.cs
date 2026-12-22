@@ -24,6 +24,7 @@ public class ListaFormViewModelTests : IDisposable
     private readonly IVentaService _ventaService = Substitute.For<IVentaService>();
     private readonly ICurrentUserSession _sesion = Substitute.For<ICurrentUserSession>();
     private readonly CargaSerializada _acceso = new();
+    private readonly IVentaDialogService _ventaDialogService = Substitute.For<IVentaDialogService>();
 
     public ListaFormViewModelTests()
     {
@@ -34,6 +35,20 @@ public class ListaFormViewModelTests : IDisposable
     {
         _acceso.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    [Fact]
+    public void AplicarDescuentoGeneral_Aceptado_RestaDelTotalDeHoy()
+    {
+        var sut = CrearEdicion(Renglon(1, "Libro", 2, 500m));
+        _ventaDialogService.MostrarDescuento(Arg.Any<string>(), 1000m, null)
+            .Returns(new Retail.App.Services.ResultadoDescuento(
+                new Retail.Application.DTOs.Common.DescuentoDto(Retail.Domain.Enums.TipoDescuentoEnum.Porcentaje, 10m)));
+
+        sut.AplicarDescuentoGeneralCommand.Execute(null);
+
+        sut.DescuentoAplicado.Should().Be(100m);
+        sut.TotalDeHoy.Should().Be(900m);
     }
 
     private ListaFormViewModel CrearNueva()
@@ -55,7 +70,7 @@ public class ListaFormViewModelTests : IDisposable
 
     private ListaFormViewModel Crear(ListaDto? lista)
     {
-        return new ListaFormViewModel(lista, _listaService, _ventaService, _sesion, _acceso, NullLogger.Instance);
+        return new ListaFormViewModel(lista, _listaService, _ventaService, _sesion, _acceso, NullLogger.Instance, _ventaDialogService);
     }
 
     private static RenglonListaDto Renglon(int idArticulo, string descripcion, int cantidad, decimal precio, bool disponible = true)

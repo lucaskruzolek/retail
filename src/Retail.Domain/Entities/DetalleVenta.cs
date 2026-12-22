@@ -1,5 +1,6 @@
 using Retail.Domain.Common;
 using Retail.Domain.Enums;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -33,11 +34,22 @@ public class DetalleVenta : BaseEntity
     /// </summary>
     public TratamientoIvaEnum TratamientoIva { get; private set; }
 
+    public TipoDescuentoEnum? TipoDescuento { get; private set; }
+
+    public decimal? ValorDescuento { get; private set; }
+
+    /// <summary>Importe descontado sobre la línea completa (DC-02).</summary>
+    public decimal MontoDescuento { get; private set; }
+
+    /// <summary>Importe neto de la línea: cantidad por precio menos el descuento (DC-11).</summary>
     public decimal SubtotalItem { get; private set; }
+
+    /// <summary>Descuento de la línea, o <c>null</c>. No se persiste como tal: sale del tipo y del valor.</summary>
+    public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
 
     protected DetalleVenta() { }
 
-    internal DetalleVenta(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario, TratamientoIvaEnum tratamientoIva)
+    internal DetalleVenta(int idArticulo, int cantidad, decimal precioUnitario, decimal costoUnitario, TratamientoIvaEnum tratamientoIva, DescuentoComercial? descuento)
     {
         if (!Enum.IsDefined(tratamientoIva))
         {
@@ -66,7 +78,9 @@ public class DetalleVenta : BaseEntity
         CostoUnitario = costoUnitario;
         TratamientoIva = tratamientoIva;
         Cantidad = cantidad;
-        SubtotalItem = Cantidad * PrecioUnitario;
+        TipoDescuento = descuento?.Tipo;
+        ValorDescuento = descuento?.Valor;
+        RecalcularImporte();
     }
 
     internal void SumarCantidad(int cantidad)
@@ -74,7 +88,14 @@ public class DetalleVenta : BaseEntity
         ValidarCantidad(cantidad);
 
         Cantidad = checked(Cantidad + cantidad);
-        SubtotalItem = Cantidad * PrecioUnitario;
+        RecalcularImporte();
+    }
+
+    private void RecalcularImporte()
+    {
+        var bruto = Cantidad * PrecioUnitario;
+        MontoDescuento = DescuentoComercial?.CalcularSobre(bruto) ?? 0m;
+        SubtotalItem = bruto - MontoDescuento;
     }
 
     private static void ValidarCantidad(int cantidad)

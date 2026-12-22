@@ -181,6 +181,16 @@ graph TD
 | **`COBRANZAS_CLIENTES`** | `CK_COBRANZAS_CLIENTES_Monto` | `[monto] > 0` | Cancelación de deuda mayor a cero. |
 | **`VENTAS`** | `CK_VENTAS_Totales` | `[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0` | Totales consolidados de mostrador no negativos. |
 | **`DETALLE_VENTAS`** | `CK_DETALLE_VENTAS_Valores` | `[cantidad] > 0 AND [precio_unitario] >= 0 AND [costo_unitario] >= 0 AND [subtotal_item] >= 0` | Cantidad vendida mayor a cero; precio y costo histórico (RF-25) no negativos. |
+| **`VENTAS`** | `CK_VENTAS_Descuento` | `(tipo y valor ambos NULL) OR (ambos presentes AND [valor_descuento] > 0 AND (tipo = 'Monto' OR (tipo = 'Porcentaje' AND valor <= 100)))` | Descuento coherente (RF-38, DC-06). Espeja `DescuentoComercial`; la regla compartida vive en `CheckDescuento`. |
+| **`DETALLE_VENTAS`** | `CK_DETALLE_VENTAS_Descuento` | `(tipo y valor ambos NULL) OR (ambos presentes AND [valor_descuento] > 0 AND (tipo = 'Monto' OR (tipo = 'Porcentaje' AND valor <= 100)))` | Descuento coherente (RF-38, DC-06). Espeja `DescuentoComercial`; la regla compartida vive en `CheckDescuento`. |
+| **`PRESUPUESTOS`** | `CK_PRESUPUESTOS_Descuento` | `(tipo y valor ambos NULL) OR (ambos presentes AND [valor_descuento] > 0 AND (tipo = 'Monto' OR (tipo = 'Porcentaje' AND valor <= 100)))` | Descuento coherente (RF-38, DC-06). Espeja `DescuentoComercial`; la regla compartida vive en `CheckDescuento`. |
+| **`DETALLE_PRESUPUESTOS`** | `CK_DETALLE_PRESUPUESTOS_Descuento` | `(tipo y valor ambos NULL) OR (ambos presentes AND [valor_descuento] > 0 AND (tipo = 'Monto' OR (tipo = 'Porcentaje' AND valor <= 100)))` | Descuento coherente (RF-38, DC-06). Espeja `DescuentoComercial`; la regla compartida vive en `CheckDescuento`. |
+| **`LISTAS_ARTICULOS`** | `CK_LISTAS_ARTICULOS_Descuento` | `(tipo y valor ambos NULL) OR (ambos presentes AND [valor_descuento] > 0 AND (tipo = 'Monto' OR (tipo = 'Porcentaje' AND valor <= 100)))` | Descuento coherente (RF-38, DC-06). Espeja `DescuentoComercial`; la regla compartida vive en `CheckDescuento`. |
+| **`RENGLONES_LISTA`** | `CK_RENGLONES_LISTA_Descuento` | `(tipo y valor ambos NULL) OR (ambos presentes AND [valor_descuento] > 0 AND (tipo = 'Monto' OR (tipo = 'Porcentaje' AND valor <= 100)))` | Descuento coherente (RF-38, DC-06). Espeja `DescuentoComercial`; la regla compartida vive en `CheckDescuento`. |
+| **`VENTAS`** | `CK_VENTAS_ImporteDescuento` | `[descuento_items] >= 0` | Importe descontado no negativo (RF-38). |
+| **`DETALLE_VENTAS`** | `CK_DETALLE_VENTAS_ImporteDescuento` | `[monto_descuento] >= 0` | Importe descontado no negativo (RF-38). |
+| **`PRESUPUESTOS`** | `CK_PRESUPUESTOS_ImporteDescuento` | `[descuento_items] >= 0` | Importe descontado no negativo (RF-38). |
+| **`DETALLE_PRESUPUESTOS`** | `CK_DETALLE_PRESUPUESTOS_ImporteDescuento` | `[monto_descuento] >= 0` | Importe descontado no negativo (RF-38). |
 | **`PAGOS_VENTA`** | `CK_PAGOS_VENTA_Monto` | `[monto] > 0` | Medios de pago imputados mayores a cero. |
 | **`PRESUPUESTOS`** | `CK_PRESUPUESTOS_Totales` | `[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0` | Totales de cotización no negativos. |
 | **`DETALLE_PRESUPUESTOS`**| `CK_DETALLE_PRESUPUESTOS_Valores`| `[cantidad] > 0 AND [precio_unitario_pactado] >= 0 AND [subtotal_item] >= 0` | Cantidad presupuestada mayor a cero y precios pactados válidos. |
