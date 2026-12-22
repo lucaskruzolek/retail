@@ -56,6 +56,13 @@ public sealed class InicioSesionUnica
                 .IniciarAsync(idUsuario, idTerminal);
         }
 
+        if (resultado.ActualizacionEnCurso)
+        {
+            _logger.LogInformation("Inicio rechazado: hay una actualización en curso");
+            _avisos.RechazarInicio("Retail se está actualizando. Vuelva a abrirlo en unos minutos.");
+            return false;
+        }
+
         if (!resultado.Iniciada)
         {
             _logger.LogWarning(

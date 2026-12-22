@@ -18,6 +18,11 @@ public interface IInstaladorVersiones
     /// </summary>
     VersionProducto? ObtenerVersionAnterior();
 
+    /// <summary>
+    /// La versión ya está descomprimida en su carpeta, activa o no: no hace falta volver a descargarla.
+    /// </summary>
+    bool EstaInstalada(VersionProducto version);
+
     string ObtenerRutaDescarga(VersionProducto version);
 
     /// <summary>
@@ -36,7 +41,7 @@ public interface IInstaladorVersiones
     void PurgarVersiones(int cantidadAConservar);
 
     /// <summary>
-    /// Hay un <c>Retail.App.exe</c> de esta instalación abierto: cambiar de versión debajo de él no es seguro.
+    /// Retail está abierto en esta PC (<see cref="InstanciaRetail"/>): cambiar de versión debajo de él no es seguro.
     /// </summary>
     bool HayInstanciasEnEjecucion();
 

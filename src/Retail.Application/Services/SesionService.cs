@@ -32,10 +32,25 @@ public class SesionService : ISesionService
         _mantenimientoValidator = mantenimientoValidator ?? throw new ArgumentNullException(nameof(mantenimientoValidator));
     }
 
-    public Task<ResultadoInicioSesionDto> IniciarAsync(int idUsuario, int idTerminal, CancellationToken cancellationToken = default)
+    public async Task<ResultadoInicioSesionDto> IniciarAsync(int idUsuario, int idTerminal, CancellationToken cancellationToken = default)
     {
         ValidarIds(idUsuario, idTerminal);
-        return _sesiones.IniciarAsync(idUsuario, idTerminal, cancellationToken);
+        var resultado = await _sesiones.IniciarAsync(idUsuario, idTerminal, cancellationToken);
+        if (!resultado.Iniciada)
+        {
+            return resultado;
+        }
+
+        // El orden importa: acá se registra la sesión y después se mira el aviso; el agente pone el aviso y después cuenta
+        // sesiones. Así, si coinciden, al menos uno de los dos ve al otro y nadie queda trabajando durante la migración.
+        var mantenimiento = await _sesiones.ObtenerMantenimientoAsync(cancellationToken);
+        if (!mantenimiento.ActualizacionEnCurso)
+        {
+            return resultado;
+        }
+
+        await _sesiones.CerrarAsync(idUsuario, idTerminal, cancellationToken);
+        return new ResultadoInicioSesionDto { Iniciada = false, ActualizacionEnCurso = true };
     }
 
     public Task<EstadoLatidoDto> RenovarAsync(int idUsuario, int idTerminal, CancellationToken cancellationToken = default)

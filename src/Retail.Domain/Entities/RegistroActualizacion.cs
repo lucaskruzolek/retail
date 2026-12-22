@@ -61,6 +61,14 @@ public class RegistroActualizacion : BaseEntity, IAggregateRoot
 
     public string? Detalle { get; private set; }
 
+    private const string PrefijoMotivoProgramada = "Actualización a la versión ";
+    private const string PrefijoMotivoEnCurso = "Aplicando la actualización a la versión ";
+
+    /// <summary>
+    /// La aprobó un Gerente, así que puede cerrar las sesiones abiertas (AU-20). La automática del canal piloto no.
+    /// </summary>
+    public bool AprobadaPorUnaPersona => IdUsuarioAprobo is not null;
+
     /// <summary>
     /// Texto del aviso de mantenimiento (MT-12) de esta versión. Lo usa la UI al programarlo y la tarea al levantarlo:
     /// comparar el motivo es lo que evita cancelar el mantenimiento de otra causa (por ejemplo, una restauración).
@@ -68,8 +76,25 @@ public class RegistroActualizacion : BaseEntity, IAggregateRoot
     public static string MotivoMantenimientoPara(VersionProducto version)
     {
         ArgumentNullException.ThrowIfNull(version);
-        return $"Actualización a la versión {version}";
+        return $"{PrefijoMotivoProgramada}{version}";
     }
+
+    /// <summary>
+    /// Motivo que pone el servidor cuando ya empezó a aplicarla: desde ese momento nadie puede iniciar sesión.
+    /// </summary>
+    public static string MotivoEnCursoPara(VersionProducto version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        return $"{PrefijoMotivoEnCurso}{version}";
+    }
+
+    /// <summary>El aviso de mantenimiento es de una actualización, programada o en curso (y no de una restauración).</summary>
+    public static bool EsMotivoDeActualizacion(string? motivo) =>
+        motivo is not null
+        && (motivo.StartsWith(PrefijoMotivoProgramada, StringComparison.Ordinal) || EsMotivoEnCurso(motivo));
+
+    public static bool EsMotivoEnCurso(string? motivo) =>
+        motivo is not null && motivo.StartsWith(PrefijoMotivoEnCurso, StringComparison.Ordinal);
 
     /// <summary>
     /// Aprobación de un Gerente. Una fecha anterior a un minuto atrás es un error de carga: "ahora" se admite porque

@@ -672,7 +672,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- Actualizaciones (solo Gerente, Track 6.8, AU-9/AU-15/AU-16): la versión de esta PC (el servidor), la que ofrece el
+            <!-- Actualizaciones (solo Gerente, Track 6.8, AU-9/AU-16/AU-20): la versión de esta PC (el servidor), la que ofrece el
                  canal, la aprobación para esta noche o ahora, y el historial. Las terminales se actualizan solas después. -->
             <Border Style="{StaticResource DialogSectionStyle}"
                     Margin="{StaticResource StackLg}"
@@ -695,7 +695,7 @@
                         </Button>
                     </Grid>
 
-                    <TextBlock Text="Retail se actualiza primero en el servidor; después cada terminal lo hace sola, al iniciar Windows o dentro de la hora. La versión instalada es la de esta PC."
+                    <TextBlock Text="Retail se actualiza primero en el servidor; después cada terminal lo hace sola, al cerrar o abrir Retail. La versión instalada es la de esta PC."
                                Style="{StaticResource TextBlockCaption}"
                                TextWrapping="Wrap"
                                Margin="{StaticResource StackMd}" />
@@ -845,7 +845,7 @@
                                 </StackPanel>
                             </Button>
                         </WrapPanel>
-                        <TextBlock Text="Se actualiza primero el servidor y después las terminales, solas. Las terminales reciben un aviso de mantenimiento; nadie pierde una venta en curso, porque la actualización espera a que todos cierren Retail."
+                        <TextBlock Text="Se actualiza primero el servidor y después las terminales, solas. Las terminales reciben un aviso y, llegada la hora, Retail se cierra solo en todas: lo que no se haya guardado se pierde."
                                    Style="{StaticResource TextBlockCaption}"
                                    TextWrapping="Wrap" />
                     </StackPanel>

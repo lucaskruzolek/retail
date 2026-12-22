@@ -33,9 +33,15 @@ public interface ISesionesActivas
     Task<bool> ForzarCierreAsync(int idUsuario, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Programa el mantenimiento para dentro de <paramref name="minutosDesdeAhora"/> minutos (hora del servidor).
+    /// Borra todas las sesiones: el cierre forzado de una actualización aprobada (AU-20). Devuelve cuántas había.
     /// </summary>
-    Task ProgramarMantenimientoAsync(int minutosDesdeAhora, string? motivo, int idUsuario, CancellationToken cancellationToken = default);
+    Task<int> CerrarTodasAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Programa el mantenimiento para dentro de <paramref name="minutosDesdeAhora"/> minutos (hora del servidor).
+    /// <paramref name="idUsuario"/> es nulo cuando lo programa el agente de actualización.
+    /// </summary>
+    Task ProgramarMantenimientoAsync(int minutosDesdeAhora, string? motivo, int? idUsuario, CancellationToken cancellationToken = default);
 
     Task CancelarMantenimientoAsync(CancellationToken cancellationToken = default);
 

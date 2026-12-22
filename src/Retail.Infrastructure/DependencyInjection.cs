@@ -202,6 +202,7 @@ public static class DependencyInjection
         });
 
         services.AddSingleton<IInstaladorVersiones, InstaladorVersiones>();
+        services.AddSingleton<ITareaActualizacion, TareaActualizacionWindows>();
     }
 
     /// <summary>

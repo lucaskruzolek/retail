@@ -15,16 +15,13 @@ using Retail.Domain.Exceptions;
 namespace Retail.App.ViewModels.Ajustes;
 
 /// <summary>
-/// Tarjeta "Actualizaciones" de Ajustes (Track 6.8, AU-9, AU-15, AU-16): muestra la versión de esta PC (el servidor) y la que
+/// Tarjeta "Actualizaciones" de Ajustes (Track 6.8, AU-9, AU-16, AU-20): muestra la versión de esta PC (el servidor) y la que
 /// ofrece el canal, deja al Gerente aprobarla para esta noche o ahora, cancelar la aprobación pendiente y ver el historial.
 /// Solo la ve el Gerente.
 /// </summary>
 public partial class ActualizacionesViewModel : ObservableObject
 {
     private const int CantidadHistorial = 10;
-
-    // "Actualizar ahora" no corta a nadie (AU-15): da un margen para que el aviso de mantenimiento llegue a las terminales.
-    private static readonly TimeSpan MargenActualizarAhora = TimeSpan.FromMinutes(5);
 
     private static readonly CultureInfo CulturaArgentina = new("es-AR");
 
@@ -159,7 +156,7 @@ public partial class ActualizacionesViewModel : ObservableObject
         await AprobarAsync(fechaUtc, $"Actualización programada para las {hora}.");
     }
 
-    /// <summary>Programa la actualización dentro de 5 minutos, con el aviso de mantenimiento a las terminales (AU-15).</summary>
+    /// <summary>Aprueba para ahora: el servicio decide el margen y, cumplido, todas las terminales se cierran solas (AU-20).</summary>
     [RelayCommand(CanExecute = nameof(PuedeOperar))]
     private async Task ActualizarAhoraAsync()
     {
@@ -170,17 +167,17 @@ public partial class ActualizacionesViewModel : ObservableObject
 
         var confirmado = _dialogos.Confirmar(
             "Actualizar ahora",
-            $"Las terminales verán un aviso de mantenimiento y no se podrá cobrar desde ese momento.{Environment.NewLine}{Environment.NewLine}" +
-            $"La versión {Disponible.VersionDisponible} se aplica cuando todos cierren Retail: no se cierra la sesión de nadie, " +
-            $"así que cada cajero debe terminar su venta y salir.{Environment.NewLine}{Environment.NewLine}¿Desea continuar?");
+            $"La versión {Disponible.VersionDisponible} se instala en unos 5 minutos, o en 1 si no hay otras terminales abiertas." +
+            $"{Environment.NewLine}{Environment.NewLine}" +
+            "Al llegar la hora, Retail se cierra solo en todas las terminales, también en esta. Una venta sin cobrar o un " +
+            $"formulario sin guardar se pierden.{Environment.NewLine}{Environment.NewLine}¿Desea continuar?");
 
         if (!confirmado)
         {
             return;
         }
 
-        var fechaUtc = _reloj.GetUtcNow().UtcDateTime + MargenActualizarAhora;
-        await AprobarAsync(fechaUtc, "Actualización aprobada: las terminales ya reciben el aviso de mantenimiento.");
+        await AprobarAsync(null, "Actualización aprobada: Retail se va a cerrar solo en todas las terminales.");
     }
 
     [RelayCommand(CanExecute = nameof(PuedeCancelar))]
@@ -223,7 +220,7 @@ public partial class ActualizacionesViewModel : ObservableObject
         }
     }
 
-    private async Task AprobarAsync(DateTime fechaProgramadaUtc, string avisoExito)
+    private async Task AprobarAsync(DateTime? fechaProgramadaUtc, string avisoExito)
     {
         if (Disponible is not { HayVersionNueva: true } disponible || _session.IdUsuario is not int idActor)
         {
@@ -233,7 +230,7 @@ public partial class ActualizacionesViewModel : ObservableObject
         EstaOcupado = true;
         try
         {
-            await _actualizaciones.AprobarAsync(idActor, disponible.VersionDisponible, fechaProgramadaUtc, avisarTerminales: true);
+            var registro = await _actualizaciones.AprobarAsync(idActor, disponible.VersionDisponible, fechaProgramadaUtc, avisarTerminales: true);
 
             // Auditoría: corta el servicio de todo el comercio en la hora indicada.
             if (_logger.IsEnabled(LogLevel.Information))
@@ -242,7 +239,7 @@ public partial class ActualizacionesViewModel : ObservableObject
                     "El usuario {IdUsuario} aprobó la actualización a la versión {Version} para {FechaProgramadaUtc:u}.",
                     idActor,
                     disponible.VersionDisponible,
-                    fechaProgramadaUtc);
+                    registro.FechaProgramadaUtc);
             }
 
             _dialogos.MostrarAviso(avisoExito, TipoAvisoFlotanteEnum.Exito);

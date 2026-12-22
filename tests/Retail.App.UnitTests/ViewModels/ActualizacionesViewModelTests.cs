@@ -15,7 +15,7 @@ using Xunit;
 namespace Retail.App.UnitTests.ViewModels;
 
 /// <summary>
-/// Sección "Actualizaciones" de Ajustes (Track 6.8, AU-9, AU-15, AU-16). El reloj fijo usa la zona de Argentina (UTC-3).
+/// Sección "Actualizaciones" de Ajustes (Track 6.8, AU-9, AU-16, AU-20). El reloj fijo usa la zona de Argentina (UTC-3).
 /// </summary>
 public class ActualizacionesViewModelTests
 {
@@ -35,6 +35,8 @@ public class ActualizacionesViewModelTests
         _servicio.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
         _servicio.ConsultarAsync(Arg.Any<CancellationToken>()).Returns(VersionNueva());
         _dialogos.Confirmar(Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        _servicio.AprobarAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(Registro(1, EstadoActualizacionEnum.Aprobada));
     }
 
     private ActualizacionesViewModel CrearViewModel(DateTimeOffset? ahoraUtc = null)
@@ -190,7 +192,7 @@ public class ActualizacionesViewModelTests
     }
 
     [Fact]
-    public async Task ActualizarAhora_ConfirmaYProgramaDentroDeCincoMinutosAvisandoTerminales()
+    public async Task ActualizarAhora_ConfirmaYApruebaParaAhoraAvisandoTerminales()
     {
         // Arrange
         var viewModel = CrearViewModel();
@@ -202,11 +204,11 @@ public class ActualizacionesViewModelTests
         // Assert
         _dialogos.Received(1).Confirmar(
             "Actualizar ahora",
-            Arg.Is<string>(m => m.Contains("aviso de mantenimiento") && m.Contains("no se podrá cobrar") && m.Contains("cierren Retail")));
+            Arg.Is<string>(m => m.Contains("se cierra solo en todas las terminales") && m.Contains("se pierden")));
         await _servicio.Received(1).AprobarAsync(
             IdGerente,
             "1.4.0",
-            s_ahoraTarde.UtcDateTime.AddMinutes(5),
+            null,
             true,
             Arg.Any<CancellationToken>());
     }
@@ -224,14 +226,14 @@ public class ActualizacionesViewModelTests
 
         // Assert
         await _servicio.DidNotReceive().AprobarAsync(
-            Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
+            Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ActualizarEstaNoche_ElServicioRechaza_MuestraElErrorEnUnModalYNoAvisaExito()
     {
         // Arrange
-        _servicio.AprobarAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _servicio.AprobarAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new DomainException("Ya hay una actualización aprobada."));
         var viewModel = CrearViewModel();
         await viewModel.CargarAsync();

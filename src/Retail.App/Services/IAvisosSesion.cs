@@ -18,6 +18,9 @@ public interface IAvisosSesion
     /// </summary>
     Task AvisarSesionPerdidaYSalirAsync();
 
+    /// <summary>Aviso flotante de una actualización programada: no espera respuesta ni traba el cierre automático.</summary>
+    void AvisarActualizacion(string mensaje);
+
     /// <summary>Aviso no bloqueante de un mantenimiento programado: devuelve enseguida, sin esperar al usuario.</summary>
     void AvisarMantenimiento(string mensaje);
 

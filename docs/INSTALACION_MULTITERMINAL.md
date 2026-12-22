@@ -212,8 +212,10 @@ guía de copias de seguridad del manual.
 ```
 
 Crea la tarea «Retail - Actualización automática»: corre como `SYSTEM`, al iniciar Windows (con 2 minutos de demora) y
-**cada 15 minutos en el servidor** (cada 60 en las terminales), y ejecuta `Retail.Cli actualizar` desde `actual`. Si no
-hay una versión nueva no hace nada. `-Canal` escribe `Actualizaciones:Canal` en `C:\ProgramData\Retail\appsettings.local.json`
+**cada 5 minutos en el servidor** (cada 60 en las terminales), y ejecuta `Retail.Cli actualizar` desde `actual`. Si no
+hay una versión nueva no hace nada. Además les da a los usuarios de la PC permiso para **iniciarla** (no para modificarla): así
+Retail POS la pide al aprobar una versión y al cerrarse, sin esperar al ciclo. En una PC que ya tenía la tarea, vuelva a
+ejecutar el script una vez. `-Canal` escribe `Actualizaciones:Canal` en `C:\ProgramData\Retail\appsettings.local.json`
 (sin tocar el resto del archivo): use **`estable`** en las PC del local y `piloto` solo en la PC de desarrollo. Ese archivo
 lo crea `configurar-terminal.ps1`, que por eso va antes.
 
@@ -264,8 +266,8 @@ sequenceDiagram
 
     S->>S: detecta una versión nueva y la registra como «disponible»
     G->>DB: aprueba: «esta noche a las HH:MM» o «ahora»
-    S->>DB: ¿aprobada y sin sesiones abiertas?
     S->>S: descarga, verifica la firma y el SHA-256, instala en versiones\X
+    S->>DB: a la hora elegida, cierra las sesiones de todas las PC
     S->>DB: copia de seguridad, migra la base y cambia «actual»
     T->>DB: ¿la base ya tiene la migración de la versión nueva?
     T->>T: sí, y Retail POS cerrado: descarga, verifica y cambia «actual»
@@ -273,12 +275,13 @@ sequenceDiagram
 
 1. **El servidor primero.** En el canal `estable` la actualización del servidor necesita la aprobación de un Gerente:
    en **Ajustes → Actualizaciones** aparece la versión disponible y se elige «esta noche a las HH:MM» o «ahora». Con
-   «ahora» la aplicación avisa del mantenimiento a las otras cajas y bloquea los cobros, pero **no cierra ninguna sesión**:
-   la tarea aplica la versión en cuanto no queda ninguna sesión abierta (revisa cada 15 minutos). Pida que cierren Retail POS
-   en todas las PC.
+   «ahora» empieza en 5 minutos, o en 1 si no hay otras cajas conectadas. Las cajas reciben un aviso, el último minuto muestra
+   una cuenta regresiva y, al llegar la hora, **Retail POS se cierra solo en todas las PC**: una venta sin cobrar o un formulario
+   sin guardar se pierden. Si una PC no responde, el servidor cierra su sesión a los 2 minutos. Mientras se actualiza nadie
+   puede ingresar.
 2. **Las terminales después.** Cada terminal se actualiza sola, sin aprobación, pero solo cuando la base ya tiene la
    migración que exige la versión nueva (es decir, cuando el servidor ya terminó) y Retail POS está cerrado en esa PC. Si el
-   servidor todavía no terminó, la terminal espera y vuelve a intentar a la hora siguiente. No hace falta tocar nada.
+   servidor todavía no terminó, la terminal lo espera mostrando el progreso. Al final aparece el botón «Abrir Retail».
 
 ### 6.2 Dónde ver el resultado
 
@@ -361,7 +364,7 @@ Una terminal con una versión **más vieja** que la base no arranca: la aplicaci
 | Las copias y la restauración no se pueden usar en una terminal | Es a propósito: solo se hacen en la PC servidor | Hágalo en la PC servidor. El historial se ve desde cualquier PC |
 | Restaurar espera a que se desconecten terminales | La restauración avisa a las otras cajas y espera a que terminen la venta | Pida que cierren la aplicación; pasado el plazo puede elegir «restaurar igual» (las desconecta) |
 | `registrar-tarea-backup.ps1` dice «Este script se ejecuta solo en la PC servidor» | Se ejecutó en una terminal | No hace falta: la copia diaria la hace el servidor. En las terminales use `configurar-terminal.ps1` |
-| La actualización quedó **postergada** (`LastTaskResult` 3; en el historial no pasa de «Aprobada») | Hay sesiones de usuario abiertas en alguna PC, o Retail POS está abierto en esa PC | Pida que cierren Retail POS en todas las cajas; la tarea reintenta sola (cada 15 minutos en el servidor, cada 60 en las terminales). No se cierra ninguna sesión a la fuerza |
+| La actualización quedó **postergada** (`LastTaskResult` 3; en el historial no pasa de «Aprobada») | Hay sesiones de usuario abiertas en alguna PC, o Retail POS está abierto en esa PC | La tarea reintenta sola (cada 5 minutos en el servidor, cada 60 en las terminales) y al cerrar Retail POS. Una versión aprobada por un Gerente cierra las sesiones a la hora elegida; solo el canal `piloto`, que no pide aprobación, espera a que se cierren |
 | La actualización falla con «firma inválida» (historial `Fallida`, `LastTaskResult` 1) | El manifiesto o el ZIP no coinciden con la firma: descarga cortada, o alguien alteró el archivo en el servidor de descargas | No se instaló nada y la aplicación sigue como estaba. Espere al siguiente intento; si se repite, **no instale a mano** ese ZIP: avise a quien publica las versiones |
 | `registrar-tarea-actualizacion.ps1` o la tarea dice que la instalación **no está convertida** (falta el enlace `actual`) | La aplicación se descomprimió y nunca se ejecutó `convertir-instalacion.ps1` | Cierre Retail POS, ejecute `.\convertir-instalacion.ps1` como administrador en `C:\Program Files\Retail POS` y después `.\registrar-tarea-actualizacion.ps1` |
 | `convertir-instalacion.ps1` se niega: «hay procesos ejecutándose» | Retail POS, la herramienta (por ejemplo, una copia o actualización en curso) o el servicio de facturación están abiertos | Cierre la aplicación en todas las sesiones de usuario de la PC, espere a que termine la tarea programada y vuelva a ejecutarlo |

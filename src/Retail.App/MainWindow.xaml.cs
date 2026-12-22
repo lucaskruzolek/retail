@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,25 @@ public partial class MainWindow : FluentWindow
 
         // El operador ya inició sesión antes de crear el Shell: el aviso de restauración reciente se consulta acá (R-20).
         await ViewModel.CargarAvisoRestauracionAsync();
+    }
+
+    /// <summary>
+    /// Cerrar la ventana es salir de Retail, pero antes hay que cerrar la sesión en la base: se posterga el cierre, se
+    /// muestra el progreso y la aplicación termina cuando acaba (<see cref="PresentadorCierre"/>).
+    /// </summary>
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _serviceProvider.GetRequiredService<CierreOrdenado>().Terminado)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+
+        // Encolado: durante un cierre no se puede abrir otra ventana. Si ya es WPF quien está apagando la aplicación, esto
+        // no llega a ejecutarse y la sesión la cierra App.OnExit.
+        _ = Dispatcher.InvokeAsync(() => _serviceProvider.GetRequiredService<PresentadorCierre>().CerrarAsync());
     }
 
     /// <summary>

@@ -16,15 +16,21 @@ public interface IActualizacionService
 
     /// <summary>
     /// Aprueba la versión del manifiesto vigente para que la tarea del servidor la aplique a partir de
-    /// <paramref name="fechaProgramadaUtc"/>. Con <paramref name="avisarTerminales"/> programa además el aviso de
+    /// <paramref name="fechaProgramadaUtc"/>. Nula significa "ahora": en cinco minutos si hay otras terminales trabajando,
+    /// o en uno si no hay ninguna. Llegada la hora se cierran todas las sesiones (AU-20). Con <paramref name="avisarTerminales"/> programa además el aviso de
     /// mantenimiento (MT-12).
     /// </summary>
     Task<RegistroActualizacionDto> AprobarAsync(
         int idActor,
         string version,
-        DateTime fechaProgramadaUtc,
+        DateTime? fechaProgramadaUtc,
         bool avisarTerminales,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cómo va la actualización vista desde esta PC. Lo consulta la pantalla de espera y el arranque.
+    /// </summary>
+    Task<AvanceActualizacionDto> ObtenerAvanceAsync(CancellationToken cancellationToken = default);
 
     Task CancelarAsync(int idActor, int idRegistro, CancellationToken cancellationToken = default);
 

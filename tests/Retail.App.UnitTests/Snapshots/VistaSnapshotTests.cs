@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Retail.App.Helpers;
 using Retail.App.Services;
@@ -30,6 +31,7 @@ using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Presupuestos;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
 using Xunit;
@@ -384,7 +386,7 @@ public class VistaSnapshotTests
             var viewModel = new MainViewModel(gerente, navegacion, Substitute.For<IServiceScopeFactory>());
 
             // El frame de contenido queda vacío: el servicio de navegación es un doble y no carga páginas.
-            var ventana = new MainWindow(viewModel, navegacion, Substitute.For<IServiceProvider>());
+            var ventana = new MainWindow(viewModel, navegacion, ServiciosConCierreTerminado());
             return SnapshotRenderer.Guardar(ventana, 1366, 768, carpeta + "/MainWindow");
         });
 
@@ -409,11 +411,32 @@ public class VistaSnapshotTests
             viewModel.IrAPaginaCommand.Execute("clientes");
             viewModel.ToggleSidebarCommand.Execute(null);
 
-            var ventana = new MainWindow(viewModel, navegacion, Substitute.For<IServiceProvider>());
+            var ventana = new MainWindow(viewModel, navegacion, ServiciosConCierreTerminado());
             return SnapshotRenderer.Guardar(ventana, 1366, 768, carpeta + "/MainWindow_MenuExpandido");
         });
 
         VerificarCaptura(ruta, error);
+    }
+
+    /// <summary>
+    /// La ventana principal no se cierra hasta que termina el cierre ordenado: con uno ya terminado, la captura la cierra
+    /// sin mostrar la pantalla de progreso.
+    /// </summary>
+    private static ServiceProvider ServiciosConCierreTerminado()
+    {
+        var latido = new LatidoSesion(
+            Substitute.For<IServiceScopeFactory>(),
+            new EstadoMantenimiento(),
+            Substitute.For<IAvisosSesion>(),
+            NullLogger<LatidoSesion>.Instance);
+        var cierre = new CierreOrdenado(
+            Substitute.For<IServiceProvider>(),
+            latido,
+            Substitute.For<ITareaActualizacion>(),
+            NullLogger<CierreOrdenado>.Instance);
+        cierre.EjecutarAsync().Wait();
+
+        return new ServiceCollection().AddSingleton(cierre).BuildServiceProvider();
     }
 
     /// <summary>
