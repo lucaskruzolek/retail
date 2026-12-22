@@ -130,6 +130,7 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
                 CostoReposicion = c.CostoReposicion,
                 FechaActualizacion = c.FechaActualizacion,
                 EsCargaManual = c.EsCargaManual,
+                MarcaProveedor = c.MarcaProveedor,
                 IdCategoriaSugerida = c.IdCategoriaSugerida,
                 CategoriaSugerida = _context.Categorias
                     .Where(cat => cat.Id == c.IdCategoriaSugerida)

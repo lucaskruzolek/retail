@@ -844,6 +844,21 @@ public partial class ImportadorCatalogosViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>
+    /// Doble clic en una fila: abre la edición de ese ítem. Si se guardó, recarga la página actual.
+    /// </summary>
+    [RelayCommand]
+    private async Task EditarItemCatalogoAsync(CatalogoProveedorDto? item)
+    {
+        if (item is null || !await _dialogService.AbrirEditarItemCatalogoAsync(item))
+        {
+            return;
+        }
+
+        MensajeEstado = $"Ítem {item.CodigoProveedor} actualizado.";
+        await CargarCatalogoAsync();
+    }
+
+    /// <summary>
     /// Da de baja un ítem del catálogo tras confirmar. Un ítem que es fuente de un artículo no se puede eliminar: la
     /// grilla ya deshabilita el botón y el servicio lo rechaza igual, con un mensaje que se muestra como error.
     /// </summary>

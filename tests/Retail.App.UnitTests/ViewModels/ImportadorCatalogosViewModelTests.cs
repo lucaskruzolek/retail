@@ -100,6 +100,29 @@ public class ImportadorCatalogosViewModelTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task EditarItemCatalogoCommand_SegunSeGuarde_RecargaElCatalogo(bool guardo, int recargas)
+    {
+        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Distribuidora Sur", Cuit = "30112233446" };
+        var item = new CatalogoProveedorDto
+        {
+            Id = 40,
+            IdProveedor = 1,
+            CodigoProveedor = "COD-001",
+            DescripcionProveedor = "Resma A4",
+            CostoReposicion = 4500m
+        };
+        _dialogService.AbrirEditarItemCatalogoAsync(item).Returns(guardo);
+        _proveedorService.ClearReceivedCalls();
+
+        await _sut.EditarItemCatalogoCommand.ExecuteAsync(item);
+
+        await _proveedorService.Received(recargas)
+            .ListarItemsCatalogoAsync(Arg.Any<ConsultaCatalogoProveedorDto>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Inicializar_ConProveedor_FijaProveedorActivoYCargaCatalogo()
     {

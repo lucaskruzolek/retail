@@ -204,6 +204,25 @@ public class ProveedorDialogService : IProveedorDialogService
         return await Task.FromResult(resultado == true && vm.DialogResult ? vm.ItemCreado : null);
     }
 
+    public async Task<bool> AbrirEditarItemCatalogoAsync(CatalogoProveedorDto item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        var vm = _serviceProvider.GetRequiredService<EditarItemCatalogoViewModel>();
+
+        var dialog = new EditarItemCatalogoDialog
+        {
+            DataContext = vm,
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+
+        // Los campos se completan en el acto; las marcas sugeridas llegan con el diálogo abierto (Ley 4).
+        _ = vm.InicializarAsync(item);
+        var resultado = dialog.ShowDialog();
+
+        return await Task.FromResult(resultado == true && vm.DialogResult);
+    }
+
     public async Task<bool> ConfirmarEliminacionItemCatalogoAsync(CatalogoProveedorDto item)
     {
         ArgumentNullException.ThrowIfNull(item);

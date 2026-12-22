@@ -207,6 +207,7 @@ public partial class App : System.Windows.Application
         services.AddTransient<Retail.App.ViewModels.Proveedores.VincularArticuloModalViewModel>();
         services.AddTransient<Retail.App.Views.Dialogs.NuevoItemCatalogoDialog>();
         services.AddTransient<Retail.App.ViewModels.Proveedores.NuevoItemCatalogoViewModel>();
+        services.AddTransient<Retail.App.ViewModels.Proveedores.EditarItemCatalogoViewModel>();
         // Gastos del negocio (G-1 a G-9)
         services.AddScoped<Retail.App.Services.IGastoDialogService, Retail.App.Services.GastoDialogService>();
         services.AddTransient<Retail.App.ViewModels.Gastos.GastosViewModel>();

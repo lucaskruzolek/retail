@@ -116,27 +116,7 @@ public class CatalogoProveedor : BaseEntity
             throw new DomainException($"El código '{codigoNormalizado}' supera los {LongitudMaximaCodigo} caracteres.");
         }
 
-        var descripcionNormalizada = (descripcion ?? string.Empty).Trim();
-        if (descripcionNormalizada.Length == 0)
-        {
-            throw new DomainException("La descripción del ítem es obligatoria.");
-        }
-
-        if (descripcionNormalizada.Length > LongitudMaximaDescripcion)
-        {
-            throw new DomainException($"La descripción supera los {LongitudMaximaDescripcion} caracteres.");
-        }
-
-        var codigoBarrasNormalizado = string.IsNullOrWhiteSpace(codigoBarras) ? null : codigoBarras.Trim();
-        if (codigoBarrasNormalizado is { Length: > LongitudMaximaCodigoBarras })
-        {
-            throw new DomainException($"El código de barras supera los {LongitudMaximaCodigoBarras} caracteres.");
-        }
-
-        if (costoReposicion <= 0m)
-        {
-            throw new ArgumentOutOfRangeException(nameof(costoReposicion), "El costo de reposición debe ser estrictamente positivo.");
-        }
+        var datos = NormalizarDatosEditables(descripcion, costoReposicion, codigoBarras);
 
         var textos = NormalizarTextosDeClasificacion(rubroProveedor, categoriaProveedor, marcaProveedor);
 
@@ -144,9 +124,9 @@ public class CatalogoProveedor : BaseEntity
         {
             IdProveedor = idProveedor,
             CodigoProveedor = codigoNormalizado,
-            DescripcionProveedor = descripcionNormalizada,
+            DescripcionProveedor = datos.Descripcion,
             CostoReposicion = costoReposicion,
-            CodigoBarras = codigoBarrasNormalizado,
+            CodigoBarras = datos.CodigoBarras,
             FechaActualizacion = DateTime.UtcNow,
             RubroProveedor = textos.Rubro,
             CategoriaProveedor = textos.Categoria,
@@ -336,6 +316,37 @@ public class CatalogoProveedor : BaseEntity
         }
     }
 
+    /// <summary>
+    /// Corrige a mano un ítem del catálogo. A diferencia de <see cref="ActualizarPrecio"/>, acá el usuario ve el valor
+    /// actual de cada campo, así que un código de barras o una marca vacíos los borran. El código no se edita: es la
+    /// clave con que la próxima planilla vuelve a encontrar el ítem. Todo se valida antes de asignar. Si cambia la
+    /// descripción, el código de barras o la marca, la clasificación queda pendiente (M-74).
+    /// </summary>
+    public void Editar(string descripcion, decimal costoReposicion, string? codigoBarras, string? marcaProveedor)
+    {
+        var datos = NormalizarDatosEditables(descripcion, costoReposicion, codigoBarras);
+        var marca = NormalizarTextoDeClasificacion(marcaProveedor, "marca del proveedor");
+        var cambiaOrigen = datos.Descripcion != DescripcionProveedor
+            || datos.CodigoBarras != CodigoBarras
+            || marca != MarcaProveedor;
+
+        DescripcionProveedor = datos.Descripcion;
+        CostoReposicion = costoReposicion;
+        CodigoBarras = datos.CodigoBarras;
+        MarcaProveedor = marca;
+
+        // La fecha de "última planilla" sale de los ítems importados: editar uno a mano no puede adelantarla.
+        if (EsCargaManual)
+        {
+            FechaActualizacion = DateTime.UtcNow;
+        }
+
+        if (cambiaOrigen)
+        {
+            DejarClasificacionPendiente();
+        }
+    }
+
     // Un texto nulo conserva el anterior, así que solo cuenta como cambio el que trae un valor distinto.
     private bool CambianLosTextosDeClasificacion((string? Rubro, string? Categoria, string? Marca) textos)
     {
@@ -350,6 +361,37 @@ public class CatalogoProveedor : BaseEntity
         IdCategoriaSugerida = null;
         IdMarcaSugerida = null;
         FechaClasificacion = null;
+    }
+
+    // Reglas comunes al alta (Crear) y a la edición a mano (Editar).
+    private static (string Descripcion, string? CodigoBarras) NormalizarDatosEditables(
+        string descripcion,
+        decimal costoReposicion,
+        string? codigoBarras)
+    {
+        var descripcionNormalizada = (descripcion ?? string.Empty).Trim();
+        if (descripcionNormalizada.Length == 0)
+        {
+            throw new DomainException("La descripción del ítem es obligatoria.");
+        }
+
+        if (descripcionNormalizada.Length > LongitudMaximaDescripcion)
+        {
+            throw new DomainException($"La descripción supera los {LongitudMaximaDescripcion} caracteres.");
+        }
+
+        var codigoBarrasNormalizado = string.IsNullOrWhiteSpace(codigoBarras) ? null : codigoBarras.Trim();
+        if (codigoBarrasNormalizado is { Length: > LongitudMaximaCodigoBarras })
+        {
+            throw new DomainException($"El código de barras supera los {LongitudMaximaCodigoBarras} caracteres.");
+        }
+
+        if (costoReposicion <= 0m)
+        {
+            throw new ArgumentOutOfRangeException(nameof(costoReposicion), "El costo de reposición debe ser estrictamente positivo.");
+        }
+
+        return (descripcionNormalizada, codigoBarrasNormalizado);
     }
 
     private static (string? Rubro, string? Categoria, string? Marca) NormalizarTextosDeClasificacion(

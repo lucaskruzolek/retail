@@ -1,8 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media;
+using Retail.App.Helpers;
 using Retail.App.ViewModels.Articulos;
 
 namespace Retail.App.Views.Pages;
@@ -52,7 +51,7 @@ public partial class ArticulosView : UserControl
         if (e.ChangedButton != MouseButton.Left
             || sender is not DataGridRow fila
             || fila.Item is not ArticuloFila articuloFila
-            || EsClicSobreUnBoton(e.OriginalSource as DependencyObject, fila))
+            || FilaDeGrillaHelper.EsClicSobreUnBoton(e.OriginalSource as DependencyObject, fila))
         {
             return;
         }
@@ -62,27 +61,5 @@ public partial class ArticulosView : UserControl
             ViewModel.EditarArticuloCommand.Execute(articuloFila.Articulo);
             e.Handled = true;
         }
-    }
-
-    /// <summary>
-    /// Sube por el árbol visual desde el origen del clic hasta la fila buscando un <see cref="ButtonBase"/>. Los
-    /// elementos que no son visuales (el texto de un Run) se resuelven por su padre lógico.
-    /// </summary>
-    private static bool EsClicSobreUnBoton(DependencyObject? origen, DataGridRow fila)
-    {
-        var actual = origen;
-        while (actual is not null && !ReferenceEquals(actual, fila))
-        {
-            if (actual is ButtonBase)
-            {
-                return true;
-            }
-
-            actual = actual is Visual or System.Windows.Media.Media3D.Visual3D
-                ? VisualTreeHelper.GetParent(actual)
-                : LogicalTreeHelper.GetParent(actual);
-        }
-
-        return false;
     }
 }

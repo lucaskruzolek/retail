@@ -614,4 +614,78 @@ public class CatalogoProveedorDomainTests
 
         item.DeletedAt.Should().Be(fechaDeBaja);
     }
+
+    [Fact]
+    public void Editar_ConDatosValidos_ActualizaYConservaElCodigo()
+    {
+        var item = CrearParaEditar(esCargaManual: true);
+
+        item.Editar("  Resma A4 80g ", 5200m, " 7790001 ", "Autor");
+
+        item.CodigoProveedor.Should().Be("COD-001");
+        item.DescripcionProveedor.Should().Be("Resma A4 80g");
+        item.CostoReposicion.Should().Be(5200m);
+        item.CodigoBarras.Should().Be("7790001");
+        item.MarcaProveedor.Should().Be("Autor");
+    }
+
+    [Fact]
+    public void Editar_ConCodigoDeBarrasYMarcaVacios_LosBorra()
+    {
+        var item = CrearParaEditar(esCargaManual: true);
+
+        item.Editar("Resma A4", 4500m, "", "  ");
+
+        item.CodigoBarras.Should().BeNull();
+        item.MarcaProveedor.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Resma A4 nueva", "779", "Ledesma", true)]
+    [InlineData("Resma A4", "780", "Ledesma", true)]
+    [InlineData("Resma A4", "779", "Autor", true)]
+    [InlineData("Resma A4", "779", "Ledesma", false)]
+    public void Editar_SegunCambieElOrigen_DejaLaClasificacionPendiente(
+        string descripcion, string codigoBarras, string marca, bool quedaPendiente)
+    {
+        var item = CrearParaEditar(esCargaManual: false);
+        item.RegistrarClasificacionSugerida(3, 4);
+
+        item.Editar(descripcion, 9999m, codigoBarras, marca);
+
+        item.ClasificacionPendiente.Should().Be(quedaPendiente);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Editar_SoloMueveLaFechaEnItemsDeCargaManual(bool esCargaManual)
+    {
+        var item = CrearParaEditar(esCargaManual);
+        var fechaAnterior = DateTime.UtcNow.AddDays(-40);
+        item.FechaActualizacion = fechaAnterior;
+
+        item.Editar("Resma A4", 4800m, "779", "Ledesma");
+
+        (item.FechaActualizacion > fechaAnterior).Should().Be(esCargaManual);
+        item.EsCargaManual.Should().Be(esCargaManual);
+    }
+
+    [Fact]
+    public void Editar_ConDescripcionVacia_LanzaDomainExceptionSinModificarNada()
+    {
+        var item = CrearParaEditar(esCargaManual: true);
+
+        var act = () => item.Editar("  ", 9999m, "000", "Otra");
+
+        act.Should().Throw<DomainException>();
+        item.CostoReposicion.Should().Be(4500m);
+        item.CodigoBarras.Should().Be("779");
+        item.MarcaProveedor.Should().Be("Ledesma");
+    }
+
+    private static CatalogoProveedor CrearParaEditar(bool esCargaManual)
+    {
+        return CatalogoProveedor.Crear(1, "COD-001", "Resma A4", 4500m, "779", null, null, "Ledesma", esCargaManual);
+    }
 }
