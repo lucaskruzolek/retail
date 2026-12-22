@@ -837,7 +837,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PorcentajeGananciaPredeterminado", "[porcentaje_ganancia_predeterminado] BETWEEN 0 AND 1000");
 
-                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_RedondeoPrecio", "[redondeo_precio] IN ('EnteroMasCercano', 'MultiploDe5Superior', 'MultiploDe5Inferior', 'MultiploDe10Superior', 'MultiploDe10Inferior', 'MultiploDe100Superior', 'MultiploDe100Inferior')");
+                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_RedondeoPrecio", "[redondeo_precio] IN ('EnteroMasCercano', 'MultiploDe5Superior', 'MultiploDe5Inferior', 'MultiploDe10Superior', 'MultiploDe10Inferior', 'MultiploDe100Superior', 'MultiploDe100Inferior', 'MultiploDe50Superior', 'MultiploDe50Inferior')");
                         });
 
                     b.HasData(

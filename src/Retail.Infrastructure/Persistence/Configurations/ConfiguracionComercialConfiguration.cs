@@ -23,7 +23,8 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             tabla.HasCheckConstraint(
                 "CK_CONFIGURACION_COMERCIAL_RedondeoPrecio",
                 "[redondeo_precio] IN ('EnteroMasCercano', 'MultiploDe5Superior', 'MultiploDe5Inferior', " +
-                "'MultiploDe10Superior', 'MultiploDe10Inferior', 'MultiploDe100Superior', 'MultiploDe100Inferior')");
+                "'MultiploDe10Superior', 'MultiploDe10Inferior', 'MultiploDe100Superior', 'MultiploDe100Inferior', " +
+                "'MultiploDe50Superior', 'MultiploDe50Inferior')");
 
             // Misma defensa para la política de facturación (PoliticaFacturacionEnum, VF-02).
             tabla.HasCheckConstraint(

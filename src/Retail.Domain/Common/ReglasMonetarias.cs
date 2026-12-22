@@ -48,7 +48,7 @@ public static class ReglasMonetarias
     /// <param name="precio">Precio sin redondear (costo × (1 + markup)); no negativo.</param>
     /// <param name="redondeo">Política de redondeo vigente.</param>
     /// <param name="minimo">Valor por debajo del cual el precio no puede quedar (el costo de reposición); no negativo.</param>
-    /// <returns>El precio redondeado: un entero (múltiplo de 1, 5, 10 o 100 según la política).</returns>
+    /// <returns>El precio redondeado: un entero (múltiplo de 1, 5, 10, 50 o 100 según la política).</returns>
     public static decimal RedondearPrecio(decimal precio, RedondeoPrecioEnum redondeo, decimal minimo)
     {
         if (precio < 0m)
@@ -68,6 +68,8 @@ public static class ReglasMonetarias
             RedondeoPrecioEnum.MultiploDe5Inferior => (5m, SentidoRedondeo.Inferior),
             RedondeoPrecioEnum.MultiploDe10Superior => (10m, SentidoRedondeo.Superior),
             RedondeoPrecioEnum.MultiploDe10Inferior => (10m, SentidoRedondeo.Inferior),
+            RedondeoPrecioEnum.MultiploDe50Superior => (50m, SentidoRedondeo.Superior),
+            RedondeoPrecioEnum.MultiploDe50Inferior => (50m, SentidoRedondeo.Inferior),
             RedondeoPrecioEnum.MultiploDe100Superior => (100m, SentidoRedondeo.Superior),
             RedondeoPrecioEnum.MultiploDe100Inferior => (100m, SentidoRedondeo.Inferior),
             _ => throw new ArgumentOutOfRangeException(nameof(redondeo), redondeo, "La política de redondeo de precios no es válida.")

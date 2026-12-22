@@ -126,6 +126,30 @@ public class AjustesViewModelTests
         viewModel.EjemploRedondeo.Should().Be("Ejemplo: $ 1.663,40 → $ 1.670");
     }
 
+    [Theory]
+    [InlineData(RedondeoPrecioEnum.MultiploDe50Superior, "Ejemplo: $ 1.663,40 → $ 1.700")]
+    [InlineData(RedondeoPrecioEnum.MultiploDe50Inferior, "Ejemplo: $ 1.663,40 → $ 1.650")]
+    public async Task CargarAsync_PoliticaDeMultiploDe50_LaSeleccionaConSuEjemplo(RedondeoPrecioEnum vigente, string ejemplo)
+    {
+        // Arrange
+        var viewModel = CrearViewModelConPrecios(esGerente: true, vigente);
+
+        // Act
+        await viewModel.CargarAsync();
+
+        // Assert
+        viewModel.RedondeoSeleccionado!.Valor.Should().Be(vigente);
+        viewModel.EjemploRedondeo.Should().Be(ejemplo);
+    }
+
+    [Fact]
+    public void OpcionesRedondeo_CubreTodasLasPoliticasDelDominio()
+    {
+        var viewModel = CrearViewModelConPrecios(esGerente: true);
+
+        viewModel.OpcionesRedondeo.Select(o => o.Valor).Should().BeEquivalentTo(Enum.GetValues<RedondeoPrecioEnum>());
+    }
+
     [Fact]
     public async Task AplicarRedondeo_ConOtraPoliticaElegida_LaGuardaConElActorYQuedaSinCambiosPendientes()
     {
