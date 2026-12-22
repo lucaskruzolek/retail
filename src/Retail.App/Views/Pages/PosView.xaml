@@ -322,7 +322,7 @@
                                 PlaceholderText="Escanear un código de barras o buscar por nombre"
                                 FontSize="{StaticResource FontSizeMd}"
                                 MinHeight="{StaticResource ControlHeightLg}"
-                                ToolTip="Enter agrega el artículo resaltado; ↑ y ↓ recorren los resultados"
+                                ToolTip="Enter agrega los artículos marcados o, sin marcas, el resaltado; ↑ y ↓ recorren los resultados"
                                 PreviewKeyDown="OnTxtBuscadorPreviewKeyDown">
                         <ui:TextBox.Icon>
                             <components:IconoBoxIcons Kind="RegularBarcode" Foreground="{DynamicResource TextSecondaryBrush}" Width="18" Height="18" />
@@ -373,11 +373,26 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <DockPanel LastChildFill="True">
+                                            <!-- Casilla para agregar varios. El clic lo resuelve el code-behind sobre toda la
+                                                 franja: un blanco más cómodo que la casilla de 16 px, y sin quitarle el
+                                                 foco al buscador. -->
+                                            <Border x:Name="ZonaSelector"
+                                                    DockPanel.Dock="Left"
+                                                    Tag="Selector"
+                                                    Background="Transparent"
+                                                    Padding="0,0,12,0">
+                                                <CheckBox IsChecked="{Binding Marcado, Mode=OneWay}"
+                                                          Style="{StaticResource CheckBoxCompactStyle}"
+                                                          Focusable="False"
+                                                          IsHitTestVisible="False"
+                                                          AutomationProperties.Name="Seleccionar artículo" />
+                                            </Border>
+
                                             <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding PrecioVenta, StringFormat={}${0:N2}}"
+                                                <TextBlock Text="{Binding Articulo.PrecioVenta, StringFormat={}${0:N2}}"
                                                            Style="{StaticResource SearchResultAmountTextStyle}"
                                                            HorizontalAlignment="Right" />
-                                                <TextBlock Text="{Binding StockActual, StringFormat={}Stock: {0}}"
+                                                <TextBlock Text="{Binding Articulo.StockActual, StringFormat={}Stock: {0}}"
                                                            Style="{StaticResource SearchResultMetaTextStyle}"
                                                            FontFamily="{StaticResource FontFamilyNumeric}"
                                                            Typography.NumeralAlignment="Tabular"
@@ -385,9 +400,9 @@
                                             </StackPanel>
 
                                             <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Descripcion}"
+                                                <TextBlock Text="{Binding Articulo.Descripcion}"
                                                            Style="{StaticResource SearchResultTitleTextStyle}" />
-                                                <TextBlock Text="{Binding CodigoBarras, FallbackValue='(Sin código)', TargetNullValue='(Sin código)'}"
+                                                <TextBlock Text="{Binding Articulo.CodigoBarras, FallbackValue='(Sin código)', TargetNullValue='(Sin código)'}"
                                                            Style="{StaticResource SearchResultMetaTextStyle}"
                                                            FontFamily="{StaticResource FontFamilyMonospace}" />
                                             </StackPanel>
