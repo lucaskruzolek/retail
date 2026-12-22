@@ -437,7 +437,6 @@ public class ExportadorFacturaPdfTests
             [
                 new RenglonFacturaDto
                 {
-                    Codigo = "7790001",
                     Descripcion = "Caja Marcadores al Agua x12",
                     Cantidad = 2,
                     PrecioUnitario = 1210m,
@@ -449,7 +448,6 @@ public class ExportadorFacturaPdfTests
                 },
                 new RenglonFacturaDto
                 {
-                    Codigo = "7790002",
                     Descripcion = "Cuaderno A4 tapa dura",
                     Cantidad = 1,
                     PrecioUnitario = 442m,
@@ -461,7 +459,6 @@ public class ExportadorFacturaPdfTests
                 },
                 new RenglonFacturaDto
                 {
-                    Codigo = "7790003",
                     Descripcion = "Novela (libro exento)",
                     Cantidad = 1,
                     PrecioUnitario = 500m,

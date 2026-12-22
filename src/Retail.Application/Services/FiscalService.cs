@@ -518,7 +518,6 @@ public class FiscalService : IFiscalService
 
         return new RenglonFacturaDto
         {
-            Codigo = articulo?.CodigoBarras,
             Descripcion = articulo?.Descripcion ?? $"Artículo {detalle.IdArticulo}",
             Cantidad = detalle.Cantidad,
             PrecioUnitario = detalle.PrecioUnitario,
