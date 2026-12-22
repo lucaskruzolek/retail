@@ -47,6 +47,9 @@ public class CrearArticuloValidator : AbstractValidator<CrearArticuloDto>
                 .CodigoDeArticulo();
         });
 
+        RuleForEach(x => x.CodigosAdicionales)
+            .CodigoDeArticulo();
+
         RuleFor(x => x.TratamientoIva)
             .IsInEnum().WithMessage("Elija un tratamiento de IVA válido.");
 

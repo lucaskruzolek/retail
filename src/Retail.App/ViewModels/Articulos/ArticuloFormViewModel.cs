@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Proveedores;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 
@@ -20,6 +21,13 @@ public partial class ArticuloFormViewModel : ObservableObject
 
     [ObservableProperty]
     private string? _codigoBarras;
+
+    /// <summary>Códigos de barras además del principal (RF-04). Se guardan junto con el artículo.</summary>
+    public ObservableCollection<string> CodigosAdicionales { get; } = new();
+
+    /// <summary>Lo que se está escribiendo o escaneando en el cuadro de código adicional.</summary>
+    [ObservableProperty]
+    private string _codigoNuevo = string.Empty;
 
     [ObservableProperty]
     private string _descripcion = string.Empty;
@@ -335,6 +343,47 @@ public partial class ArticuloFormViewModel : ObservableObject
         RecalcularPrecioVenta();
     }
 
+    /// <summary>
+    /// Pasa a la lista el código escrito o escaneado. Sin código principal, pasa a ser el principal.
+    /// </summary>
+    [RelayCommand]
+    public void AgregarCodigo()
+    {
+        MensajeError = null;
+        var codigo = CodigoNuevo.Trim();
+        if (codigo.Length == 0)
+        {
+            return;
+        }
+
+        if (!ReglasCodigoBarras.EsCodigoDeArticuloValido(codigo))
+        {
+            MensajeError =
+                $"El código de barras solo admite dígitos, hasta {ReglasCodigoBarras.LongitudMaximaCodigoArticulo}.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(CodigoBarras))
+        {
+            CodigoBarras = codigo;
+        }
+        else if (CodigoBarras.Trim() != codigo && !CodigosAdicionales.Contains(codigo))
+        {
+            CodigosAdicionales.Add(codigo);
+        }
+
+        CodigoNuevo = string.Empty;
+    }
+
+    [RelayCommand]
+    public void QuitarCodigo(string? codigo)
+    {
+        if (codigo != null)
+        {
+            CodigosAdicionales.Remove(codigo);
+        }
+    }
+
     public void RecalcularPrecioVenta()
     {
         if (EsServicio)
@@ -363,6 +412,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         EsModoEdicion = false;
         IdArticulo = 0;
         CodigoBarras = null;
+        CargarCodigos([]);
         Descripcion = string.Empty;
         CostoReposicion = 0m;
         PorcentajeGanancia = porcentajeGananciaPredeterminado;
@@ -402,6 +452,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         EsModoEdicion = true;
         IdArticulo = articulo.IdArticulo;
         CodigoBarras = articulo.CodigoBarras;
+        CargarCodigos(articulo.CodigosAdicionales);
         Descripcion = articulo.Descripcion;
         IdCategoria = articulo.IdCategoria ?? 0;
         IdMarca = articulo.IdMarca ?? 0;
@@ -433,6 +484,17 @@ public partial class ArticuloFormViewModel : ObservableObject
         RecalcularPrecioVenta();
     }
 
+    private void CargarCodigos(IReadOnlyList<string> codigos)
+    {
+        CodigosAdicionales.Clear();
+        foreach (var codigo in codigos)
+        {
+            CodigosAdicionales.Add(codigo);
+        }
+
+        CodigoNuevo = string.Empty;
+    }
+
     private void CargarListas(IReadOnlyList<CategoriaDto> categorias, IReadOnlyList<MarcaDto> marcas)
     {
         Categorias.Clear();
@@ -455,7 +517,18 @@ public partial class ArticuloFormViewModel : ObservableObject
 
     public bool Validar()
     {
-        MensajeError = null;
+        // Un código escrito y no agregado se guarda igual: el escáner o el usuario pueden ir directo a Guardar.
+        AgregarCodigo();
+        if (TieneError)
+        {
+            return false;
+        }
+
+        if (CodigosAdicionales.Count > 0 && string.IsNullOrWhiteSpace(CodigoBarras))
+        {
+            MensajeError = "Cargue el código principal o quite los códigos adicionales.";
+            return false;
+        }
 
         if (string.IsNullOrWhiteSpace(Descripcion) || Descripcion.Trim().Length < 2)
         {
@@ -632,6 +705,7 @@ public partial class ArticuloFormViewModel : ObservableObject
     public CrearArticuloDto ObtenerCrearDto() => new()
     {
         CodigoBarras = string.IsNullOrWhiteSpace(CodigoBarras) ? null : CodigoBarras.Trim(),
+        CodigosAdicionales = CodigosAdicionales.ToList(),
         Descripcion = Descripcion.Trim(),
         IdCategoria = (IdCategoria.HasValue && IdCategoria.Value > 0) ? IdCategoria.Value : null,
         IdMarca = (IdMarca.HasValue && IdMarca.Value > 0) ? IdMarca.Value : null,
@@ -650,6 +724,7 @@ public partial class ArticuloFormViewModel : ObservableObject
     {
         IdArticulo = IdArticulo,
         CodigoBarras = string.IsNullOrWhiteSpace(CodigoBarras) ? null : CodigoBarras.Trim(),
+        CodigosAdicionales = CodigosAdicionales.ToList(),
         Descripcion = Descripcion.Trim(),
         IdCategoria = (IdCategoria.HasValue && IdCategoria.Value > 0) ? IdCategoria.Value : null,
         IdMarca = (IdMarca.HasValue && IdMarca.Value > 0) ? IdMarca.Value : null,

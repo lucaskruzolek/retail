@@ -7,6 +7,10 @@ public record class ActualizarArticuloDto
 {
     public required int IdArticulo { get; init; }
     public string? CodigoBarras { get; init; }
+
+    /// <summary>Códigos de barras además del principal (RF-04). Es el estado deseado: los ausentes se dan de baja.</summary>
+    public IReadOnlyList<string> CodigosAdicionales { get; init; } = [];
+
     public required string Descripcion { get; init; }
     public int? IdCategoria { get; init; }
     public int? IdMarca { get; init; }

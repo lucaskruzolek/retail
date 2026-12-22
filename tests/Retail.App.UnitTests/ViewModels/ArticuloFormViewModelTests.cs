@@ -1019,4 +1019,32 @@ public class ArticuloFormViewModelTests
             EsServicio = false
         };
     }
+
+    [Fact]
+    public void AgregarCodigo_SinPrincipalYLuegoOtro_CompletaElPrincipalYSumaElAdicional()
+    {
+        _sut.ConfigurarAlta(_categorias, _marcas);
+
+        _sut.CodigoNuevo = "111";
+        _sut.AgregarCodigo();
+        _sut.CodigoNuevo = "222";
+        _sut.AgregarCodigo();
+
+        _sut.CodigoBarras.Should().Be("111");
+        _sut.ObtenerCrearDto().CodigosAdicionales.Should().Equal("222");
+        _sut.CodigoNuevo.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Validar_ConCodigoEscritoSinAgregar_LoIncluye()
+    {
+        _sut.ConfigurarAlta(_categorias, _marcas);
+        _sut.Descripcion = "Lapicera";
+        _sut.CodigoBarras = "111";
+        _sut.CodigoNuevo = "222";
+
+        _sut.Validar().Should().BeTrue();
+
+        _sut.CodigosAdicionales.Should().Equal("222");
+    }
 }

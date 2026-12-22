@@ -130,6 +130,64 @@
                                         FontFamily="{StaticResource FontFamilyMonospace}"
                                         Margin="{StaticResource StackMd}" />
 
+                            <!-- Códigos adicionales: el escáner termina con Enter, que acá agrega en lugar de guardar -->
+                            <TextBlock Text="Otros códigos del mismo artículo"
+                                       Style="{StaticResource TextBlockBodySecondary}"
+                                       Margin="{StaticResource StackXs}" />
+                            <DockPanel Margin="{StaticResource StackMd}">
+                                <Button DockPanel.Dock="Right"
+                                        Style="{StaticResource KeycapButtonStyle}"
+                                        Command="{Binding AgregarCodigoCommand}"
+                                        Margin="8,0,0,0"
+                                        AutomationProperties.Name="Agregar código de barras">
+                                    <StackPanel Orientation="Horizontal">
+                                        <iconPacks:PackIconBoxIcons Kind="RegularPlus" Width="14" Height="14" Margin="{StaticResource InlineSm}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Agregar" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <ui:TextBox x:Name="TxtCodigoNuevo"
+                                            Text="{Binding CodigoNuevo, UpdateSourceTrigger=PropertyChanged}"
+                                            helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                            PlaceholderText="Escanee y presione Enter"
+                                            FontFamily="{StaticResource FontFamilyMonospace}"
+                                            AutomationProperties.Name="Código de barras adicional">
+                                    <ui:TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding AgregarCodigoCommand}" />
+                                    </ui:TextBox.InputBindings>
+                                </ui:TextBox>
+                            </DockPanel>
+                            <ItemsControl ItemsSource="{Binding CodigosAdicionales}"
+                                          Margin="{StaticResource StackXs}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource BadgeNeutralStyle}"
+                                                Margin="0,0,8,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding}"
+                                                           FontFamily="{StaticResource FontFamilyMonospace}"
+                                                           FontSize="{StaticResource FontSizeSm}"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           VerticalAlignment="Center" />
+                                                <Button Style="{StaticResource GhostPrimaryButtonStyle}"
+                                                        Command="{Binding DataContext.QuitarCodigoCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Margin="4,0,0,0"
+                                                        Padding="2"
+                                                        ToolTip="Quitar este código (se aplica al guardar)"
+                                                        AutomationProperties.Name="Quitar código">
+                                                    <iconPacks:PackIconBoxIcons Kind="RegularX" Width="12" Height="12" />
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

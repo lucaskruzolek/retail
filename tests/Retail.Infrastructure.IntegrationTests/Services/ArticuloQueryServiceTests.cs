@@ -50,6 +50,29 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task CodigoAdicional_EncuentraElArticuloYSeLiberaAlDarloDeBaja()
+    {
+        var articulo = new Articulo { CodigoBarras = "111", Descripcion = "Lapicera", PrecioVenta = 100 };
+        articulo.ReemplazarCodigosAdicionales(["222999"]);
+        _context.Articulos.Add(articulo);
+        await _context.SaveChangesAsync();
+
+        (await _sut.ObtenerParaVentaPorCodigoBarrasAsync("222999"))!.IdArticulo.Should().Be(articulo.Id);
+        (await _sut.BuscarParaVentaAsync("2299", 10)).Should().ContainSingle();
+        var pagina = await _sut.ObtenerArticulosPaginadosAsync(new ConsultaArticulosDto { TerminoBusqueda = "222999" });
+        pagina.Items.Should().ContainSingle().Which.CodigosAdicionales.Should().Equal("222999");
+
+        articulo.MarkAsDeleted();
+        await _context.SaveChangesAsync();
+
+        (await _sut.ObtenerParaVentaPorCodigoBarrasAsync("222999")).Should().BeNull();
+        var otro = new Articulo { CodigoBarras = "333", Descripcion = "Goma" };
+        otro.ReemplazarCodigosAdicionales(["222999"]);
+        _context.Articulos.Add(otro);
+        await _context.SaveChangesAsync();
+    }
+
+    [Fact]
     public async Task ObtenerArticulosPaginadosAsync_ConPaginacion_RetornaCantidadSolicitadaYTotalesGlobales()
     {
         // Arrange

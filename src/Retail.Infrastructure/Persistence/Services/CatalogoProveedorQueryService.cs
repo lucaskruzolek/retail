@@ -147,7 +147,8 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
                     !_context.Articulos.Any(a => a.Id == c.IdArticulo) &&
                     c.CodigoBarras != null &&
                     c.CodigoBarras != "" &&
-                    _context.Articulos.Any(a => a.IdArticuloOrigen == null && a.CodigoBarras == c.CodigoBarras),
+                    _context.Articulos.Any(a => a.IdArticuloOrigen == null
+                        && (a.CodigoBarras == c.CodigoBarras || a.CodigosAdicionales.Any(x => x.Codigo == c.CodigoBarras))),
                 IdArticuloVinculado = _context.Articulos
                     .Where(a => a.Id == c.IdArticulo)
                     .Select(a => (int?)a.Id)
