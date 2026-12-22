@@ -872,7 +872,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PerfilMonotributo", "[categoria_monotributo] IS NULL OR [categoria_monotributo] BETWEEN 'A' AND 'K'");
 
-                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion", "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago')");
+                            t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion", "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago', 'Manual')");
 
                             t.HasCheckConstraint("CK_CONFIGURACION_COMERCIAL_PorcentajeGananciaPredeterminado", "[porcentaje_ganancia_predeterminado] BETWEEN 0 AND 1000");
 

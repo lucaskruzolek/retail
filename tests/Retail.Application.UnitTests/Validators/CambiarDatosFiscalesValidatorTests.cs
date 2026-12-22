@@ -105,6 +105,7 @@ public class CambiarDatosFiscalesValidatorTests
     [Theory]
     [InlineData(PoliticaFacturacionEnum.SiempreFacturar)]
     [InlineData(PoliticaFacturacionEnum.SegunMedioDePago)]
+    [InlineData(PoliticaFacturacionEnum.Manual)]
     public void Validate_PoliticaDefinida_EsValido(PoliticaFacturacionEnum politica)
     {
         _sut.Validate(Crear() with { PoliticaFacturacion = politica }).IsValid.Should().BeTrue();

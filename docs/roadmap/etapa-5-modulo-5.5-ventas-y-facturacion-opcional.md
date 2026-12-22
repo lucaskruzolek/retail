@@ -80,7 +80,7 @@ flowchart LR
 | ID | Decisión | Estado | Justificación |
 | :--- | :--- | :--- | :--- |
 | VF-01 | **"No facturada" no es un estado del comprobante:** es una venta **sin** `ComprobanteFiscal`. No se agrega ningún valor a `EstadoComprobanteFiscalEnum` | Cerrada (2026-12-01) | Un estado nuevo obligaría a crear filas para ventas que no se documentan. La ausencia de la fila ya expresa el hecho, y el índice único sobre `IdVenta` sigue garantizando una factura por venta |
-| VF-02 | **Política de facturación configurable** en `ConfiguracionComercial` (`PoliticaFacturacionEnum`): `SiempreFacturar`, que es el valor de fábrica, o `SegunMedioDePago`. La cambia el Gerente en Ajustes | Cerrada (opción B, 2026-12-01) | El comportamiento para efectivo y transferencia queda como una decisión explícita y visible del comercio, no del software. Ver §11 |
+| VF-02 | **Política de facturación configurable** en `ConfiguracionComercial` (`PoliticaFacturacionEnum`): `SiempreFacturar`, que es el valor de fábrica, `SegunMedioDePago` o `Manual` (agregada el 2026-12-22: check desmarcado y sin recálculo, también con receptor Responsable Inscripto). La cambia el Gerente en Ajustes | Cerrada (opción B, 2026-12-01) | El comportamiento para efectivo y transferencia queda como una decisión explícita y visible del comercio, no del software. Ver §11 |
 | VF-03 | **Sugerencia del check** según la política, como regla pura del Dominio (`ReglasComprobanteFiscal.SugerirFacturacion`): con `SiempreFacturar`, siempre marcado. Con `SegunMedioDePago`, marcado si algún pago no es `Efectivo` ni `TransferenciaQr`; así los pagos con tarjeta, los mixtos con tarjeta y la cuenta corriente quedan marcados. Si el receptor es Responsable Inscripto, siempre marcado | Cerrada (2026-12-01) | La política se testea sin UI. Pago mixto y cuenta corriente quedan marcados porque son pagos trazables o el cliente está identificado |
 | VF-04 | El modal de cobro devuelve un **`ResultadoCobro`** (pagos, imprimir ticket y facturar), y `CrearVentaDto` suma `ImprimirTicket` y `Facturar`. `VentaService` respeta ambos | Cerrada (2026-12-01) | Arregla el hallazgo de §2 con el mismo cambio que necesita el check nuevo |
 | VF-05 | El check es una **sugerencia**: si el cajero lo toca, cambiar después el medio de pago **no** lo vuelve a calcular | Cerrada (2026-12-01) | No pisar una decisión explícita del usuario |
@@ -126,7 +126,7 @@ stateDiagram-v2
 
 | Elemento | Cambio |
 | :--- | :--- |
-| `Enums/PoliticaFacturacionEnum.cs` (nuevo) | `SiempreFacturar = 0`, `SegunMedioDePago = 1` |
+| `Enums/PoliticaFacturacionEnum.cs` (nuevo) | `SiempreFacturar = 0`, `SegunMedioDePago = 1`, `Manual = 2` |
 | `Entities/ConfiguracionComercial.cs` | `PoliticaFacturacion` y `CambiarPoliticaFacturacion(...)`. Datos del emisor: `RazonSocialEmisor`, `DomicilioComercialEmisor`, `IngresosBrutosEmisor`, `InicioActividadesEmisor` (`DateOnly?`), con `CambiarDatosEmisor(...)` validado. Propiedad derivada `TieneDatosEmisorCompletos` (VF-15) |
 | `Common/ReglasComprobanteFiscal.cs` | `SugerirFacturacion(PoliticaFacturacionEnum, IEnumerable<MedioPagoEnum>, CondicionIvaEnum? receptor)` (VF-03) |
 

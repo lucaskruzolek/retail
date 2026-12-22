@@ -232,6 +232,16 @@ public class ReglasComprobanteFiscalTests
             .Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(MedioPagoEnum.Efectivo, CondicionIvaEnum.ConsumidorFinal)]
+    [InlineData(MedioPagoEnum.TarjetaCredito, CondicionIvaEnum.ConsumidorFinal)]
+    [InlineData(MedioPagoEnum.CuentaCorriente, CondicionIvaEnum.ResponsableInscripto)]
+    public void SugerirFacturacion_Manual_NuncaSugiereFacturar(MedioPagoEnum medio, CondicionIvaEnum condicion)
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(PoliticaFacturacionEnum.Manual, [medio], condicion)
+            .Should().BeFalse();
+    }
+
     [Fact]
     public void SugerirFacturacion_SegunMedioDePagoSinMedios_SugiereFacturarPorPrudencia()
     {
