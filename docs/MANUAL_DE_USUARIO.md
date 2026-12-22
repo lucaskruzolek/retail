@@ -615,6 +615,17 @@ Pestañas de reporte disponibles en la parte inferior del Tablero:
 
 Accesible desde el pie del menú lateral en el botón **Ajustes**.
 
+Las secciones están agrupadas por tema y aparecen cerradas: haga clic en el título de una sección (o llegue con **Tab** y presione **Espacio**) para abrirla o cerrarla. Cada cajero ve solo las secciones que le corresponden.
+
+| Grupo | Secciones |
+| :--- | :--- |
+| **General** | Apariencia · Documentación y ayuda |
+| **Ventas y precios** | Cobro · Precios (Gerente) |
+| **Facturación y ARCA** (Gerente) | Facturación electrónica · Puntos de venta por terminal · Monotributo y su escala (solo comercio Monotributo) |
+| **Sistema** (Gerente) | Actualizaciones |
+
+Si algo pide atención (facturación inactiva, una caja sin punto de venta, una escala antigua o una versión nueva), la sección lo indica aunque esté cerrada.
+
 ### Opciones de Configuración
 1. **Apariencia y Tema Visual:**
    * Selector segmentado: `Tema Claro` (fondo blanco/gris de alta luminosidad) o `Tema Oscuro` (superficies zinc/oscuras para baja fatiga visual nocturna).

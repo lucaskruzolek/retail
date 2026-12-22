@@ -3942,7 +3942,7 @@ public class AppSmokeTests
                 var viewModel = new Retail.App.ViewModels.Ajustes.AjustesViewModel(
                     Substitute.For<IServicioTema>(),
                     Substitute.For<IPreferenciasUsuario>());
-                vista = new AjustesView(viewModel);
+                vista = Helpers.SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
                 vista.Measure(new System.Windows.Size(1100, 700));
                 vista.Arrange(new System.Windows.Rect(0, 0, 1100, 700));
                 vista.UpdateLayout();
@@ -3986,7 +3986,7 @@ public class AppSmokeTests
                     session: sesion,
                     actualizaciones: actualizaciones);
                 viewModel.CargarAsync().GetAwaiter().GetResult();
-                vista = new AjustesView(viewModel);
+                vista = Helpers.SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
                 vista.Measure(new System.Windows.Size(1100, 700));
                 vista.Arrange(new System.Windows.Rect(0, 0, 1100, 700));
                 vista.UpdateLayout();
@@ -4040,7 +4040,7 @@ public class AppSmokeTests
                     session: sesion,
                     escalasMonotributo: escalas);
                 viewModel.CargarAsync().GetAwaiter().GetResult();
-                vista = new AjustesView(viewModel);
+                vista = Helpers.SeccionesAjustes.AbrirTodas(new AjustesView(viewModel));
                 vista.Measure(new System.Windows.Size(1100, 700));
                 vista.Arrange(new System.Windows.Rect(0, 0, 1100, 700));
                 vista.UpdateLayout();

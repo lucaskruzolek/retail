@@ -13,6 +13,12 @@
 
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+
+        <!-- Encabezado de un grupo de secciones -->
+        <Style x:Key="TituloGrupoStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockBodySecondary}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,8,0,8" />
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="{StaticResource PageMargin}">
@@ -24,17 +30,25 @@
         <components:PageHeader Grid.Row="0"
                                Margin="{StaticResource SectionSpacing}"
                                Titulo="Ajustes"
-                               Descripcion="Preferencias de la aplicación: apariencia y otras configuraciones." />
+                               Descripcion="Configuración de la aplicación y del comercio, agrupada por tema. Cada sección se abre al hacer clic." />
 
-        <!-- Secciones de Ajustes -->
+        <!-- Secciones de Ajustes: agrupadas por tema y plegadas, para encontrar cada una de un vistazo -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-        <StackPanel HorizontalAlignment="Left" MinWidth="400" MaxWidth="720">
-            <!-- Apariencia: tema claro u oscuro, se aplica al instante y queda guardado para el próximo inicio -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}">
-                <StackPanel>
-                    <TextBlock Text="Apariencia" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
+        <!-- Columna con tope: las secciones miden lo mismo abiertas o cerradas -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="720" />
+            </Grid.ColumnDefinitions>
+        <StackPanel>
+            <TextBlock Text="General"
+                       Style="{StaticResource TituloGrupoStyle}" />
 
+            <!-- Apariencia: tema claro u oscuro, se aplica al instante y queda guardado para el próximo inicio -->
+            <components:SeccionDesplegable x:Name="SeccionApariencia"
+                                           Header="Apariencia"
+                                           Icono="RegularPalette"
+                                           Resumen="Tema claro u oscuro">
+                <StackPanel>
                     <TextBlock Text="Tema"
                                Style="{StaticResource TextBlockBodySecondary}"
                                Margin="{StaticResource StackSm}" />
@@ -52,14 +66,50 @@
                         </UniformGrid>
                     </components:SelectorSegmentado>
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
+
+            <!-- Documentación y ayuda: manual de usuario en PDF y resumen de atajos de teclado -->
+            <components:SeccionDesplegable x:Name="SeccionAyuda"
+                                           Header="Documentación y ayuda"
+                                           Icono="RegularHelpCircle"
+                                           Resumen="Manual de usuario y atajos de teclado">
+                <StackPanel>
+                    <TextBlock Text="Acceda al manual de usuario operativo o consulte el resumen rápido de atajos de teclado."
+                               Style="{StaticResource TextBlockBodySecondary}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource StackMd}" />
+
+                    <WrapPanel>
+                        <Button Command="{Binding AbrirManualPdfCommand}"
+                                Style="{StaticResource PrimaryActionButtonStyle}"
+                                Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularBookOpen" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Abrir manual (PDF)" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button Command="{Binding AbrirCentroAyudaCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                ToolTip="Abrir el centro de ayuda [Ctrl+H]">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularHelpCircle" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Centro de ayuda" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
+                </StackPanel>
+            </components:SeccionDesplegable>
+
+            <TextBlock Text="Ventas y precios"
+                       Style="{StaticResource TituloGrupoStyle}" />
 
             <!-- Cobro: estado inicial del check "Imprimir ticket". Preferencia de este equipo, se guarda al elegir. -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}">
+            <components:SeccionDesplegable x:Name="SeccionCobro"
+                                           Header="Cobro"
+                                           Icono="RegularPrinter"
+                                           Resumen="Si el ticket se imprime por defecto al cobrar">
                 <StackPanel>
-                    <TextBlock Text="Cobro" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
-
                     <TextBlock Text="Check &quot;Imprimir ticket&quot; al cobrar"
                                Style="{StaticResource TextBlockBodySecondary}"
                                Margin="{StaticResource StackSm}" />
@@ -80,16 +130,16 @@
                                TextWrapping="Wrap"
                                Margin="0,8,0,0" />
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
 
             <!-- Precios (solo Gerente, D-38): redondeo global del precio de venta calculado con el markup. Se guarda con
                  "Aplicar" y no al elegir, porque cambia los precios que calcula todo el comercio. -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}"
-                    Visibility="{Binding MostrarPrecios, Converter={StaticResource BoolToVisConverter}}">
+            <components:SeccionDesplegable x:Name="SeccionPrecios"
+                                           Header="Precios"
+                                           Icono="RegularPriceTag"
+                                           Resumen="Redondeo del precio de venta y ganancia predeterminada"
+                                           Visibility="{Binding MostrarPrecios, Converter={StaticResource BoolToVisConverter}}">
                 <StackPanel>
-                    <TextBlock Text="Precios" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
-
                     <TextBlock Text="Redondeo del precio de venta"
                                Style="{StaticResource TextBlockBodySecondary}"
                                Margin="{StaticResource StackSm}" />
@@ -190,16 +240,29 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
+
+            <TextBlock Text="Facturación y ARCA"
+                       Style="{StaticResource TituloGrupoStyle}"
+                       Visibility="{Binding DatosFiscales.Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}" />
 
             <!-- Facturación electrónica (solo Gerente, FE-02/FE-04/FE-20/FE-31): condición fiscal, CUIT y tope de Consumidor Final -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}"
-                    DataContext="{Binding DatosFiscales}"
-                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+            <components:SeccionDesplegable x:Name="SeccionFacturacion"
+                                           Header="Facturación electrónica"
+                                           Icono="RegularReceipt"
+                                           Resumen="Condición fiscal, CUIT, política de facturación y datos del emisor"
+                                           DataContext="{Binding DatosFiscales}"
+                                           Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                    <components:SeccionDesplegable.Style>
+                        <Style TargetType="components:SeccionDesplegable" BasedOn="{StaticResource {x:Type components:SeccionDesplegable}}">
+                            <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FacturacionActiva}" Value="False">
+                                        <Setter Property="Aviso" Value="Facturación inactiva" />
+                                    </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </components:SeccionDesplegable.Style>
                 <StackPanel>
-                    <TextBlock Text="Facturación electrónica" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-
                     <StackPanel Orientation="Horizontal" Margin="{StaticResource StackMd}">
                         <iconPacks:PackIconBoxIcons Width="14" Height="14" Margin="0,2,6,0" VerticalAlignment="Top">
                             <iconPacks:PackIconBoxIcons.Style>
@@ -358,16 +421,25 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
 
             <!-- Puntos de venta por terminal (solo Gerente, FE-10/FE-36): cada terminal factura con su punto de venta de ARCA -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}"
-                    DataContext="{Binding PuntosVenta}"
-                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+            <components:SeccionDesplegable x:Name="SeccionPuntosVenta"
+                                           Header="Puntos de venta por terminal"
+                                           Icono="RegularStore"
+                                           Resumen="Punto de venta de ARCA de cada caja"
+                                           DataContext="{Binding PuntosVenta}"
+                                           Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                    <components:SeccionDesplegable.Style>
+                        <Style TargetType="components:SeccionDesplegable" BasedOn="{StaticResource {x:Type components:SeccionDesplegable}}">
+                            <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HayTerminalesSinPuntoVenta}" Value="True">
+                                        <Setter Property="Aviso" Value="Falta un punto de venta" />
+                                    </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </components:SeccionDesplegable.Style>
                 <StackPanel>
-                    <TextBlock Text="Puntos de venta por terminal" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-
                     <TextBlock Text="Cada terminal emite sus comprobantes con un punto de venta de ARCA propio, entre 1 y 99999. No puede repetirse entre terminales."
                                Style="{StaticResource TextBlockCaption}"
                                TextWrapping="Wrap"
@@ -454,17 +526,17 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
 
             <!-- Monotributo (solo Gerente con emisor Monotributo, Módulo 5.7, MM-06): la categoría en la que el comercio está
                  inscripto en ARCA. El monitor mide los ingresos contra su tope (MM-26: no se declaran parámetros físicos). -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}"
-                    DataContext="{Binding PerfilMonotributo}"
-                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+            <components:SeccionDesplegable x:Name="SeccionMonotributo"
+                                           Header="Monotributo"
+                                           Icono="RegularUserCheck"
+                                           Resumen="Categoría en la que está inscripto el comercio"
+                                           DataContext="{Binding PerfilMonotributo}"
+                                           Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
                 <StackPanel>
-                    <TextBlock Text="Monotributo" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-
                     <TextBlock Text="Es la categoría en la que estás inscripto en ARCA. Retail mide tus ingresos contra su tope."
                                Style="{StaticResource TextBlockCaption}"
                                TextWrapping="Wrap"
@@ -505,17 +577,26 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
 
             <!-- Escala de categorías del monotributo (solo Gerente con emisor Monotributo, MM-03 a MM-05, MM-17): los valores
                  que publica ARCA viven en la base y se editan acá; cada actualización semestral es una escala nueva. -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}"
-                    DataContext="{Binding EscalaMonotributo}"
-                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+            <components:SeccionDesplegable x:Name="SeccionEscala"
+                                           Header="Escala de categorías del monotributo"
+                                           Icono="RegularTable"
+                                           Resumen="Topes de ingresos de cada categoría publicados por ARCA"
+                                           DataContext="{Binding EscalaMonotributo}"
+                                           Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                    <components:SeccionDesplegable.Style>
+                        <Style TargetType="components:SeccionDesplegable" BasedOn="{StaticResource {x:Type components:SeccionDesplegable}}">
+                            <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EscalaDesactualizada}" Value="True">
+                                        <Setter Property="Aviso" Value="Revisar: escala antigua" />
+                                    </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </components:SeccionDesplegable.Style>
                 <StackPanel>
-                    <TextBlock Text="Escala de categorías del monotributo" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-
                     <TextBlock Text="{Binding VigenteDesdeTexto}"
                                Style="{StaticResource TextBlockBody}"
                                FontWeight="SemiBold"
@@ -698,30 +779,41 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
+
+            <TextBlock Text="Sistema"
+                       Style="{StaticResource TituloGrupoStyle}"
+                       Visibility="{Binding Actualizaciones.Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}" />
 
             <!-- Actualizaciones (solo Gerente, Track 6.8, AU-9/AU-16/AU-20): la versión de esta PC (el servidor), la que ofrece el
                  canal, la aprobación para esta noche o ahora, y el historial. Las terminales se actualizan solas después. -->
-            <Border Style="{StaticResource DialogSectionStyle}"
-                    Margin="{StaticResource StackLg}"
-                    DataContext="{Binding Actualizaciones}"
-                    Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+            <components:SeccionDesplegable x:Name="SeccionActualizaciones"
+                                           Header="Actualizaciones"
+                                           Icono="RegularRefreshCw"
+                                           Resumen="Versión instalada, actualizar Retail e historial"
+                                           DataContext="{Binding Actualizaciones}"
+                                           Visibility="{Binding Visible, Converter={StaticResource BoolToVisConverter}, FallbackValue=Collapsed}">
+                    <components:SeccionDesplegable.Style>
+                        <Style TargetType="components:SeccionDesplegable" BasedOn="{StaticResource {x:Type components:SeccionDesplegable}}">
+                            <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HayVersionNueva}" Value="True">
+                                        <Setter Property="Aviso" Value="Hay una versión nueva" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HayAprobacionPendiente}" Value="True">
+                                        <Setter Property="Aviso" Value="Actualización programada" />
+                                    </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </components:SeccionDesplegable.Style>
                 <StackPanel>
-                    <Grid Margin="{StaticResource StackSm}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="Actualizaciones" Style="{StaticResource CardHeaderTextStyle}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1"
-                                Command="{Binding CargarCommand}"
-                                Style="{StaticResource GhostNeutralButtonStyle}">
-                            <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Buscar de nuevo" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
+                    <Button HorizontalAlignment="Right"
+                            Command="{Binding CargarCommand}"
+                            Style="{StaticResource GhostNeutralButtonStyle}">
+                        <StackPanel Orientation="Horizontal">
+                            <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Buscar de nuevo" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
 
                     <TextBlock Text="Retail se actualiza primero en el servidor; después cada terminal lo hace sola, al cerrar o abrir Retail. La versión instalada es la de esta PC."
                                Style="{StaticResource TextBlockCaption}"
@@ -971,40 +1063,9 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </Border>
-
-            <!-- Documentación y ayuda: manual de usuario en PDF y resumen de atajos de teclado -->
-            <Border Style="{StaticResource DialogSectionStyle}">
-                <StackPanel>
-                    <TextBlock Text="Documentación y ayuda" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
-
-                    <TextBlock Text="Acceda al manual de usuario operativo o consulte el resumen rápido de atajos de teclado."
-                               Style="{StaticResource TextBlockBodySecondary}"
-                               TextWrapping="Wrap"
-                               Margin="{StaticResource StackMd}" />
-
-                    <WrapPanel>
-                        <Button Command="{Binding AbrirManualPdfCommand}"
-                                Style="{StaticResource PrimaryActionButtonStyle}"
-                                Margin="0,0,8,0">
-                            <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconBoxIcons Kind="RegularBookOpen" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Abrir manual (PDF)" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-
-                        <Button Command="{Binding AbrirCentroAyudaCommand}"
-                                Style="{StaticResource KeycapButtonStyle}"
-                                ToolTip="Abrir el centro de ayuda [Ctrl+H]">
-                            <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconBoxIcons Kind="RegularHelpCircle" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Centro de ayuda" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
+            </components:SeccionDesplegable>
         </StackPanel>
+        </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>
