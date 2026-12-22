@@ -310,6 +310,25 @@ public class PosViewModelTests
     }
 
     [Fact]
+    public async Task AgregarResultado_ConOtrosMarcados_AgregaSoloElDeLaFila()
+    {
+        // Arrange
+        var viewModel = await CrearViewModelAsync();
+        var marcado = new ResultadoBusquedaViewModel(Articulo(10, "Lápiz HB", 300m, stock: 5)) { Marcado = true };
+        var cliqueado = new ResultadoBusquedaViewModel(Articulo(11, "Lápiz 2B", 350m, stock: 5));
+        viewModel.ResultadosBusqueda.Add(marcado);
+        viewModel.ResultadosBusqueda.Add(cliqueado);
+        viewModel.MostrarPopupBusqueda = true;
+
+        // Act
+        viewModel.AgregarResultado(cliqueado);
+
+        // Assert
+        viewModel.Items.Should().ContainSingle().Which.IdArticulo.Should().Be(11);
+        viewModel.MostrarPopupBusqueda.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task TextoBusqueda_AlCambiar_DescartaLasMarcas()
     {
         // Arrange: un código escaneado encima de una selección manda su Enter antes de la búsqueda nueva

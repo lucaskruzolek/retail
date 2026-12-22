@@ -474,6 +474,14 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 _dialogService.MostrarError("Error de búsqueda", ex.Message);
             });
     }
+    /// <summary>Clic sobre una fila del desplegable: agrega solo ese artículo, haya o no casillas marcadas.</summary>
+    [RelayCommand]
+    public void AgregarResultado(ResultadoBusquedaViewModel resultado)
+    {
+        LimpiarBuscador();
+        AgregarArticuloAlTicket(resultado.Articulo);
+    }
+
     [RelayCommand]
     public void MoverSeleccionPopupArriba()
     {

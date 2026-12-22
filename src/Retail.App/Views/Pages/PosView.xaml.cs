@@ -221,8 +221,8 @@ public partial class PosView : UserControl
     }
 
     /// <summary>
-    /// Un clic sobre una fila la agrega al ticket (no sobre la barra de desplazamiento). Sobre la casilla, o con alguna ya
-    /// marcada, el clic marca o desmarca la fila y el desplegable sigue abierto: se agregan juntas con Enter.
+    /// Un clic sobre una fila la agrega al ticket (no sobre la barra de desplazamiento). Solo sobre la casilla
+    /// el clic la marca o desmarca y el desplegable sigue abierto: las marcadas se agregan juntas con Enter.
     /// </summary>
     private void OnResultadosPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
@@ -234,14 +234,18 @@ public partial class PosView : UserControl
         fila.IsSelected = true;
         e.Handled = true;
 
-        if (fila.DataContext is ResultadoBusquedaViewModel resultado
-            && (EsSelector(e.OriginalSource) || ViewModel.ResultadosBusqueda.Any(r => r.Marcado)))
+        if (fila.DataContext is not ResultadoBusquedaViewModel resultado)
+        {
+            return;
+        }
+
+        if (EsSelector(e.OriginalSource))
         {
             resultado.Marcado = !resultado.Marcado;
             return;
         }
 
-        ViewModel.ProcesarEnterCommand.Execute(null);
+        ViewModel.AgregarResultadoCommand.Execute(resultado);
         TxtBuscador.Focus();
     }
 
