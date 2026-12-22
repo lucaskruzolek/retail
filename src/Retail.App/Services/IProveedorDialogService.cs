@@ -43,6 +43,9 @@ public interface IProveedorDialogService
     /// </summary>
     Task<CatalogoProveedorDto?> AbrirNuevoItemCatalogoAsync(ProveedorDto proveedor);
 
+    /// <summary>Abre el diálogo para corregir un ítem del catálogo. Devuelve <c>true</c> si se guardaron cambios.</summary>
+    Task<bool> AbrirEditarItemCatalogoAsync(CatalogoProveedorDto item);
+
     /// <summary>Pide confirmar la baja de un ítem del catálogo. Retorna true si el usuario confirma.</summary>
     Task<bool> ConfirmarEliminacionItemCatalogoAsync(CatalogoProveedorDto item);
 

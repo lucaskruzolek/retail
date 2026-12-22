@@ -2,7 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Retail.App.Helpers;
 using Retail.App.ViewModels.Proveedores;
+using Retail.Application.DTOs.Proveedores;
 
 namespace Retail.App.Views.Pages;
 
@@ -35,6 +37,27 @@ public partial class ImportadorCatalogosView : UserControl
             {
                 binding.Command = ViewModel.ImportarPlanillaCommand;
             }
+        }
+    }
+
+    /// <summary>
+    /// Doble clic en una fila abre la edición de ese ítem, igual que en Artículos: se engancha a la fila (el encabezado y
+    /// el área vacía no lo disparan) y se ignora sobre la casilla y los botones de la fila.
+    /// </summary>
+    private void Fila_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left
+            || sender is not DataGridRow fila
+            || fila.Item is not CatalogoProveedorDto item
+            || FilaDeGrillaHelper.EsClicSobreUnBoton(e.OriginalSource as DependencyObject, fila))
+        {
+            return;
+        }
+
+        if (ViewModel.EditarItemCatalogoCommand.CanExecute(item))
+        {
+            ViewModel.EditarItemCatalogoCommand.Execute(item);
+            e.Handled = true;
         }
     }
 

@@ -2248,6 +2248,33 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void EditarItemCatalogoDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        EditarItemCatalogoDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                dialog = new EditarItemCatalogoDialog();
+                dialog.Measure(new System.Windows.Size(520, 700));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 520, 700));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de EditarItemCatalogoDialog debe resolverse sin errores");
+        dialog.Should().NotBeNull();
+    }
+
+    [Fact]
     public void VincularArticuloModalDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
     {
         // Arrange

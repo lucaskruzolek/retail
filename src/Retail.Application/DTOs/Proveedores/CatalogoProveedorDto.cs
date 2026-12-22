@@ -21,6 +21,9 @@ public record class CatalogoProveedorDto : BaseDto
 
     public DateTime FechaActualizacion { get; init; }
 
+    /// <summary>Marca tal como la informa el proveedor (o como se cargó a mano); la edición del ítem parte de ella.</summary>
+    public string? MarcaProveedor { get; init; }
+
     /// <summary>
     /// Verdadero si el ítem lo cargó un usuario a mano y ninguna planilla lo absorbió todavía.
     /// </summary>

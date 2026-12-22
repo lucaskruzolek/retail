@@ -326,6 +326,42 @@ public class DialogosSnapshotTests
     [Theory]
     [InlineData(TemaPrueba.Claro)]
     [InlineData(TemaPrueba.Oscuro)]
+    public void EditarItemCatalogoDialog_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var servicio = Substitute.For<IProveedorService>();
+            servicio.ListarValoresDeClasificacionAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+                .Returns(DatosDeMuestra.ValoresDeClasificacionDelProveedor());
+            var marcas = Substitute.For<IMarcaService>();
+            marcas.ListarAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>()).Returns(DatosDeMuestra.Marcas());
+
+            var viewModel = new EditarItemCatalogoViewModel(
+                Substitute.For<IEdicionItemCatalogoService>(), servicio, marcas, NullLogger<EditarItemCatalogoViewModel>.Instance);
+            viewModel.InicializarAsync(new CatalogoProveedorDto
+            {
+                Id = 1,
+                IdProveedor = 1,
+                ProveedorRazonSocial = "Distribuidora Sur",
+                CodigoProveedor = "DS-CU-120",
+                DescripcionProveedor = "Cuaderno Rivadavia ABC 48 hojas rayado",
+                CostoReposicion = 1250.5m,
+                CodigoBarras = "7790001000127",
+                MarcaProveedor = "Rivadavia",
+                EstaVinculado = true,
+                NombreArticuloTienda = "Cuaderno Rivadavia 48 h."
+            }).GetAwaiter().GetResult();
+
+            var dialogo = new EditarItemCatalogoDialog { DataContext = viewModel };
+            return SnapshotRenderer.Guardar(dialogo, 520, 620, carpeta + "/EditarItemCatalogoDialog");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
     public void NuevoItemCatalogoDialog_PorTema_GeneraCaptura(TemaPrueba tema)
     {
         var (ruta, error) = Capturar(tema, carpeta =>
