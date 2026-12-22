@@ -105,7 +105,7 @@ public class ImportadorCatalogosViewModelTests : IDisposable
     [InlineData(false, 0)]
     public async Task EditarItemCatalogoCommand_SegunSeGuarde_RecargaElCatalogo(bool guardo, int recargas)
     {
-        _sut.ProveedorActivo = new ProveedorDto { IdProveedor = 1, RazonSocial = "Distribuidora Sur", Cuit = "30112233446" };
+        await _sut.InicializarAsync(new ProveedorDto { IdProveedor = 1, RazonSocial = "Distribuidora Sur", Cuit = "30112233446" });
         var item = new CatalogoProveedorDto
         {
             Id = 40,
