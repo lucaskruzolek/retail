@@ -1058,6 +1058,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id_presupuesto");
 
+                    b.Property<decimal>("MontoDescuento")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("monto_descuento");
+
                     b.Property<decimal>("PrecioUnitarioPactado")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -1068,6 +1075,16 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("subtotal_item");
 
+                    b.Property<string>("TipoDescuento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_descuento");
+
+                    b.Property<decimal?>("ValorDescuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("valor_descuento");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IdArticulo");
@@ -1076,6 +1093,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("DETALLE_PRESUPUESTOS", null, t =>
                         {
+                            t.HasCheckConstraint("CK_DETALLE_PRESUPUESTOS_Descuento", "([tipo_descuento] IS NULL AND [valor_descuento] IS NULL) OR ([tipo_descuento] IS NOT NULL AND [valor_descuento] IS NOT NULL AND [valor_descuento] > 0 AND ([tipo_descuento] = 'Monto' OR ([tipo_descuento] = 'Porcentaje' AND [valor_descuento] <= 100)))");
+
+                            t.HasCheckConstraint("CK_DETALLE_PRESUPUESTOS_ImporteDescuento", "[monto_descuento] >= 0");
+
                             t.HasCheckConstraint("CK_DETALLE_PRESUPUESTOS_Valores", "[cantidad] > 0 AND [precio_unitario_pactado] >= 0 AND [subtotal_item] >= 0");
                         });
                 });
@@ -1114,6 +1135,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id_venta");
 
+                    b.Property<decimal>("MontoDescuento")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("monto_descuento");
+
                     b.Property<decimal>("PrecioUnitario")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
@@ -1124,6 +1152,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("subtotal_item");
 
+                    b.Property<string>("TipoDescuento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_descuento");
+
                     b.Property<string>("TratamientoIva")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1131,6 +1164,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Gravado21")
                         .HasColumnName("tratamiento_iva");
+
+                    b.Property<decimal?>("ValorDescuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("valor_descuento");
 
                     b.HasKey("Id");
 
@@ -1140,6 +1178,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("DETALLE_VENTAS", null, t =>
                         {
+                            t.HasCheckConstraint("CK_DETALLE_VENTAS_Descuento", "([tipo_descuento] IS NULL AND [valor_descuento] IS NULL) OR ([tipo_descuento] IS NOT NULL AND [valor_descuento] IS NOT NULL AND [valor_descuento] > 0 AND ([tipo_descuento] = 'Monto' OR ([tipo_descuento] = 'Porcentaje' AND [valor_descuento] <= 100)))");
+
+                            t.HasCheckConstraint("CK_DETALLE_VENTAS_ImporteDescuento", "[monto_descuento] >= 0");
+
                             t.HasCheckConstraint("CK_DETALLE_VENTAS_Valores", "[cantidad] > 0 AND [precio_unitario] >= 0 AND [costo_unitario] >= 0 AND [subtotal_item] >= 0");
                         });
                 });
@@ -1372,6 +1414,16 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("rowversion")
                         .HasColumnName("row_version");
 
+                    b.Property<string>("TipoDescuento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_descuento");
+
+                    b.Property<decimal?>("ValorDescuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("valor_descuento");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IdUsuarioCreador");
@@ -1381,7 +1433,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UX_LISTAS_ARTICULOS_nombre")
                         .HasFilter("[deleted_at] IS NULL");
 
-                    b.ToTable("LISTAS_ARTICULOS", (string)null);
+                    b.ToTable("LISTAS_ARTICULOS", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LISTAS_ARTICULOS_Descuento", "([tipo_descuento] IS NULL AND [valor_descuento] IS NULL) OR ([tipo_descuento] IS NOT NULL AND [valor_descuento] IS NOT NULL AND [valor_descuento] > 0 AND ([tipo_descuento] = 'Monto' OR ([tipo_descuento] = 'Porcentaje' AND [valor_descuento] <= 100)))");
+                        });
                 });
 
             modelBuilder.Entity("Retail.Domain.Entities.Marca", b =>
@@ -1687,6 +1742,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("descuento");
 
+                    b.Property<decimal>("DescuentoItems")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("descuento_items");
+
                     b.Property<string>("Estado")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1728,6 +1790,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("subtotal");
 
+                    b.Property<string>("TipoDescuento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_descuento");
+
                     b.Property<string>("Titulo")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")
@@ -1738,6 +1805,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total");
+
+                    b.Property<decimal?>("ValorDescuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("valor_descuento");
 
                     b.HasKey("Id");
 
@@ -1755,6 +1827,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("PRESUPUESTOS", null, t =>
                         {
+                            t.HasCheckConstraint("CK_PRESUPUESTOS_Descuento", "([tipo_descuento] IS NULL AND [valor_descuento] IS NULL) OR ([tipo_descuento] IS NOT NULL AND [valor_descuento] IS NOT NULL AND [valor_descuento] > 0 AND ([tipo_descuento] = 'Monto' OR ([tipo_descuento] = 'Porcentaje' AND [valor_descuento] <= 100)))");
+
+                            t.HasCheckConstraint("CK_PRESUPUESTOS_ImporteDescuento", "[descuento_items] >= 0");
+
                             t.HasCheckConstraint("CK_PRESUPUESTOS_Totales", "[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0");
                         });
                 });
@@ -2126,6 +2202,16 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id_lista");
 
+                    b.Property<string>("TipoDescuento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_descuento");
+
+                    b.Property<decimal?>("ValorDescuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("valor_descuento");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IdArticulo");
@@ -2138,6 +2224,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.ToTable("RENGLONES_LISTA", null, t =>
                         {
                             t.HasCheckConstraint("CK_RENGLONES_LISTA_Cantidad", "[cantidad] >= 1");
+
+                            t.HasCheckConstraint("CK_RENGLONES_LISTA_Descuento", "([tipo_descuento] IS NULL AND [valor_descuento] IS NULL) OR ([tipo_descuento] IS NOT NULL AND [valor_descuento] IS NOT NULL AND [valor_descuento] > 0 AND ([tipo_descuento] = 'Monto' OR ([tipo_descuento] = 'Porcentaje' AND [valor_descuento] <= 100)))");
                         });
                 });
 
@@ -2505,6 +2593,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("descuento");
 
+                    b.Property<decimal>("DescuentoItems")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m)
+                        .HasColumnName("descuento_items");
+
                     b.Property<DateTime>("FechaHora")
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_hora");
@@ -2534,10 +2629,20 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("subtotal");
 
+                    b.Property<string>("TipoDescuento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tipo_descuento");
+
                     b.Property<decimal>("Total")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("total");
+
+                    b.Property<decimal?>("ValorDescuento")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("valor_descuento");
 
                     b.HasKey("Id");
 
@@ -2545,7 +2650,7 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_VENTAS_fecha_hora")
                         .HasFilter("[deleted_at] IS NULL");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("FechaHora"), new[] { "Subtotal", "Descuento", "Total", "IdUsuario" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("FechaHora"), new[] { "Subtotal", "Descuento", "DescuentoItems", "Total", "IdUsuario" });
 
                     b.HasIndex("IdCliente");
 
@@ -2563,6 +2668,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
                     b.ToTable("VENTAS", null, t =>
                         {
+                            t.HasCheckConstraint("CK_VENTAS_Descuento", "([tipo_descuento] IS NULL AND [valor_descuento] IS NULL) OR ([tipo_descuento] IS NOT NULL AND [valor_descuento] IS NOT NULL AND [valor_descuento] > 0 AND ([tipo_descuento] = 'Monto' OR ([tipo_descuento] = 'Porcentaje' AND [valor_descuento] <= 100)))");
+
+                            t.HasCheckConstraint("CK_VENTAS_ImporteDescuento", "[descuento_items] >= 0");
+
                             t.HasCheckConstraint("CK_VENTAS_Totales", "[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0");
                         });
                 });

@@ -1,6 +1,9 @@
 using System.Linq.Expressions;
 using FluentAssertions;
 using NSubstitute;
+using Retail.Domain.ValueObjects;
+using Retail.Domain.Enums;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Exceptions;
@@ -382,7 +385,7 @@ public class ListaServiceTests
 
     private static ListaArticulos CrearListaDeDominio(params (int IdArticulo, int Cantidad)[] renglones)
     {
-        var lista = ListaArticulos.Crear("Útiles", IdUsuario, renglones);
+        var lista = ListaArticulos.Crear("Útiles", IdUsuario, renglones.Select(r => new RenglonAListar(r.IdArticulo, r.Cantidad)));
         lista.Id = IdLista;
         return lista;
     }
@@ -412,5 +415,59 @@ public class ListaServiceTests
             Renglones = items,
             TotalEstimado = items.Where(r => r.EstaDisponible).Sum(r => r.Subtotal)
         };
+    }
+
+    // ── Descuentos (RF-38) ──
+
+    [Fact]
+    public async Task CrearAsync_ConDescuentos_GuardaTipoYValor()
+    {
+        ConfigurarArticulosActivos(CrearArticulo(10, "Cuaderno"));
+        ConfigurarLecturaDeLaLista(CrearListaDto());
+        ListaArticulos? creada = null;
+        await _listaRepository.AddAsync(Arg.Do<ListaArticulos>(l => creada = l), Arg.Any<CancellationToken>());
+        var deLinea = new DescuentoDto(TipoDescuentoEnum.Monto, 200m);
+        var general = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 15m);
+
+        await _sut.CrearAsync(CrearDtoDeCreacion() with
+        {
+            Descuento = general,
+            Renglones = [new RenglonListaEntradaDto { IdArticulo = 10, Cantidad = 3, Descuento = deLinea }]
+        });
+
+        creada!.DescuentoComercial.Should().Be(general.ADominio());
+        creada.Renglones.Single().DescuentoComercial.Should().Be(deLinea.ADominio());
+    }
+
+    [Fact]
+    public async Task ActualizarAsync_SinDescuentos_QuitaLosQueTenia()
+    {
+        var diez = DescuentoComercial.Crear(TipoDescuentoEnum.Porcentaje, 10m);
+        var lista = ListaArticulos.Crear("Útiles", IdUsuario, [new RenglonAListar(10, 1, diez)], diez);
+        lista.Id = IdLista;
+        ConfigurarListaExistente(lista);
+        ConfigurarArticulosActivos(CrearArticulo(10, "Cuaderno"));
+        ConfigurarLecturaDeLaLista(CrearListaDto());
+
+        await _sut.ActualizarAsync(IdLista, CrearDtoDeActualizacion(lista.FechaModificacion));
+
+        lista.DescuentoComercial.Should().BeNull();
+        lista.Renglones.Single().DescuentoComercial.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ObtenerParaVentaAsync_ConDescuentos_LosEntrega()
+    {
+        var deLinea = new DescuentoDto(TipoDescuentoEnum.Monto, 200m);
+        var general = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 15m);
+        ConfigurarLecturaDeLaLista(CrearListaDto(Renglon(10, "Cuaderno", 2, precioGuardado: 1500m) with { Descuento = deLinea })
+            with
+        { Descuento = general });
+        ConfigurarDisponibilidad(Disponibilidad(10, "Cuaderno", 1500m, stock: 10));
+
+        var resultado = await _sut.ObtenerParaVentaAsync(IdLista);
+
+        resultado.Descuento.Should().Be(general);
+        resultado.Renglones.Single().Descuento.Should().Be(deLinea);
     }
 }

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Retail.Application.DTOs.Articulos;
+using Retail.Application.DTOs.Common;
 
 namespace Retail.App.ViewModels.Comun;
 
@@ -11,8 +12,10 @@ namespace Retail.App.ViewModels.Comun;
 public partial class RenglonEditableFila : ObservableObject
 {
     /// <param name="precioAnterior">Precio que tenía el renglón antes de cambiar (PE-13), o <c>null</c> si no cambió.</param>
-    public RenglonEditableFila(int idArticulo, string? codigoBarras, string descripcion, decimal precioUnitario, int cantidad, bool estaDisponible, decimal? precioAnterior = null)
+    /// <param name="descuento">Descuento de la línea (RF-38), o <c>null</c>.</param>
+    public RenglonEditableFila(int idArticulo, string? codigoBarras, string descripcion, decimal precioUnitario, int cantidad, bool estaDisponible, decimal? precioAnterior = null, DescuentoDto? descuento = null)
     {
+        _descuento = descuento;
         _precioAnterior = precioAnterior;
         IdArticulo = idArticulo;
         CodigoBarras = codigoBarras;
@@ -34,13 +37,25 @@ public partial class RenglonEditableFila : ObservableObject
     public bool EstaDadoDeBaja => !EstaDisponible;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImporteBruto))]
     [NotifyPropertyChangedFor(nameof(Subtotal))]
     [NotifyPropertyChangedFor(nameof(SubtotalQueSuma))]
     [NotifyPropertyChangedFor(nameof(SubtotalAnterior))]
     [NotifyPropertyChangedFor(nameof(SubtotalAnteriorQueSuma))]
     private int _cantidad;
 
+    /// <summary>Descuento de la línea completa; un porcentaje se recalcula sobre el precio que tenga el renglón (DC-02).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TieneDescuento))]
+    [NotifyPropertyChangedFor(nameof(TextoDescuento))]
+    [NotifyPropertyChangedFor(nameof(Subtotal))]
+    [NotifyPropertyChangedFor(nameof(SubtotalQueSuma))]
+    [NotifyPropertyChangedFor(nameof(SubtotalAnterior))]
+    [NotifyPropertyChangedFor(nameof(SubtotalAnteriorQueSuma))]
+    private DescuentoDto? _descuento;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImporteBruto))]
     [NotifyPropertyChangedFor(nameof(Subtotal))]
     [NotifyPropertyChangedFor(nameof(SubtotalQueSuma))]
     [NotifyPropertyChangedFor(nameof(PrecioCambio))]
@@ -58,10 +73,17 @@ public partial class RenglonEditableFila : ObservableObject
     /// <summary>El precio de hoy difiere del anterior: la grilla muestra el anterior tachado (PE-13).</summary>
     public bool PrecioCambio => PrecioAnterior is { } anterior && anterior != PrecioUnitario;
 
-    public decimal Subtotal => Cantidad * PrecioUnitario;
+    public bool TieneDescuento => Descuento is not null;
 
-    /// <summary>Cantidad actual por el precio anterior (el actual si no cambió).</summary>
-    public decimal SubtotalAnterior => Cantidad * (PrecioAnterior ?? PrecioUnitario);
+    public string TextoDescuento => Descuento is null ? string.Empty : $"-{Descuento.Etiqueta}";
+
+    public decimal ImporteBruto => Cantidad * PrecioUnitario;
+
+    /// <summary>Importe neto de la línea (DC-11).</summary>
+    public decimal Subtotal => Neto(ImporteBruto);
+
+    /// <summary>Cantidad actual por el precio anterior (el actual si no cambió), con el mismo descuento.</summary>
+    public decimal SubtotalAnterior => Neto(Cantidad * (PrecioAnterior ?? PrecioUnitario));
 
     /// <summary>Lo que el renglón aportaría al subtotal a los precios anteriores: cero si el artículo no está disponible.</summary>
     public decimal SubtotalAnteriorQueSuma => EstaDisponible ? SubtotalAnterior : 0m;
@@ -75,5 +97,10 @@ public partial class RenglonEditableFila : ObservableObject
         ArgumentNullException.ThrowIfNull(articulo);
 
         return new RenglonEditableFila(articulo.IdArticulo, articulo.CodigoBarras, articulo.Descripcion, articulo.PrecioVenta, 1, true);
+    }
+
+    private decimal Neto(decimal importe)
+    {
+        return importe - (Descuento?.CalcularSobre(importe) ?? 0m);
     }
 }

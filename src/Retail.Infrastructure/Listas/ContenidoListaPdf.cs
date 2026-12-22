@@ -17,6 +17,8 @@ internal sealed record ContenidoListaPdf(
     string Titulo,
     string LeyendaPrecios,
     IReadOnlyList<RenglonListaPdf> Renglones,
+    string? Subtotal,
+    string? Descuento,
     string Total,
     IReadOnlyList<string> Leyendas)
 {
@@ -38,6 +40,18 @@ internal sealed record ContenidoListaPdf(
             yield return renglon.Descripcion;
             yield return renglon.PrecioUnitario;
             yield return renglon.Subtotal;
+
+            if (renglon.Descuento is not null)
+            {
+                yield return renglon.EtiquetaDescuento!;
+                yield return renglon.Descuento;
+            }
+        }
+
+        if (Descuento is not null)
+        {
+            yield return Subtotal!;
+            yield return Descuento;
         }
 
         yield return Total;
@@ -62,8 +76,12 @@ internal sealed record ContenidoListaPdf(
                     r.Cantidad.ToString(Cultura),
                     r.Descripcion,
                     Moneda(r.PrecioActual),
-                    Moneda(r.Subtotal)))
+                    Moneda(r.Cantidad * r.PrecioActual),
+                    r.MontoDescuento > 0m ? $"Descuento {r.Descuento!.Etiqueta}" : null,
+                    r.MontoDescuento > 0m ? $"-{Moneda(r.MontoDescuento)}" : null))
                 .ToList(),
+            Subtotal: lista.MontoDescuento > 0m ? Moneda(lista.TotalEstimado + lista.MontoDescuento) : null,
+            Descuento: lista.MontoDescuento > 0m ? $"-{Moneda(lista.MontoDescuento)}" : null,
             Total: Moneda(lista.TotalEstimado),
             Leyendas: [LeyendaNoValidoComoFactura]);
     }
@@ -75,4 +93,10 @@ internal sealed record ContenidoListaPdf(
 }
 
 /// <summary>Una fila de la tabla de la lista, con sus textos ya formateados.</summary>
-internal sealed record RenglonListaPdf(string Cantidad, string Descripcion, string PrecioUnitario, string Subtotal);
+internal sealed record RenglonListaPdf(
+    string Cantidad,
+    string Descripcion,
+    string PrecioUnitario,
+    string Subtotal,
+    string? EtiquetaDescuento,
+    string? Descuento);

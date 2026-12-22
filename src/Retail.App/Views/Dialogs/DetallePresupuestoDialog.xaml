@@ -212,11 +212,40 @@
                                             Binding="{Binding PrecioUnitarioPactado, StringFormat=C0}"
                                             ElementStyle="{StaticResource TextBlockCurrencyCell}"
                                             Width="96" />
-                        <DataGridTextColumn Header="Subtotal"
-                                            HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
-                                            Binding="{Binding SubtotalItem, StringFormat=C0}"
-                                            ElementStyle="{StaticResource TextBlockCurrencyCell}"
-                                            Width="104" />
+                        <DataGridTemplateColumn Header="Subtotal"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Width="120">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <!-- Con descuento (RF-38): el importe original tachado y la etiqueta -->
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Descuento}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <TextBlock Text="{Binding ImporteBruto, StringFormat=C0}"
+                                                       FontFamily="{StaticResource FontFamilyNumeric}"
+                                                       Typography.NumeralAlignment="Tabular"
+                                                       FontSize="{StaticResource FontSizeXs}"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextDecorations="Strikethrough"
+                                                       Margin="0,0,4,0" />
+                                            <TextBlock Text="{Binding Descuento.Etiqueta, StringFormat=-{0}}"
+                                                       FontSize="{StaticResource FontSizeXs}"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource SuccessForegroundBrush}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding SubtotalItem, StringFormat=C0}" Style="{StaticResource TextBlockCurrencyCell}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                     </DataGrid.Columns>
                 </DataGrid>
 
@@ -225,6 +254,10 @@
                     <DockPanel LastChildFill="False" Margin="0,0,0,4">
                         <TextBlock DockPanel.Dock="Left" Text="Subtotal" Style="{StaticResource TextBlockBodySecondary}" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Subtotal, StringFormat=C0}" Style="{StaticResource TextBlockCurrencyCell}" />
+                    </DockPanel>
+                    <DockPanel LastChildFill="False" Margin="0,0,0,4" Visibility="{Binding TieneDescuentoItems, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBlock DockPanel.Dock="Left" Text="Descuentos por ítem" Style="{StaticResource TextBlockBodySecondary}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DescuentoItems, StringFormat=-{0:C0}}" Style="{StaticResource TextBlockCurrencyCell}" />
                     </DockPanel>
                     <DockPanel LastChildFill="False" Margin="0,0,0,4" Visibility="{Binding TieneDescuento, Converter={StaticResource BoolToVisConverter}}">
                         <TextBlock DockPanel.Dock="Left" Text="Descuento" Style="{StaticResource TextBlockBodySecondary}" />

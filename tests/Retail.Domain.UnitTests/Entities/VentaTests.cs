@@ -2,6 +2,7 @@ using FluentAssertions;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 using Xunit;
 
 namespace Retail.Domain.UnitTests.Entities;
@@ -241,7 +242,7 @@ public class VentaTests
         venta.AgregarItem(10, 2, 500m, 250m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
-        venta.AplicarDescuento(150m);
+        venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 150m));
 
         // Assert
         venta.Subtotal.Should().Be(1000m);
@@ -249,22 +250,19 @@ public class VentaTests
         venta.Total.Should().Be(850m);
     }
 
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(1000.01)]
-    public void AplicarDescuento_NegativoOMayorAlSubtotal_LanzaDomainExceptionSinModificarElTotal(decimal descuento)
+    [Fact]
+    public void AplicarDescuento_MayorAlSubtotal_LoTopaEnElSubtotal()
     {
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
         venta.AgregarItem(10, 2, 500m, 250m, tratamientoIva: TratamientoIvaEnum.Gravado21);
 
         // Act
-        var act = () => venta.AplicarDescuento(descuento);
+        venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 1000.01m));
 
         // Assert
-        act.Should().Throw<DomainException>();
-        venta.Descuento.Should().Be(0m);
-        venta.Total.Should().Be(1000m);
+        venta.Descuento.Should().Be(1000m);
+        venta.Total.Should().Be(0m);
     }
 
     [Fact]
@@ -337,7 +335,7 @@ public class VentaTests
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
         venta.AgregarItem(10, 2, 500m, 250m, tratamientoIva: TratamientoIvaEnum.Gravado21);
-        venta.AplicarDescuento(100m);
+        venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 100m));
         venta.ImputarPago(MedioPagoEnum.Efectivo, 900m);
 
         // Act
@@ -397,7 +395,7 @@ public class VentaTests
         // Arrange
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);
         venta.AgregarItem(10, 1, 1000m, 500m, tratamientoIva: TratamientoIvaEnum.Gravado21);
-        venta.AplicarDescuento(1000m);
+        venta.AplicarDescuento(DescuentoComercial.Crear(TipoDescuentoEnum.Monto, 1000m));
 
         // Act
         var act = () => venta.ValidarCierre();

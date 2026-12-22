@@ -383,6 +383,21 @@ public class ExportadorFacturaPdfTests
         };
     }
 
+    [Theory]
+    [InlineData(TipoComprobanteFiscalEnum.FacturaA, 100)]
+    [InlineData(TipoComprobanteFiscalEnum.FacturaB, 121)]
+    public void Crear_RenglonConBonificacion_LaInformaSinIvaSoloEnLaFacturaA(TipoComprobanteFiscalEnum tipo, decimal esperada)
+    {
+        var factura = CrearFactura(tipo);
+        var renglones = factura.Renglones.ToList();
+        renglones[0] = renglones[0] with { Bonificacion = 121m, BonificacionSinIva = 100m };
+
+        var contenido = ContenidoFacturaPdf.Crear(factura with { Renglones = renglones });
+
+        contenido.Renglones[0].Bonificacion.Should().Contain(esperada.ToString("N2", CultureInfo.GetCultureInfo("es-AR")));
+        contenido.Renglones[1].Bonificacion.Should().BeNull();
+    }
+
     private static FacturaPdfDto CrearFactura(TipoComprobanteFiscalEnum tipo)
     {
         var esA = tipo == TipoComprobanteFiscalEnum.FacturaA;

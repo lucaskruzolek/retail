@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Listas;
+using Retail.Application.Validators.Common;
 using Retail.Domain.Entities;
 
 namespace Retail.Application.Validators.Listas;
@@ -20,5 +21,9 @@ public class ActualizarListaValidator : AbstractValidator<ActualizarListaDto>
             .NotEmpty().WithMessage("La lista debe tener al menos un artículo.");
 
         RuleForEach(x => x.Renglones).SetValidator(new RenglonListaEntradaValidator());
+
+        RuleFor(x => x.Descuento!)
+            .SetValidator(new DescuentoDtoValidator())
+            .When(x => x.Descuento is not null);
     }
 }

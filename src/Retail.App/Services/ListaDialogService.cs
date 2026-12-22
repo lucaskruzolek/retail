@@ -20,14 +20,17 @@ public class ListaDialogService : IListaDialogService
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<ListaDialogService> _logger;
     private readonly IAvisoFlotanteService _avisos;
+    private readonly IVentaDialogService _ventaDialogService;
 
     public ListaDialogService(
         IListaService listaService,
         IVentaService ventaService,
         ICurrentUserSession sesion,
         ILoggerFactory loggerFactory,
-        IAvisoFlotanteService avisos)
+        IAvisoFlotanteService avisos,
+        IVentaDialogService ventaDialogService)
     {
+        _ventaDialogService = ventaDialogService ?? throw new ArgumentNullException(nameof(ventaDialogService));
         _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
         _listaService = listaService ?? throw new ArgumentNullException(nameof(listaService));
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
@@ -44,7 +47,8 @@ public class ListaDialogService : IListaDialogService
             _ventaService,
             _sesion,
             acceso,
-            _loggerFactory.CreateLogger<ListaFormViewModel>());
+            _loggerFactory.CreateLogger<ListaFormViewModel>(),
+            _ventaDialogService);
 
         var dialog = new ListaFormDialog(viewModel)
         {

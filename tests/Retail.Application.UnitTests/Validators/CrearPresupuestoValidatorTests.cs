@@ -1,7 +1,9 @@
 using FluentAssertions;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.Validators.Presupuestos;
 using Retail.Domain.Entities;
+using Retail.Domain.Enums;
 using Xunit;
 
 namespace Retail.Application.UnitTests.Validators;
@@ -17,7 +19,7 @@ public class CrearPresupuestoValidatorTests
         {
             IdCliente = 4,
             Titulo = "Lista escolar",
-            Descuento = 100m,
+            Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 100m),
             VigenciaDias = 30
         });
 
@@ -106,7 +108,7 @@ public class CrearPresupuestoValidatorTests
     [Fact]
     public void Validate_DescuentoNegativo_Falla()
     {
-        _validator.Validate(CrearDtoValido() with { Descuento = -1m }).IsValid.Should().BeFalse();
+        _validator.Validate(CrearDtoValido() with { Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, -1m) }).IsValid.Should().BeFalse();
     }
 
     [Theory]

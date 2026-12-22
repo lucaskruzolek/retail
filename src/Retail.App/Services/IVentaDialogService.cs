@@ -1,4 +1,5 @@
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 
 namespace Retail.App.Services;
 
@@ -15,6 +16,11 @@ public interface IVentaDialogService
     Task<ResultadoCobro?> MostrarCobroModalAsync(decimal totalVenta, ClienteDto? cliente, OpcionesFacturacionCobro opcionesFacturacion);
 
     Task<ClienteDto?> MostrarSeleccionarClienteModalAsync(ClienteDto? clienteActual);
+
+    /// <summary>
+    /// Abre el diálogo de descuento sobre <paramref name="importe"/> (RF-38). Devuelve lo elegido, o <c>null</c> si se cancela.
+    /// </summary>
+    ResultadoDescuento? MostrarDescuento(string titulo, decimal importe, DescuentoDto? actual);
 
     bool Confirmar(string titulo, string mensaje);
 

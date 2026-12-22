@@ -11,7 +11,7 @@ public class ListaArticulosConfiguration : IEntityTypeConfiguration<ListaArticul
 {
     public void Configure(EntityTypeBuilder<ListaArticulos> builder)
     {
-        builder.ToTable("LISTAS_ARTICULOS");
+        builder.ToTable("LISTAS_ARTICULOS", t => t.HasCheckConstraint("CK_LISTAS_ARTICULOS_Descuento", CheckDescuento.Sql));
 
         builder.HasKey(l => l.Id);
 
@@ -31,6 +31,17 @@ public class ListaArticulosConfiguration : IEntityTypeConfiguration<ListaArticul
             .IsUnique()
             .HasFilter("[deleted_at] IS NULL")
             .HasDatabaseName("UX_LISTAS_ARTICULOS_nombre");
+
+        builder.Property(l => l.TipoDescuento)
+            .HasColumnName("tipo_descuento")
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.Property(l => l.ValorDescuento)
+            .HasColumnName("valor_descuento")
+            .HasPrecision(18, 2);
+
+        builder.Ignore(l => l.DescuentoComercial);
 
         builder.Property(l => l.IdUsuarioCreador)
             .HasColumnName("id_usuario_creador")

@@ -339,4 +339,16 @@ public class CobroModalViewModelTests
         viewModel.SaldoPendiente.Should().Be(10000m);
         viewModel.Monto.Should().Be(10000m);
     }
+
+    [Fact]
+    public void ConfirmarPagoActual_TotalCero_ConfirmaSinPagos()
+    {
+        var viewModel = new CobroModalViewModel(0m, null);
+
+        viewModel.TextoAccionPrincipal.Should().Be("Cobrar");
+        viewModel.ConfirmarPagoActual();
+
+        viewModel.OperacionConfirmada.Should().BeTrue();
+        viewModel.PagosImputados.Should().BeEmpty();
+    }
 }

@@ -4,6 +4,7 @@ using FluentValidation;
 using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
 using Retail.App.ViewModels.Ventas;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Services;
@@ -26,6 +27,7 @@ public partial class GuardarListaViewModel : ObservableObject
     private readonly IListaService _listaService;
     private readonly CargaSerializada _acceso;
     private readonly ILogger _logger;
+    private readonly DescuentoDto? _descuento;
 
     private bool _nombreTocado;
 
@@ -33,14 +35,17 @@ public partial class GuardarListaViewModel : ObservableObject
     /// <param name="renglones">Artículos y cantidades del ticket.</param>
     /// <param name="vinculada">Lista de la que viene el ticket, o <c>null</c> si es un ticket armado a mano.</param>
     /// <param name="acceso">Fila de accesos a datos del POS, para no usar su DbContext en paralelo (H-19).</param>
+    /// <param name="descuento">Descuento general del ticket, que se guarda en la lista (DC-10).</param>
     public GuardarListaViewModel(
         int idUsuario,
         IReadOnlyList<RenglonListaEntradaDto> renglones,
         ListaCargada? vinculada,
         IListaService listaService,
         CargaSerializada acceso,
-        ILogger logger)
+        ILogger logger,
+        DescuentoDto? descuento = null)
     {
+        _descuento = descuento;
         _idUsuario = idUsuario;
         _renglones = renglones ?? throw new ArgumentNullException(nameof(renglones));
         _vinculada = vinculada;
@@ -146,6 +151,7 @@ public partial class GuardarListaViewModel : ObservableObject
                 {
                     Nombre = vinculada.Nombre,
                     Renglones = _renglones,
+                    Descuento = _descuento,
                     FechaModificacionLeida = vinculada.FechaModificacion
                 };
                 var (completado, resultado) = await _acceso.EjecutarEnFilaAsync(
@@ -158,7 +164,8 @@ public partial class GuardarListaViewModel : ObservableObject
                 {
                     IdUsuario = _idUsuario,
                     Nombre = Nombre.Trim(),
-                    Renglones = _renglones
+                    Renglones = _renglones,
+                    Descuento = _descuento
                 };
                 var (completado, resultado) = await _acceso.EjecutarEnFilaAsync(
                     token => _listaService.CrearAsync(dto, token));

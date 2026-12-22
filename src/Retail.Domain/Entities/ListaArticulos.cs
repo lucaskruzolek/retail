@@ -1,5 +1,7 @@
 using Retail.Domain.Common;
+using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
+using Retail.Domain.ValueObjects;
 
 namespace Retail.Domain.Entities;
 
@@ -31,11 +33,22 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
     /// </summary>
     public DateTime FechaModificacion { get; private set; }
 
+    public TipoDescuentoEnum? TipoDescuento { get; private set; }
+
+    public decimal? ValorDescuento { get; private set; }
+
+    /// <summary>Descuento general de la lista, o <c>null</c>. No guarda el importe (DC-10).</summary>
+    public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
+
     public IReadOnlyCollection<RenglonLista> Renglones => _renglones.AsReadOnly();
 
     protected ListaArticulos() { }
 
-    public static ListaArticulos Crear(string nombre, int idUsuarioCreador, IEnumerable<(int IdArticulo, int Cantidad)> renglones)
+    public static ListaArticulos Crear(
+        string nombre,
+        int idUsuarioCreador,
+        IEnumerable<RenglonAListar> renglones,
+        DescuentoComercial? descuento = null)
     {
         if (idUsuarioCreador <= 0)
         {
@@ -53,12 +66,14 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
             Nombre = nombreNormalizado,
             IdUsuarioCreador = idUsuarioCreador,
             CreatedAt = ahora,
+            TipoDescuento = descuento?.Tipo,
+            ValorDescuento = descuento?.Valor,
             FechaModificacion = ahora
         };
 
-        foreach (var (idArticulo, cantidad) in agrupados)
+        foreach (var (idArticulo, cantidad, descuentoDeLinea) in agrupados)
         {
-            lista._renglones.Add(new RenglonLista(idArticulo, cantidad));
+            lista._renglones.Add(new RenglonLista(idArticulo, cantidad, descuentoDeLinea));
         }
 
         return lista;
@@ -70,10 +85,18 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
         FechaModificacion = DateTime.UtcNow;
     }
 
+    /// <summary>Fija o quita (<c>null</c>) el descuento general de la lista.</summary>
+    public void AplicarDescuento(DescuentoComercial? descuento)
+    {
+        TipoDescuento = descuento?.Tipo;
+        ValorDescuento = descuento?.Valor;
+        FechaModificacion = DateTime.UtcNow;
+    }
+
     /// <summary>
-    /// Agrega un artículo a la lista. Si ya figura, suma la cantidad a la misma línea.
+    /// Agrega un artículo a la lista. Si ya figura, suma la cantidad a la misma línea; el descuento debe coincidir.
     /// </summary>
-    public void AgregarRenglon(int idArticulo, int cantidad)
+    public void AgregarRenglon(int idArticulo, int cantidad, DescuentoComercial? descuento = null)
     {
         ExigirIdArticulo(idArticulo);
         ExigirCantidad(cantidad);
@@ -81,10 +104,11 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
         var existente = _renglones.FirstOrDefault(r => r.IdArticulo == idArticulo);
         if (existente is null)
         {
-            _renglones.Add(new RenglonLista(idArticulo, cantidad));
+            _renglones.Add(new RenglonLista(idArticulo, cantidad, descuento));
         }
         else
         {
+            ExigirMismoDescuento(idArticulo, existente.DescuentoComercial, descuento);
             existente.SumarCantidad(cantidad);
         }
 
@@ -121,11 +145,11 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
     /// Reemplaza el contenido de la lista por el recibido ("Actualizar «nombre»" desde el POS, L-16). Es todo o nada:
     /// primero se valida la entrada completa y, si algo es inválido, la lista no cambia. Luego se concilia en lugar
     /// de vaciar y volver a agregar: los renglones cuyo artículo sigue presente conservan su identidad y solo
-    /// actualizan la cantidad, los ausentes se quitan y los artículos nuevos se agregan. Así no se borra y se inserta
+    /// actualizan la cantidad y el descuento, los ausentes se quitan y los artículos nuevos se agregan. Así no se borra y se inserta
     /// el mismo artículo (lo que chocaría con el índice único lista-artículo al persistir y dejaría bajas lógicas
     /// innecesarias).
     /// </summary>
-    public void ReemplazarRenglones(IEnumerable<(int IdArticulo, int Cantidad)> renglones)
+    public void ReemplazarRenglones(IEnumerable<RenglonAListar> renglones)
     {
         ArgumentNullException.ThrowIfNull(renglones);
 
@@ -134,16 +158,17 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
 
         _renglones.RemoveAll(r => !idsNuevos.Contains(r.IdArticulo));
 
-        foreach (var (idArticulo, cantidad) in agrupados)
+        foreach (var (idArticulo, cantidad, descuento) in agrupados)
         {
             var existente = _renglones.FirstOrDefault(r => r.IdArticulo == idArticulo);
             if (existente is null)
             {
-                _renglones.Add(new RenglonLista(idArticulo, cantidad));
+                _renglones.Add(new RenglonLista(idArticulo, cantidad, descuento));
             }
             else
             {
                 existente.CambiarCantidad(cantidad);
+                existente.AplicarDescuento(descuento);
             }
         }
 
@@ -188,27 +213,36 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
         }
     }
 
+    private static void ExigirMismoDescuento(int idArticulo, DescuentoComercial? actual, DescuentoComercial? nuevo)
+    {
+        if (actual != nuevo)
+        {
+            throw new DomainException($"El artículo ID {idArticulo} figura en la lista con descuentos distintos.");
+        }
+    }
+
     /// <summary>
     /// Valida cada renglón y suma las cantidades de los artículos repetidos, conservando el orden de la primera
     /// aparición. Exige al menos un artículo.
     /// </summary>
-    private static List<(int IdArticulo, int Cantidad)> Agrupar(IEnumerable<(int IdArticulo, int Cantidad)> renglones)
+    private static List<RenglonAListar> Agrupar(IEnumerable<RenglonAListar> renglones)
     {
-        var agrupados = new List<(int IdArticulo, int Cantidad)>();
+        var agrupados = new List<RenglonAListar>();
 
-        foreach (var (idArticulo, cantidad) in renglones)
+        foreach (var renglon in renglones)
         {
-            ExigirIdArticulo(idArticulo);
-            ExigirCantidad(cantidad);
+            ExigirIdArticulo(renglon.IdArticulo);
+            ExigirCantidad(renglon.Cantidad);
 
-            var indice = agrupados.FindIndex(a => a.IdArticulo == idArticulo);
+            var indice = agrupados.FindIndex(a => a.IdArticulo == renglon.IdArticulo);
             if (indice < 0)
             {
-                agrupados.Add((idArticulo, cantidad));
+                agrupados.Add(renglon);
             }
             else
             {
-                agrupados[indice] = (idArticulo, agrupados[indice].Cantidad + cantidad);
+                ExigirMismoDescuento(renglon.IdArticulo, agrupados[indice].Descuento, renglon.Descuento);
+                agrupados[indice] = renglon with { Cantidad = agrupados[indice].Cantidad + renglon.Cantidad };
             }
         }
 

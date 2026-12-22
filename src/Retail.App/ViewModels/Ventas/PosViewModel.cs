@@ -14,6 +14,7 @@ using Retail.App.ViewModels.Presupuestos;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
@@ -97,10 +98,15 @@ public partial class PosViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(MostrarAvisoCajaCerrada))]
     private bool _estadoCajaVerificado;
 
+    /// <summary>
+    /// Descuento sobre la compra entera (RF-38), o <c>null</c>. Se aplica sobre el subtotal ya descontado por línea (DC-03).
+    /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Descuento))]
+    [NotifyPropertyChangedFor(nameof(DescuentoFormateado))]
     [NotifyPropertyChangedFor(nameof(Total))]
     [NotifyPropertyChangedFor(nameof(TotalFormateado))]
-    private decimal _descuento;
+    private DescuentoDto? _descuentoGeneral;
 
     [ObservableProperty]
     private ItemVentaPosViewModel? _itemSeleccionado;
@@ -162,9 +168,23 @@ public partial class PosViewModel : ObservableObject, IDisposable
 
     public decimal Subtotal => Items.Sum(i => i.SubtotalItem);
 
-    public decimal Total => Math.Max(0m, Subtotal - Descuento);
+    /// <summary>Importe del descuento general.</summary>
+    public decimal Descuento => DescuentoGeneral?.CalcularSobre(Subtotal) ?? 0m;
+
+    /// <summary>Suma de los descuentos de las líneas; <see cref="Subtotal"/> ya es neto de ellos.</summary>
+    public decimal DescuentoItems => Items.Sum(i => i.MontoDescuento);
+
+    public bool TieneDescuentoItems => DescuentoItems > 0m;
+
+    public decimal SubtotalBruto => Items.Sum(i => i.ImporteBruto);
+
+    public decimal Total => Subtotal - Descuento;
 
     public string SubtotalFormateado => Subtotal.ToString("C2", CulturaArgentina);
+
+    public string SubtotalBrutoFormateado => SubtotalBruto.ToString("C2", CulturaArgentina);
+
+    public string DescuentoItemsFormateado => $"-{DescuentoItems.ToString("C2", CulturaArgentina)}";
 
     public string DescuentoFormateado => Descuento.ToString("C2", CulturaArgentina);
 
@@ -291,12 +311,20 @@ public partial class PosViewModel : ObservableObject, IDisposable
             }
         }
 
+        // Un descuento de la compra no sobrevive a un ticket vacío: no debe aplicarse a la venta siguiente.
+        if (Items.Count == 0)
+        {
+            DescuentoGeneral = null;
+        }
+
         RecalcularTotales();
     }
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ItemVentaPosViewModel.Cantidad) or nameof(ItemVentaPosViewModel.PrecioUnitario))
+        if (e.PropertyName is nameof(ItemVentaPosViewModel.Cantidad)
+            or nameof(ItemVentaPosViewModel.PrecioUnitario)
+            or nameof(ItemVentaPosViewModel.Descuento))
         {
             RecalcularTotales();
         }
@@ -581,7 +609,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
             IsBusy = false;
             var (opcionesFacturacion, configuracionLeida) = await ObtenerOpcionesFacturacionAsync();
             var resultadoCobro = await _dialogService.MostrarCobroModalAsync(Total, Cliente, opcionesFacturacion);
-            if (resultadoCobro is null || resultadoCobro.Pagos.Count == 0)
+            // DC-15: con total $ 0 el cobro se confirma sin pagos.
+            if (resultadoCobro is null || (resultadoCobro.Pagos.Count == 0 && Total > 0m))
             {
                 // Operación cancelada por el cajero
                 return;
@@ -595,7 +624,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 IdCliente = Cliente?.IdCliente,
                 IdPresupuestoOrigen = PresupuestoCargado?.Id,
                 IdListaOrigen = ListaCargada?.Id,
-                Descuento = Descuento,
+                Descuento = DescuentoGeneral,
                 Items = CrearDetallesDelTicket(),
                 Pagos = resultadoCobro.Pagos,
                 ImprimirTicket = resultadoCobro.ImprimirTicket,
@@ -923,7 +952,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
             CodigoBarras = i.CodigoBarras,
             Descripcion = i.Descripcion,
             Cantidad = i.Cantidad,
-            PrecioUnitario = i.PrecioUnitario
+            PrecioUnitario = i.PrecioUnitario,
+            Descuento = i.Descuento
         }).ToList();
     }
 
@@ -934,7 +964,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     private void VaciarTicket()
     {
         Items.Clear();
-        Descuento = 0m;
+        DescuentoGeneral = null;
         Cliente = null;
         PresupuestoCargado = null;
         ListaCargada = null;
@@ -955,12 +985,12 @@ public partial class PosViewModel : ObservableObject, IDisposable
             return;
         }
 
+        DescuentoGeneral = null;
         foreach (var item in Items.Where(i => i.EsDePresupuesto).ToList())
         {
             Items.Remove(item);
         }
 
-        Descuento = 0m;
         PresupuestoCargado = null;
         ReenumerarItems();
         RecalcularTotales();
@@ -1075,13 +1105,14 @@ public partial class PosViewModel : ObservableObject, IDisposable
     private void ReemplazarTicketPorLista(ListaParaVentaDto lista)
     {
         Items.Clear();
-        Descuento = 0m;
         PresupuestoCargado = null;
 
         foreach (var renglon in lista.Renglones)
         {
             Items.Add(CrearItemDeLista(renglon));
         }
+
+        DescuentoGeneral = lista.Descuento;
 
         ListaCargada = new ListaCargada(lista.IdLista, lista.Nombre, lista.FechaModificacion);
         ItemSeleccionado = Items.FirstOrDefault();
@@ -1109,6 +1140,14 @@ public partial class PosViewModel : ObservableObject, IDisposable
 
         ListaCargada ??= new ListaCargada(lista.IdLista, lista.Nombre, lista.FechaModificacion);
         ItemSeleccionado ??= Items.FirstOrDefault();
+
+        // DC-13: el descuento general de la lista afectaría a artículos ajenos a ella, así que no se trae.
+        if (lista.Descuento is not null)
+        {
+            _avisos.Mostrar(
+                $"El descuento general de «{lista.Nombre}» ({lista.Descuento.Etiqueta}) no se aplicó al agregarla.",
+                TipoAvisoFlotanteEnum.Informacion);
+        }
     }
 
     /// <summary>
@@ -1126,7 +1165,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
             PrecioUnitario = renglon.PrecioActual,
             Cantidad = renglon.Cantidad,
             StockActual = renglon.StockActual,
-            EsServicio = renglon.EsServicio
+            EsServicio = renglon.EsServicio,
+            Descuento = renglon.Descuento
         };
     }
 
@@ -1148,10 +1188,10 @@ public partial class PosViewModel : ObservableObject, IDisposable
         }
 
         var renglones = Items
-            .Select(i => new RenglonListaEntradaDto { IdArticulo = i.IdArticulo, Cantidad = i.Cantidad })
+            .Select(i => new RenglonListaEntradaDto { IdArticulo = i.IdArticulo, Cantidad = i.Cantidad, Descuento = i.Descuento })
             .ToList();
 
-        var viewModel = new GuardarListaViewModel(idUsuario, renglones, ListaCargada, _listaService, _accesoDatos, _logger);
+        var viewModel = new GuardarListaViewModel(idUsuario, renglones, ListaCargada, _listaService, _accesoDatos, _logger, DescuentoGeneral);
 
         if (!_listaDialogService.MostrarGuardarLista(viewModel) || viewModel.ListaGuardada is not { } guardada)
         {
@@ -1250,19 +1290,19 @@ public partial class PosViewModel : ObservableObject, IDisposable
             CodigoBarras = i.CodigoBarras,
             Descripcion = i.Descripcion,
             Cantidad = i.Cantidad,
-            PrecioUnitarioPactado = precios.TryGetValue(i.IdArticulo, out var precioActual) ? precioActual : i.PrecioUnitario
+            PrecioUnitarioPactado = precios.TryGetValue(i.IdArticulo, out var precioActual) ? precioActual : i.PrecioUnitario,
+            Descuento = i.Descuento
         }).ToList();
 
-        // Mismo cálculo que el ticket: el total nunca queda negativo.
-        decimal subtotalAPreciosDeHoy = renglones.Sum(r => r.Cantidad * r.PrecioUnitarioPactado);
-        decimal descuento = Math.Min(Descuento, subtotalAPreciosDeHoy);
-        decimal total = Math.Max(0m, subtotalAPreciosDeHoy - descuento);
+        // Mismo cálculo que el ticket, a los precios de hoy.
+        decimal subtotalAPreciosDeHoy = renglones.Sum(r => r.SubtotalItem);
+        decimal total = subtotalAPreciosDeHoy - (DescuentoGeneral?.CalcularSobre(subtotalAPreciosDeHoy) ?? 0m);
 
         var viewModel = new GuardarPresupuestoViewModel(
             idUsuario,
             Cliente?.IdCliente,
             Cliente?.RazonSocialONombre,
-            descuento,
+            DescuentoGeneral,
             total,
             renglones,
             _presupuestoService,
@@ -1365,14 +1405,15 @@ public partial class PosViewModel : ObservableObject, IDisposable
                 StockActual = renglon.StockActual,
                 EsServicio = renglon.EsServicio,
                 EsDePresupuesto = true,
+                Descuento = renglon.Descuento,
                 CantidadMaxima = presupuesto.EstaVigente ? renglon.Cantidad : null
             });
         }
 
         Cliente = cliente;
 
-        // Puede ser mayor que el subtotal si se omitieron artículos dados de baja: el total nunca queda negativo.
-        Descuento = Math.Min(presupuesto.Descuento, Subtotal);
+        // DC-14: se conserva aunque haya vencido; un monto mayor que el subtotal se topa al calcular (DC-05).
+        DescuentoGeneral = presupuesto.Descuento;
         PresupuestoCargado = new PresupuestoCargado(
             presupuesto.IdPresupuesto,
             presupuesto.Titulo,
@@ -1533,8 +1574,42 @@ public partial class PosViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Botón de descuento de una línea (RF-38). Cualquier operador puede (DC-07), incluso con un presupuesto vigente (PS-15).</summary>
+    [RelayCommand]
+    public void AplicarDescuentoItem(ItemVentaPosViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        var resultado = _dialogService.MostrarDescuento($"Descuento de {item.Descripcion}", item.ImporteBruto, item.Descuento);
+        if (resultado is not null)
+        {
+            item.Descuento = resultado.Descuento;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(TieneItems))]
+    public void AplicarDescuentoGeneral()
+    {
+        var resultado = _dialogService.MostrarDescuento("Descuento de la compra", Subtotal, DescuentoGeneral);
+        if (resultado is not null)
+        {
+            DescuentoGeneral = resultado.Descuento;
+        }
+    }
+
     private void RecalcularTotales()
     {
+        OnPropertyChanged(nameof(SubtotalBruto));
+        OnPropertyChanged(nameof(SubtotalBrutoFormateado));
+        OnPropertyChanged(nameof(DescuentoItems));
+        OnPropertyChanged(nameof(TieneDescuentoItems));
+        OnPropertyChanged(nameof(DescuentoItemsFormateado));
+        OnPropertyChanged(nameof(Descuento));
+        OnPropertyChanged(nameof(DescuentoFormateado));
+        AplicarDescuentoGeneralCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CantidadTotalArticulos));
         OnPropertyChanged(nameof(Subtotal));
         OnPropertyChanged(nameof(SubtotalFormateado));

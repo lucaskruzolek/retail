@@ -302,8 +302,11 @@ erDiagram
         int id_presupuesto_origen FK "UK (filtered): un presupuesto, a lo sumo una venta (PS-13)"
         int id_lista_origen "FK nullable, NO unico: una lista se vende ilimitadas veces (L-09)"
         datetime fecha_hora
-        decimal subtotal
-        decimal descuento
+        decimal subtotal "suma de los netos de las lineas"
+        decimal descuento "importe del descuento general (RF-38)"
+        string tipo_descuento "nullable; Porcentaje o Monto"
+        decimal valor_descuento "nullable"
+        decimal descuento_items "suma de los descuentos de linea"
         decimal total
         datetime deleted_at
     }
@@ -316,7 +319,10 @@ erDiagram
         decimal precio_unitario
         decimal costo_unitario
         int tratamiento_iva "foto del tratamiento al vender (FE-07)"
-        decimal subtotal_item
+        string tipo_descuento "nullable; Porcentaje o Monto"
+        decimal valor_descuento "nullable"
+        decimal monto_descuento "descuento de la linea completa"
+        decimal subtotal_item "neto del descuento"
     }
 
     PAGOS_VENTA {
@@ -334,8 +340,11 @@ erDiagram
         string titulo "nullable; nota interna (PS-20), nunca se imprime"
         datetime fecha_emision
         date fecha_vencimiento "fecha local, inclusiva (PS-09)"
-        decimal subtotal
-        decimal descuento
+        decimal subtotal "suma de los netos de las lineas"
+        decimal descuento "importe del descuento general (RF-38)"
+        string tipo_descuento "nullable; Porcentaje o Monto"
+        decimal valor_descuento "nullable"
+        decimal descuento_items "suma de los descuentos de linea"
         decimal total
         string estado "Pendiente, Convertido, Anulado, Reemplazado"
         datetime fecha_cierre "nullable"
@@ -351,7 +360,10 @@ erDiagram
         string descripcion "foto de la descripcion al emitir (PS-11)"
         int cantidad
         decimal precio_unitario_pactado
-        decimal subtotal_item
+        string tipo_descuento "nullable; Porcentaje o Monto"
+        decimal valor_descuento "nullable"
+        decimal monto_descuento "descuento de la linea completa"
+        decimal subtotal_item "neto del descuento"
     }
 
     COMPROBANTES_FISCALES {
@@ -442,6 +454,8 @@ erDiagram
         string nombre "UK (filtered, collation CI_AI): L-10"
         int id_usuario_creador FK
         datetime fecha_modificacion "control optimista del servicio"
+        string tipo_descuento "nullable; descuento sobre la lista (RF-38)"
+        decimal valor_descuento "nullable"
         datetime created_at
         rowversion row_version "concurrencia optimista"
         datetime deleted_at
@@ -452,6 +466,8 @@ erDiagram
         int id_lista FK "UK composite con id_articulo (filtered)"
         int id_articulo FK
         int cantidad ">= 1"
+        string tipo_descuento "nullable; solo tipo y valor (DC-10)"
+        decimal valor_descuento "nullable"
         datetime deleted_at
     }
 

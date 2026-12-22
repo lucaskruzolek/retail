@@ -5,6 +5,7 @@ using FluentValidation;
 using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
 using Retail.App.Services;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Entities;
@@ -23,7 +24,7 @@ public partial class GuardarPresupuestoViewModel : ObservableObject
 
     private readonly int _idUsuario;
     private readonly int? _idCliente;
-    private readonly decimal _descuento;
+    private readonly DescuentoDto? _descuento;
     private readonly IReadOnlyList<DetallePresupuestoDto> _items;
     private readonly IPresupuestoService _presupuestoService;
     private readonly IPresupuestoDialogService _dialogService;
@@ -45,7 +46,7 @@ public partial class GuardarPresupuestoViewModel : ObservableObject
         int idUsuario,
         int? idCliente,
         string? clienteNombre,
-        decimal descuento,
+        DescuentoDto? descuento,
         decimal total,
         IReadOnlyList<DetallePresupuestoDto> items,
         IPresupuestoService presupuestoService,

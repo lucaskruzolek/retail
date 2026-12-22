@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using FluentAssertions;
 using FluentValidation;
 using NSubstitute;
+using Retail.Domain.ValueObjects;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Exceptions;
@@ -770,7 +772,7 @@ public class PresupuestoServiceTests
             idCliente: null,
             titulo: null,
             [new RenglonAPresupuestar(10, "Cuaderno", 1, 1500m)],
-            descuento: 0m,
+            descuento: null,
             Presupuesto.VigenciaPorDefectoDias,
             Hoy);
         presupuesto.Id = IdPresupuesto;
@@ -802,5 +804,38 @@ public class PresupuestoServiceTests
     {
         await _presupuestoRepository.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _unitOfWork.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+    }
+
+    // ── Descuentos (RF-38) ──
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RecuperarParaVentaAsync_ConDescuentos_LosConservaEsteVigenteOVencido(bool vigente)
+    {
+        // Arrange: DC-14, vencido el precio es el de hoy y el porcentaje se recalcula sobre él.
+        var deLinea = new DescuentoDto(TipoDescuentoEnum.Porcentaje, 10m);
+        var general = new DescuentoDto(TipoDescuentoEnum.Monto, 50m);
+        var item = new DetallePresupuestoDto
+        {
+            IdArticulo = 10,
+            Descripcion = "Cuaderno",
+            Cantidad = 2,
+            PrecioUnitarioPactado = 1500m,
+            Descuento = deLinea
+        };
+        _consultas
+            .ObtenerAsync(IdPresupuesto, Hoy, Arg.Any<CancellationToken>())
+            .Returns(CrearPresupuestoDto(vigente, items: [item]) with { DescuentoGeneral = general, Descuento = 50m });
+        ConfigurarDisponibilidad(Disponibilidad(10, "Cuaderno", precio: 1800m, stock: 8));
+
+        // Act
+        var resultado = await _sut.RecuperarParaVentaAsync(IdPresupuesto);
+
+        // Assert
+        resultado.Descuento.Should().Be(general);
+        var renglon = resultado.Renglones.Should().ContainSingle().Subject;
+        renglon.Descuento.Should().Be(deLinea);
+        renglon.PrecioACobrar.Should().Be(vigente ? 1500m : 1800m);
     }
 }

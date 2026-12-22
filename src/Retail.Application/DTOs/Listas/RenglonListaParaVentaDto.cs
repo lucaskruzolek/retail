@@ -1,3 +1,5 @@
+using Retail.Application.DTOs.Common;
+
 namespace Retail.Application.DTOs.Listas;
 
 /// <summary>
@@ -12,6 +14,9 @@ public record class RenglonListaParaVentaDto
     public required string Descripcion { get; init; }
 
     public required int Cantidad { get; init; }
+
+    /// <summary>Descuento de la línea, o <c>null</c> (DC-02).</summary>
+    public DescuentoDto? Descuento { get; init; }
 
     public required decimal PrecioActual { get; init; }
 

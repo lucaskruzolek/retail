@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
@@ -80,7 +81,8 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         {
             string lineaItem = $"{item.Cantidad} x {FormatearMoneda(item.PrecioUnitario)}";
             sb.AppendLine(CulturaArgentina, $"{TruncarTexto(item.Descripcion, ancho)}");
-            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  {lineaItem}", FormatearMoneda(item.SubtotalItem), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  {lineaItem}", FormatearMoneda(item.Cantidad * item.PrecioUnitario), ancho)}");
+            AgregarDescuentoDeLinea(sb, ancho, item.Descuento, item.MontoDescuento);
         }
 
         sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
@@ -248,7 +250,8 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         {
             string lineaItem = $"{item.Cantidad} x {FormatearMoneda(item.PrecioUnitarioPactado)}";
             sb.AppendLine(CulturaArgentina, $"{TruncarTexto(item.Descripcion, ancho)}");
-            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  {lineaItem}", FormatearMoneda(item.SubtotalItem), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  {lineaItem}", FormatearMoneda(item.Cantidad * item.PrecioUnitarioPactado), ancho)}");
+            AgregarDescuentoDeLinea(sb, ancho, item.Descuento, item.MontoDescuento);
         }
 
         sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
@@ -289,10 +292,17 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         {
             string lineaRenglon = $"{renglon.Cantidad} x {FormatearMoneda(renglon.PrecioActual)}";
             sb.AppendLine(CulturaArgentina, $"{TruncarTexto(renglon.Descripcion, ancho)}");
-            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  {lineaRenglon}", FormatearMoneda(renglon.Subtotal), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  {lineaRenglon}", FormatearMoneda(renglon.Cantidad * renglon.PrecioActual), ancho)}");
+            AgregarDescuentoDeLinea(sb, ancho, renglon.Descuento, renglon.MontoDescuento);
         }
 
         sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+        if (lista.MontoDescuento > 0m)
+        {
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("SUBTOTAL:", FormatearMoneda(lista.TotalEstimado + lista.MontoDescuento), ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("DESCUENTO:", $"-{FormatearMoneda(lista.MontoDescuento)}", ancho)}");
+        }
+
         sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("TOTAL ESTIMADO:", FormatearMoneda(lista.TotalEstimado), ancho)}");
         sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
         sb.AppendLine(CulturaArgentina, $"{CentrarTexto("* DOCUMENTO NO VÁLIDO COMO FACTURA *", ancho)}");
@@ -300,6 +310,15 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
 
         string nombreArchivo = $"lista_{lista.IdLista}_{DateTime.Now:yyyyMMdd_HHmmssfff}.txt";
         await GuardarYEmitirAsync(nombreArchivo, sb.ToString(), cancellationToken);
+    }
+
+    /// <summary>Debajo del importe bruto de la línea, su descuento en negativo (RF-38).</summary>
+    private static void AgregarDescuentoDeLinea(StringBuilder sb, int ancho, DescuentoDto? descuento, decimal monto)
+    {
+        if (descuento is not null && monto > 0m)
+        {
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"  Descuento {descuento.Etiqueta}", $"-{FormatearMoneda(monto)}", ancho)}");
+        }
     }
 
     private void AgregarEncabezadoComercio(StringBuilder sb, int ancho)

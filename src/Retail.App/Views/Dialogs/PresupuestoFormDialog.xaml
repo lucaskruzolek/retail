@@ -157,22 +157,18 @@
 
                     <!-- Descuento en pesos: no puede superar el subtotal -->
                     <StackPanel Grid.Column="3" Width="160">
-                        <TextBlock Text="Descuento ($)" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
-                        <!-- Pesos enteros (C0, sin centavos): solo dígitos, sin signo ni separadores -->
-                        <ui:NumberBox Value="{Binding Descuento, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                      helpers:EntradaTextoHelper.Tipo="Entero"
-                                      Minimum="0"
-                                      MaxDecimalPlaces="0"
-                                      SmallChange="100"
-                                      SpinButtonPlacementMode="Hidden"
-                                      HorizontalAlignment="Stretch"
-                                      AutomationProperties.Name="Descuento en pesos" />
-                        <TextBlock Text="{Binding TextoErrorDescuento}"
-                                   Style="{StaticResource TextBlockCaptionSecondary}"
-                                   Foreground="{DynamicResource DangerForegroundBrush}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"
-                                   Visibility="{Binding TieneErrorDescuento, Converter={StaticResource BoolToVisConverter}}" />
+                        <TextBlock Text="Descuento general" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
+                        <Button Command="{Binding AplicarDescuentoGeneralCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                MinHeight="{StaticResource ControlHeight}"
+                                ToolTip="Descuento sobre el total del presupuesto"
+                                AutomationProperties.Name="Aplicar descuento al presupuesto">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding TextoDescuentoGeneral}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </StackPanel>
@@ -202,7 +198,7 @@
                 <StackPanel Grid.Row="2" Margin="0,8,0,0">
                     <DockPanel LastChildFill="False" Margin="0,0,0,4">
                         <TextBlock DockPanel.Dock="Left" Text="Subtotal" Style="{StaticResource TextBlockBodySecondary}" />
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Subtotal, StringFormat=C0}" Style="{StaticResource TextBlockCurrencyCell}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SubtotalBruto, StringFormat=C0}" Style="{StaticResource TextBlockCurrencyCell}" />
 
                         <!-- PE-14: el subtotal a los precios anteriores, tachado, junto al actual -->
                         <StackPanel DockPanel.Dock="Right"
@@ -219,6 +215,10 @@
                                        Foreground="{DynamicResource TextMutedBrush}"
                                        TextDecorations="Strikethrough" />
                         </StackPanel>
+                    </DockPanel>
+                    <DockPanel LastChildFill="False" Margin="0,0,0,4" Visibility="{Binding TieneDescuentoItems, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBlock DockPanel.Dock="Left" Text="Descuentos por ítem" Style="{StaticResource TextBlockBodySecondary}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DescuentoItems, StringFormat=-{0:C0}}" Style="{StaticResource TextBlockCurrencyCell}" />
                     </DockPanel>
                     <DockPanel LastChildFill="False" Margin="0,0,0,4">
                         <TextBlock DockPanel.Dock="Left" Text="Descuento" Style="{StaticResource TextBlockBodySecondary}" />

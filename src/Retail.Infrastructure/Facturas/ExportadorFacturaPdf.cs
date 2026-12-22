@@ -155,6 +155,8 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
 
     private static void ComponerTabla(IContainer contenedor, ContenidoFacturaPdf contenido)
     {
+        var conBonificacion = contenido.Renglones.Any(r => r.Bonificacion is not null);
+
         contenedor.Table(tabla =>
         {
             tabla.ColumnsDefinition(c =>
@@ -166,6 +168,11 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
                 if (contenido.DiscriminaIva)
                 {
                     c.ConstantColumn(48);
+                }
+
+                if (conBonificacion)
+                {
+                    c.ConstantColumn(70);
                 }
 
                 c.ConstantColumn(85);
@@ -182,6 +189,11 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
                     encabezado.Cell().Element(CeldaEncabezado).AlignRight().Text("% IVA").Bold();
                 }
 
+                if (conBonificacion)
+                {
+                    encabezado.Cell().Element(CeldaEncabezado).AlignRight().Text("Bonif.").Bold();
+                }
+
                 encabezado.Cell().Element(CeldaEncabezado).AlignRight().Text("Importe").Bold();
             });
 
@@ -194,6 +206,11 @@ public sealed class ExportadorFacturaPdf : IExportadorFacturaPdf
                 if (renglon.Alicuota is not null)
                 {
                     tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.Alicuota);
+                }
+
+                if (conBonificacion)
+                {
+                    tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.Bonificacion ?? string.Empty);
                 }
 
                 tabla.Cell().Element(CeldaCuerpo).AlignRight().Text(renglon.Importe);

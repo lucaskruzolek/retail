@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
+using Retail.App.Services;
 using Retail.Application.DTOs.Articulos;
+using Retail.Application.DTOs.Common;
 using Retail.Application.Interfaces.Services;
 
 namespace Retail.App.ViewModels.Comun;
@@ -28,15 +30,18 @@ public partial class EditorRenglonesViewModel : ObservableObject
     private readonly ILogger _logger;
     private readonly string _textoQuitar;
     private readonly string _textoUltimoRenglon;
+    private readonly Func<string, decimal, DescuentoDto?, ResultadoDescuento?> _pedirDescuento;
 
     /// <param name="acceso">Fila de accesos a datos de la pantalla que abre el editor, para no usar su DbContext en paralelo (H-19).</param>
     /// <param name="exigirAlMenosUnRenglon">Si es <c>true</c>, la última fila no se puede quitar (una lista tiene al menos un artículo).</param>
     /// <param name="textoQuitar">Tooltip del botón de quitar cuando se puede.</param>
     /// <param name="textoUltimoRenglon">Tooltip del botón de quitar cuando es la última fila y no se puede.</param>
+    /// <param name="pedirDescuento">Abre el diálogo de descuento (título, importe y descuento actual).</param>
     public EditorRenglonesViewModel(
         IVentaService ventaService,
         CargaSerializada acceso,
         ILogger logger,
+        Func<string, decimal, DescuentoDto?, ResultadoDescuento?> pedirDescuento,
         bool exigirAlMenosUnRenglon = false,
         string textoQuitar = "Quitar el artículo",
         string textoUltimoRenglon = "Debe quedar al menos un artículo")
@@ -44,6 +49,7 @@ public partial class EditorRenglonesViewModel : ObservableObject
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _acceso = acceso ?? throw new ArgumentNullException(nameof(acceso));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _pedirDescuento = pedirDescuento ?? throw new ArgumentNullException(nameof(pedirDescuento));
         ExigirAlMenosUnRenglon = exigirAlMenosUnRenglon;
         _textoQuitar = textoQuitar;
         _textoUltimoRenglon = textoUltimoRenglon;
@@ -75,7 +81,20 @@ public partial class EditorRenglonesViewModel : ObservableObject
 
     public string TextoQuitarRenglon => PuedeQuitarRenglon() ? _textoQuitar : _textoUltimoRenglon;
 
-    /// <summary>Suma de los subtotales de los renglones disponibles.</summary>
+    /// <summary>Suma de los importes de los renglones disponibles antes de sus descuentos.</summary>
+    public decimal SubtotalBruto => Renglones.Where(r => r.EstaDisponible).Sum(r => r.ImporteBruto);
+
+    /// <summary>Σ cantidad × precio anterior, sin descuentos (lo que se muestra tachado junto a <see cref="SubtotalBruto"/>).</summary>
+    public decimal SubtotalBrutoAPreciosAnteriores => Renglones
+        .Where(r => r.EstaDisponible)
+        .Sum(r => r.Cantidad * (r.PrecioAnterior ?? r.PrecioUnitario));
+
+    /// <summary>Suma de los descuentos de las líneas disponibles.</summary>
+    public decimal DescuentoItems => SubtotalBruto - Subtotal;
+
+    public bool TieneDescuentoItems => DescuentoItems > 0m;
+
+    /// <summary>Suma de los subtotales netos de los renglones disponibles.</summary>
     public decimal Subtotal => Renglones.Sum(r => r.SubtotalQueSuma);
 
     /// <summary>Σ cantidad actual × precio anterior de los renglones disponibles (PE-14); un renglón sin precio anterior suma su precio de hoy.</summary>
@@ -168,6 +187,21 @@ public partial class EditorRenglonesViewModel : ObservableObject
         Renglones.Remove(renglon);
     }
 
+    [RelayCommand]
+    private void AplicarDescuentoRenglon(RenglonEditableFila? renglon)
+    {
+        if (renglon is null || !renglon.EstaDisponible)
+        {
+            return;
+        }
+
+        var resultado = _pedirDescuento($"Descuento de {renglon.Descripcion}", renglon.ImporteBruto, renglon.Descuento);
+        if (resultado is not null)
+        {
+            renglon.Descuento = resultado.Descuento;
+        }
+    }
+
     private bool PuedeQuitarRenglon()
     {
         return !ExigirAlMenosUnRenglon || Renglones.Count > 1;
@@ -181,20 +215,30 @@ public partial class EditorRenglonesViewModel : ObservableObject
 
     private void AlCambiarRenglon(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(RenglonEditableFila.Cantidad) or nameof(RenglonEditableFila.PrecioUnitario) or nameof(RenglonEditableFila.PrecioAnterior))
+        if (e.PropertyName is nameof(RenglonEditableFila.Cantidad)
+            or nameof(RenglonEditableFila.PrecioUnitario)
+            or nameof(RenglonEditableFila.PrecioAnterior)
+            or nameof(RenglonEditableFila.Descuento))
         {
-            OnPropertyChanged(nameof(Subtotal));
-            OnPropertyChanged(nameof(SubtotalAPreciosAnteriores));
-            OnPropertyChanged(nameof(HayPreciosCambiados));
+            NotificarTotales();
             ContenidoCambiado?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    private void AlCambiarRenglones(object? sender, NotifyCollectionChangedEventArgs e)
+    private void NotificarTotales()
     {
+        OnPropertyChanged(nameof(SubtotalBruto));
+        OnPropertyChanged(nameof(SubtotalBrutoAPreciosAnteriores));
+        OnPropertyChanged(nameof(DescuentoItems));
+        OnPropertyChanged(nameof(TieneDescuentoItems));
         OnPropertyChanged(nameof(Subtotal));
         OnPropertyChanged(nameof(SubtotalAPreciosAnteriores));
         OnPropertyChanged(nameof(HayPreciosCambiados));
+    }
+
+    private void AlCambiarRenglones(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        NotificarTotales();
         OnPropertyChanged(nameof(SinRenglones));
         OnPropertyChanged(nameof(CantidadNoDisponibles));
         OnPropertyChanged(nameof(HayNoDisponibles));

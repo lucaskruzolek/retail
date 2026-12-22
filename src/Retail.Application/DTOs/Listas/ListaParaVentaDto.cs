@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Ventas;
 
 namespace Retail.Application.DTOs.Listas;
@@ -11,6 +12,9 @@ public record class ListaParaVentaDto
     public required int IdLista { get; init; }
 
     public required string Nombre { get; init; }
+
+    /// <summary>Descuento general de la lista, o <c>null</c> (DC-10).</summary>
+    public DescuentoDto? Descuento { get; init; }
 
     /// <summary>
     /// <c>FechaModificacion</c> de la lista al momento de cargarla: el POS la devuelve como

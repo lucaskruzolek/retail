@@ -76,7 +76,7 @@ public class ReporteQueryService : IReporteQueryService
             {
                 Cantidad = g.Count(),
                 Total = g.Sum(v => v.Total),
-                Descuentos = g.Sum(v => v.Descuento)
+                Descuentos = g.Sum(v => v.Descuento + v.DescuentoItems)
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -569,7 +569,7 @@ public class ReporteQueryService : IReporteQueryService
                 Dia = g.Key,
                 Cantidad = g.Count(),
                 Total = g.Sum(v => v.Total),
-                Descuentos = g.Sum(v => v.Descuento)
+                Descuentos = g.Sum(v => v.Descuento + v.DescuentoItems)
             })
             .OrderBy(x => x.Dia)
             .ToListAsync(cancellationToken);
@@ -591,7 +591,7 @@ public class ReporteQueryService : IReporteQueryService
                 Semana = g.Key,
                 Cantidad = g.Count(),
                 Total = g.Sum(v => v.Total),
-                Descuentos = g.Sum(v => v.Descuento)
+                Descuentos = g.Sum(v => v.Descuento + v.DescuentoItems)
             })
             .OrderBy(x => x.Semana)
             .ToListAsync(cancellationToken);
@@ -618,7 +618,7 @@ public class ReporteQueryService : IReporteQueryService
                 g.Key.Month,
                 Cantidad = g.Count(),
                 Total = g.Sum(v => v.Total),
-                Descuentos = g.Sum(v => v.Descuento)
+                Descuentos = g.Sum(v => v.Descuento + v.DescuentoItems)
             })
             .OrderBy(x => x.Year)
             .ThenBy(x => x.Month)

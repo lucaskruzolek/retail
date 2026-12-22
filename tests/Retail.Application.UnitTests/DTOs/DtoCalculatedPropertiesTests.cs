@@ -125,7 +125,6 @@ public class DtoCalculatedPropertiesTests
             IdPresupuesto = 1,
             EstaVigente = vigente,
             FechaVencimiento = new DateOnly(2026, 12, 1),
-            Descuento = 0m,
             Renglones = [],
             Discrepancias = discrepancias ?? [],
             Faltantes = faltantes ?? [],

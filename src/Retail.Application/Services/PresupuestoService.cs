@@ -206,6 +206,7 @@ public class PresupuestoService : IPresupuestoService
                 CodigoBarras = disponible.CodigoBarras,
                 Descripcion = item.Descripcion,
                 Cantidad = item.Cantidad,
+                Descuento = item.Descuento,
                 PrecioPactado = item.PrecioUnitarioPactado,
                 PrecioActual = disponible.PrecioVenta,
                 PrecioACobrar = precioACobrar,
@@ -238,7 +239,7 @@ public class PresupuestoService : IPresupuestoService
             ClienteNombre = presupuesto.ClienteNombre,
             EstaVigente = presupuesto.EstaVigente,
             FechaVencimiento = presupuesto.FechaVencimiento,
-            Descuento = presupuesto.Descuento,
+            Descuento = presupuesto.DescuentoGeneral,
             Renglones = renglones,
             Discrepancias = discrepancias,
             Faltantes = faltantes,
@@ -324,7 +325,12 @@ public class PresupuestoService : IPresupuestoService
                     $"El precio de '{articulo.Descripcion}' cambió de {item.PrecioUnitarioPactado:C} a {articulo.PrecioVenta:C}. Vuelva a cargar el artículo en el ticket.");
             }
 
-            renglones.Add(new RenglonAPresupuestar(articulo.Id, articulo.Descripcion, item.Cantidad, articulo.PrecioVenta));
+            renglones.Add(new RenglonAPresupuestar(
+                articulo.Id,
+                articulo.Descripcion,
+                item.Cantidad,
+                articulo.PrecioVenta,
+                item.Descuento?.ADominio()));
         }
 
         // 3. El agregado valida sus invariantes y calcula los totales.
@@ -333,7 +339,7 @@ public class PresupuestoService : IPresupuestoService
             dto.IdCliente,
             dto.Titulo,
             renglones,
-            dto.Descuento,
+            dto.Descuento?.ADominio(),
             dto.VigenciaDias,
             hoy,
             idPresupuestoReemplazado);

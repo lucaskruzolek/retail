@@ -396,10 +396,11 @@ public partial class ArcaClient : IArcaClient
             ImpTrib = 0m,
             MonId = "PES",
             MonCotiz = 1m,
-            // Sin alícuotas (Factura C o solo exentos) la propiedad no se envía.
-            Iva = desglose.Alicuotas.Count == 0
+            // Sin alícuotas (Factura C o solo exentos) la propiedad no se envía. Una alícuota con base cero (líneas
+            // descontadas al 100 %) no se informa: no aporta a ningún total.
+            Iva = desglose.Alicuotas.All(a => a.BaseImponible == 0m)
                 ? null
-                : desglose.Alicuotas.Select(a => new AlicuotaArca
+                : desglose.Alicuotas.Where(a => a.BaseImponible > 0m).Select(a => new AlicuotaArca
                 {
                     Id = CodigosArca.Alicuota(a.Tratamiento),
                     BaseImp = a.BaseImponible,
