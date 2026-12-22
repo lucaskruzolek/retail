@@ -79,6 +79,44 @@ public class EdicionEnCeldasDeGrillaTests
     }
 
     [Fact]
+    public void NuevoCodigo_IncorporarArticulosModal_EscanearConEnter_LlegaAlItemYNoConfirma()
+    {
+        // Arrange
+        string? enElItem = null;
+        var enterConsumido = false;
+
+        WpfTestHelper.Run(() =>
+        {
+            var viewModel = new IncorporarArticulosModalViewModel(
+                Substitute.For<IClasificacionService>(),
+                Substitute.For<ITerminoClasificacionService>(),
+                Substitute.For<IEquivalenciaClasificacionService>(),
+                Substitute.For<IRubroService>(),
+                Substitute.For<ICurrentUserSession>(),
+                Substitute.For<ILogger<IncorporarArticulosModalViewModel>>());
+            viewModel.Inicializar(
+                [],
+                [],
+                [new CatalogoProveedorDto { Id = 1, IdProveedor = 3, CodigoProveedor = "BIC-01", DescripcionProveedor = "Bolígrafo Azul", CostoReposicion = 1000m }]);
+            var raiz = Montar(new IncorporarArticulosModalDialog { DataContext = viewModel }, 1200, 704);
+            var cuadro = Descendientes<TextBox>(raiz)
+                .First(c => System.Windows.Automation.AutomationProperties.GetName(c) == "Nuevo código de barras");
+            using var origen = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("prueba"));
+            var enter = new KeyEventArgs(Keyboard.PrimaryDevice, origen, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+
+            // Act: el lector escribe el código y termina con Enter, que es también la tecla del botón "Confirmar"
+            cuadro.Text = "7791234567011";
+            cuadro.RaiseEvent(enter);
+            enElItem = viewModel.Items[0].CodigoBarrasNuevo;
+            enterConsumido = enter.Handled;
+        });
+
+        // Assert
+        enElItem.Should().Be("7791234567011");
+        enterConsumido.Should().BeTrue("el Enter del lector no debe accionar el botón por defecto");
+    }
+
+    [Fact]
     public void ComboCategoria_ReglasPropuestas_ElegirOtraOpcion_LlegaALaPropuesta()
     {
         // Arrange

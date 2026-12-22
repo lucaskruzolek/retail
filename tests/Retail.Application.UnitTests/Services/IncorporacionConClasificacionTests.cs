@@ -9,6 +9,7 @@ using Retail.Application.Services;
 using Retail.Application.Validators.Proveedores;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
+using Retail.Domain.Exceptions;
 using Xunit;
 
 namespace Retail.Application.UnitTests.Services;
@@ -19,6 +20,8 @@ namespace Retail.Application.UnitTests.Services;
 /// </summary>
 public class IncorporacionConClasificacionTests
 {
+    private const int IdSinCodigo = 9;
+
     private readonly ICatalogoProveedorQueryService _catalogo = Substitute.For<ICatalogoProveedorQueryService>();
     private readonly IRepository<Articulo> _articulos = Substitute.For<IRepository<Articulo>>();
     private readonly ProveedorService _servicio;
@@ -33,6 +36,7 @@ public class IncorporacionConClasificacionTests
                     Id = id,
                     IdProveedor = 1,
                     CodigoProveedor = $"P-{id}",
+                    CodigoBarras = id == IdSinCodigo ? null : $"779000000000{id}",
                     DescripcionProveedor = $"Producto {id}",
                     CostoReposicion = 100m
                 })
@@ -62,6 +66,59 @@ public class IncorporacionConClasificacionTests
         var configuracion = Substitute.For<IConfiguracionComercialService>();
         configuracion.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
         return configuracion;
+    }
+
+    [Fact]
+    public async Task Incorporar_CodigoDeBarrasNuevo_SeSumaYConservaElDelProveedor()
+    {
+        await IncorporarAsync(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, CodigoBarrasNuevo = " 7791234567011 " });
+
+        _agregados.Should().ContainSingle();
+        _agregados[0].CodigoBarras.Should().Be("7790000000001");
+        _agregados[0].CodigosAdicionales.Select(c => c.Codigo).Should().Equal("7791234567011");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("7790000000001")] // escaneó el mismo código que ya informa el proveedor
+    public async Task Incorporar_SinCodigoDistintoAlDelProveedor_NaceSoloConEse(string? nuevo)
+    {
+        await IncorporarAsync(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, CodigoBarrasNuevo = nuevo });
+
+        _agregados[0].CodigoBarras.Should().Be("7790000000001");
+        _agregados[0].CodigosAdicionales.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Incorporar_CodigoNuevoEnItemSinCodigo_QuedaComoPrincipal()
+    {
+        await IncorporarAsync(new ItemIncorporacionArticuloDto { IdCatalogo = IdSinCodigo, PorcentajeGanancia = 40m, CodigoBarrasNuevo = "7791234567011" });
+
+        _agregados[0].CodigoBarras.Should().Be("7791234567011");
+        _agregados[0].CodigosAdicionales.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Incorporar_CodigoNuevoIgualAlDeOtroItemDelLote_LanzaDomainExceptionSinAgregar()
+    {
+        var accion = () => IncorporarAsync(
+            new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, CodigoBarrasNuevo = "7790000000002" },
+            new ItemIncorporacionArticuloDto { IdCatalogo = 2, PorcentajeGanancia = 40m });
+
+        (await accion.Should().ThrowAsync<DomainException>()).WithMessage("*7790000000002*");
+        _agregados.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Incorporar_CodigoDeBarrasDeOtroArticulo_LanzaDomainExceptionQueLoNombra()
+    {
+        _articulos.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), false, Arg.Any<CancellationToken>())
+            .Returns(new List<Articulo> { new() { Descripcion = "Goma de borrar", CodigoBarras = "7791234567011" } });
+
+        var accion = () => IncorporarAsync(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, CodigoBarrasNuevo = "7791234567011" });
+
+        (await accion.Should().ThrowAsync<DomainException>()).WithMessage("*Goma de borrar*");
+        _agregados.Should().BeEmpty();
     }
 
     [Theory]

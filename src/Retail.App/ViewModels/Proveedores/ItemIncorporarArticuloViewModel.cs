@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Retail.App.Converters;
 using Retail.App.Services;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
@@ -33,6 +32,18 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
     public string CodigosTexto => string.IsNullOrWhiteSpace(CodigoBarras)
         ? CodigoProveedor
         : $"{CodigoProveedor} · {CodigoBarras}";
+
+    /// <summary>
+    /// Código de barras que se suma al del proveedor, que a veces es uno viejo (RF-04). Vacío, no se suma nada.
+    /// </summary>
+    [ObservableProperty]
+    private string? _codigoBarrasNuevo;
+
+    /// <summary>Todos los códigos con que nacería el artículo, sin repetir.</summary>
+    public IEnumerable<string> CodigosDelArticulo => new[] { CodigoBarras, CodigoBarrasNuevo }
+        .Where(c => !string.IsNullOrWhiteSpace(c))
+        .Select(c => c!.Trim())
+        .Distinct();
 
     /// <summary>
     /// Markup en porcentaje. Editarlo recalcula el precio (con la política de redondeo); editar el precio lo recalcula a
@@ -99,16 +110,12 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
     private OpcionDiccionario? _marcaSeleccionada = OpcionDiccionario.SinClasificar;
 
     /// <summary>
-    /// Categoría que sugirió el motor y su motivo; nulos si no sugirió ninguna. La UI los reenvía tal cual al servidor,
+    /// Categoría que sugirió el motor; nula si no sugirió ninguna. La UI la reenvía tal cual al servidor,
     /// que deriva el origen del artículo (M-34).
     /// </summary>
     public int? IdCategoriaSugerida { get; private set; }
 
-    public MotivoSugerenciaEnum? MotivoCategoria { get; private set; }
-
     public int? IdMarcaSugerida { get; private set; }
-
-    public MotivoSugerenciaEnum? MotivoMarca { get; private set; }
 
     public bool SinCategoria => CategoriaSeleccionada is not { Id: not null };
 
@@ -116,14 +123,6 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
     /// La persona confirmó que el producto no tiene marca (M-7): eligió la opción "Sin marca".
     /// </summary>
     public bool SinMarca => MarcaSeleccionada == OpcionDiccionario.SinMarca;
-
-    public string? MotivoCategoriaTexto => MotivoCategoria is { } motivo ? EnumATextoConverter.ATexto(motivo) : null;
-
-    public string? MotivoMarcaTexto => MotivoMarca is { } motivo ? EnumATextoConverter.ATexto(motivo) : null;
-
-    public bool TieneMotivoCategoria => MotivoCategoria is not null;
-
-    public bool TieneMotivoMarca => MotivoMarca is not null;
 
     public EstadoSugerenciaItemEnum Estado
     {
@@ -251,13 +250,7 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
         bool seguiaLaSugerencia = Estado is EstadoSugerenciaItemEnum.Sugerida or EstadoSugerenciaItemEnum.SinSugerencia;
 
         IdCategoriaSugerida = sugerencia?.Categoria?.Id;
-        MotivoCategoria = sugerencia?.Categoria?.Motivo;
         IdMarcaSugerida = sugerencia?.Marca?.Id;
-        MotivoMarca = sugerencia?.Marca?.Motivo;
-        OnPropertyChanged(nameof(MotivoCategoriaTexto));
-        OnPropertyChanged(nameof(MotivoMarcaTexto));
-        OnPropertyChanged(nameof(TieneMotivoCategoria));
-        OnPropertyChanged(nameof(TieneMotivoMarca));
 
         if (seguiaLaSugerencia)
         {

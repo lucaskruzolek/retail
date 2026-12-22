@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Wpf.Ui.Controls;
 
 namespace Retail.App.Views.Dialogs;
@@ -10,5 +11,14 @@ public partial class IncorporarArticulosModalDialog : FluentWindow
     public IncorporarArticulosModalDialog()
     {
         InitializeComponent();
+    }
+
+    // El lector de códigos termina cada lectura con Enter: sin esto, escanear accionaría "Confirmar" (botón por defecto).
+    private void CodigoBarrasNuevo_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+        }
     }
 }

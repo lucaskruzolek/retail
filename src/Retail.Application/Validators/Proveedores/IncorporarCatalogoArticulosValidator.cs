@@ -1,5 +1,6 @@
 using FluentValidation;
 using Retail.Application.DTOs.Proveedores;
+using Retail.Application.Validators.Common;
 
 namespace Retail.Application.Validators.Proveedores;
 
@@ -19,6 +20,10 @@ public class IncorporarCatalogoArticulosValidator : AbstractValidator<Incorporar
             {
                 item.RuleFor(i => i.IdCatalogo)
                     .GreaterThan(0).WithMessage("El ID del ítem de catálogo debe ser mayor a cero.");
+
+                item.RuleFor(i => i.CodigoBarrasNuevo)
+                    .CodigoDeArticulo()
+                    .When(i => !string.IsNullOrWhiteSpace(i.CodigoBarrasNuevo));
 
                 item.RuleFor(i => i.PorcentajeGanancia)
                     .GreaterThanOrEqualTo(0m).WithMessage("El porcentaje de ganancia no puede ser negativo.");

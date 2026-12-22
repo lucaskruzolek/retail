@@ -114,6 +114,17 @@ public class IncorporarCatalogoArticulosValidatorTests
         resultado.Errors.Should().ContainSingle().Which.ErrorMessage.Should().Contain("no puede ser negativo");
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("7791234567011", true)]
+    [InlineData("ABC", false)]
+    public void Validar_CodigoBarrasNuevo_EsOpcionalYSoloAdmiteDigitos(string? codigo, bool esValido)
+    {
+        var dto = Dto(new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m, CodigoBarrasNuevo = codigo });
+
+        _validator.Validate(dto).IsValid.Should().Be(esValido);
+    }
+
     private static IncorporarCatalogoArticulosDto Dto(params ItemIncorporacionArticuloDto[] items)
     {
         return new IncorporarCatalogoArticulosDto { Items = items };

@@ -441,7 +441,8 @@ Modal `IncorporarArticulosModalDialog`: asistente de 3 pasos para sumar artícul
 * **Paso 1 (Asociar Valores):** Resuelve marcas o categorías de la planilla que aún no tengan equivalencia en el sistema.
 * **Paso 2 (Términos Nuevos):** Sugiere categorías automáticas en base a palabras clave de la descripción.
 * **Paso 3 (Revisión de Margen y Precios):**
-  * Permite definir un **Margen de Ganancia Global** para todo el lote (ej. `45%`).
+  * Permite definir un **Margen de Ganancia Global** para todo el lote (ej. `45%`); con un solo artículo no se muestra.
+  * Permite sumar un **nuevo código de barras** a cada artículo, por si el proveedor mantiene uno viejo: el del proveedor se conserva.
   * Permite ajustar márgenes individuales en la grilla para artículos destacados.
   * Muestra el precio de venta sugerido resultante.
 * Haga clic en **"Confirmar Incorporación"**: los artículos se dan de alta en el catálogo oficial de forma definitiva.

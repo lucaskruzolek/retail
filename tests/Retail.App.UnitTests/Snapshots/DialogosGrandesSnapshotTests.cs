@@ -178,6 +178,45 @@ public class DialogosGrandesSnapshotTests
         VerificarCaptura(ruta, error);
     }
 
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void IncorporarArticulosModalDialog_UnSoloArticulo_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            using var viewModel = CrearIncorporarArticulosViewModel(PasoIncorporacionEnum.RevisarArticulos);
+            viewModel.Inicializar(
+                DatosDeMuestraDialogosGrandes.Categorias(),
+                DatosDeMuestraDialogosGrandes.Marcas(),
+                DatosDeMuestraDialogosGrandes.ItemsDeCatalogo().Take(1));
+            viewModel.Items[0].AplicarSugerencia(DatosDeMuestraDialogosGrandes.Sugerencias()[0]);
+            viewModel.Items[0].CodigoBarrasNuevo = "7791234567011";
+            var dialogo = new IncorporarArticulosModalDialog { DataContext = viewModel };
+
+            return SnapshotRenderer.Guardar(dialogo, 1200, 704, carpeta + "/IncorporarArticulosModalDialog_UnArticulo");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void IncorporarArticulosModalDialog_SinSugerencias_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            using var viewModel = CrearIncorporarArticulosViewModel(PasoIncorporacionEnum.RevisarArticulos);
+            viewModel.SugerirClasificacion = false;
+            var dialogo = new IncorporarArticulosModalDialog { DataContext = viewModel };
+
+            return SnapshotRenderer.Guardar(dialogo, 1200, 704, carpeta + "/IncorporarArticulosModalDialog_SinSugerencias");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
     // ------------------------------------------------------------------ ImportarPlanillaDialog
 
     [Theory]

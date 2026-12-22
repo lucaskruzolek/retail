@@ -14,6 +14,12 @@ public record class ItemIncorporacionArticuloDto
 
     public required int IdCatalogo { get; init; }
 
+    /// <summary>
+    /// Código de barras que se suma al que informa el proveedor, que a veces es uno viejo (RF-04): queda como adicional
+    /// o, si el proveedor no informa ninguno, como principal. Nulo o vacío, no se suma nada.
+    /// </summary>
+    public string? CodigoBarrasNuevo { get; init; }
+
     public required decimal PorcentajeGanancia { get; init; }
 
     /// <summary>

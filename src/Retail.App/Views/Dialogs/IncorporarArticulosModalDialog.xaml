@@ -112,8 +112,9 @@
             </Border>
 
 
-            <!-- Tarjeta 1: ganancia global -->
-            <Border Grid.Row="1" Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}">
+            <!-- Tarjeta 1: ganancia global (solo con varios artículos) -->
+            <Border Grid.Row="1" Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}"
+                    Visibility="{Binding MostrarGananciaGlobal, Converter={StaticResource BoolToVisConverter}}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Ganancia global"
                                Style="{StaticResource CardHeaderTextStyle}"
@@ -430,95 +431,76 @@
                                     </DataGrid.RowStyle>
                                     <DataGrid.Columns>
 
-                                        <!-- Descripción + códigos (Cascadia Code: son códigos) -->
-                                        <DataGridTemplateColumn Header="Descripción" Width="*" MinWidth="130">
+                                        <!-- Descripción, códigos actuales y campo para sumar un código de barras: va acá y no en una
+                                             columna propia para no comprimir la descripción -->
+                                        <DataGridTemplateColumn Header="Descripción y códigos" Width="*" MinWidth="190">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel VerticalAlignment="Center">
+                                                    <StackPanel VerticalAlignment="Center" Margin="0,8">
                                                         <TextBlock Text="{Binding Descripcion}"
                                                                    Style="{StaticResource TextBlockTextCell}"
                                                                    FontSize="{StaticResource FontSizeBase}"
                                                                    TextWrapping="Wrap"
-                                                                   MaxHeight="36"
+                                                                   MaxHeight="54"
                                                                    ToolTip="{Binding Descripcion}" />
                                                         <TextBlock FontFamily="{StaticResource FontFamilyMonospace}"
                                                                    FontSize="{StaticResource FontSize2Xs}"
                                                                    Foreground="{DynamicResource TextMutedBrush}"
                                                                    Text="{Binding CodigosTexto, Mode=OneWay}"
+                                                                   ToolTip="{Binding CodigosTexto, Mode=OneWay}"
                                                                    TextTrimming="CharacterEllipsis" />
+                                                        <ui:TextBox Text="{Binding CodigoBarrasNuevo, UpdateSourceTrigger=PropertyChanged}"
+                                                                    helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                                                    PreviewKeyDown="CodigoBarrasNuevo_PreviewKeyDown"
+                                                                    AutomationProperties.Name="Nuevo código de barras"
+                                                                    ToolTip="Escanee o escriba otro código de barras del producto. Se suma al del proveedor, que se conserva."
+                                                                    PlaceholderText="Nuevo código"
+                                                                    MaxLength="50"
+                                                                    ClearButtonEnabled="False"
+                                                                    FontFamily="{StaticResource FontFamilyMonospace}"
+                                                                    FontSize="{StaticResource FontSizeSm}"
+                                                                    Padding="4,2"
+                                                                    Height="28"
+                                                                    MinHeight="28"
+                                                                    VerticalContentAlignment="Center"
+                                                                    MinWidth="150"
+                                                                    HorizontalAlignment="Left"
+                                                                    Margin="0,4,0,0" />
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
 
-                                        <!-- Categoría elegida + motivo -->
-                                        <DataGridTemplateColumn Header="Categoría" Width="200">
+                                        <!-- Categoría elegida -->
+                                        <DataGridTemplateColumn Header="Categoría" Width="176">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <ComboBox ItemsSource="{Binding DataContext.OpcionesCategoria, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                  DisplayMemberPath="Nombre"
-                                                                  SelectedItem="{Binding CategoriaSeleccionada, UpdateSourceTrigger=PropertyChanged}"
-                                                                  FontSize="{StaticResource FontSizeBase}"
-                                                                  MinHeight="34" />
-                                                        <Grid Margin="0,4,0,0"
-                                                              ToolTip="{Binding MotivoCategoriaTexto}"
-                                                              Visibility="{Binding TieneMotivoCategoria, Converter={StaticResource BoolToVisConverter}}">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <iconPacks:PackIconBoxIcons Kind="RegularLightBulb"
-                                                                                        Width="12"
-                                                                                        Height="12"
-                                                                                        Margin="0,1,4,0"
-                                                                                        VerticalAlignment="Top"
-                                                                                        Foreground="{DynamicResource TextMutedBrush}" />
-                                                            <TextBlock Grid.Column="1"
-                                                                       Text="{Binding MotivoCategoriaTexto}"
-                                                                       Style="{StaticResource TextBlockCaption}"
-                                                                       TextWrapping="Wrap" />
-                                                        </Grid>
-                                                    </StackPanel>
+                                                    <ComboBox ItemsSource="{Binding DataContext.OpcionesCategoria, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                              DisplayMemberPath="Nombre"
+                                                              SelectedItem="{Binding CategoriaSeleccionada, UpdateSourceTrigger=PropertyChanged}"
+                                                              FontSize="{StaticResource FontSizeBase}"
+                                                              MinHeight="34"
+                                                              VerticalAlignment="Center" />
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
 
-                                        <!-- Marca elegida + motivo -->
-                                        <DataGridTemplateColumn Header="Marca" Width="200">
+                                        <!-- Marca elegida -->
+                                        <DataGridTemplateColumn Header="Marca" Width="164">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel VerticalAlignment="Center">
-                                                        <ComboBox ItemsSource="{Binding DataContext.OpcionesMarca, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                  DisplayMemberPath="Nombre"
-                                                                  SelectedItem="{Binding MarcaSeleccionada, UpdateSourceTrigger=PropertyChanged}"
-                                                                  FontSize="{StaticResource FontSizeBase}"
-                                                                  MinHeight="34" />
-                                                        <Grid Margin="0,4,0,0"
-                                                              ToolTip="{Binding MotivoMarcaTexto}"
-                                                              Visibility="{Binding TieneMotivoMarca, Converter={StaticResource BoolToVisConverter}}">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="Auto" />
-                                                                <ColumnDefinition Width="*" />
-                                                            </Grid.ColumnDefinitions>
-                                                            <iconPacks:PackIconBoxIcons Kind="RegularLightBulb"
-                                                                                        Width="12"
-                                                                                        Height="12"
-                                                                                        Margin="0,1,4,0"
-                                                                                        VerticalAlignment="Top"
-                                                                                        Foreground="{DynamicResource TextMutedBrush}" />
-                                                            <TextBlock Grid.Column="1"
-                                                                       Text="{Binding MotivoMarcaTexto}"
-                                                                       Style="{StaticResource TextBlockCaption}"
-                                                                       TextWrapping="Wrap" />
-                                                        </Grid>
-                                                    </StackPanel>
+                                                    <ComboBox ItemsSource="{Binding DataContext.OpcionesMarca, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                              DisplayMemberPath="Nombre"
+                                                              SelectedItem="{Binding MarcaSeleccionada, UpdateSourceTrigger=PropertyChanged}"
+                                                              FontSize="{StaticResource FontSizeBase}"
+                                                              MinHeight="34"
+                                                              VerticalAlignment="Center" />
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
 
                                         <!-- Estado de la sugerencia y, en filas corregidas, la acción de volver a ella (M-70) -->
-                                        <DataGridTemplateColumn Header="Estado" Width="140">
+                                        <DataGridTemplateColumn Header="Estado" Width="128">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
@@ -566,7 +548,7 @@
                                         </DataGridTemplateColumn>
 
                                         <!-- % Ganancia Editable -->
-                                        <DataGridTemplateColumn Header="% Gan." HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="85">
+                                        <DataGridTemplateColumn Header="% Gan." HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="80">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <TextBox Text="{Binding PorcentajeGanancia, UpdateSourceTrigger=PropertyChanged, StringFormat=N2}"
@@ -585,7 +567,7 @@
                                         <!-- Precio final editable: se calcula desde el markup, pero si se escribe acá se guarda tal cual
                                              y el markup se deriva de él. Se confirma al salir del campo para no reescribir el markup
                                              con cada tecla. -->
-                                        <DataGridTemplateColumn Header="Precio Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="120">
+                                        <DataGridTemplateColumn Header="Precio Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="108">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <TextBox Text="{Binding PrecioVenta, UpdateSourceTrigger=LostFocus, StringFormat=N2}"
@@ -678,7 +660,7 @@
                                 <DataGrid.Columns>
 
                                     <!-- Código Proveedor -->
-                                    <DataGridTemplateColumn Header="Cód. Proveedor" Width="120">
+                                    <DataGridTemplateColumn Header="Cód. Proveedor" Width="130">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding CodigoProveedor}"
@@ -695,8 +677,31 @@
                                     <DataGridTextColumn Header="Cód. Barras"
                                                         Binding="{Binding CodigoBarras}"
                                                         ElementStyle="{StaticResource TextBlockMonospaceCell}"
-                                                        Width="120"
+                                                        Width="132"
                                                         IsReadOnly="True" />
+
+                                    <!-- Código de barras que se suma al del proveedor -->
+                                    <DataGridTemplateColumn Header="Nuevo código" Width="136">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ui:TextBox Text="{Binding CodigoBarrasNuevo, UpdateSourceTrigger=PropertyChanged}"
+                                                            helpers:EntradaNumericaHelper.SoloDigitos="True"
+                                                            PreviewKeyDown="CodigoBarrasNuevo_PreviewKeyDown"
+                                                            AutomationProperties.Name="Nuevo código de barras"
+                                                            ToolTip="Escanee o escriba otro código de barras del producto. Se suma al del proveedor, que se conserva."
+                                                            PlaceholderText="Nuevo código"
+                                                            MaxLength="50"
+                                                            ClearButtonEnabled="False"
+                                                            FontFamily="{StaticResource FontFamilyMonospace}"
+                                                            FontSize="{StaticResource FontSizeSm}"
+                                                            Padding="4,2"
+                                                            Height="28"
+                                                            MinHeight="28"
+                                                            VerticalContentAlignment="Center"
+                                                            Margin="4,0" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
 
                                     <!-- Descripción -->
                                     <DataGridTextColumn Header="Descripción"
@@ -707,15 +712,15 @@
                                                         IsReadOnly="True" />
 
                                     <!-- Costo Reposición -->
-                                    <DataGridTextColumn Header="Costo Reposición"
+                                    <DataGridTextColumn Header="Costo"
                                                         HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
                                                         Binding="{Binding CostoReposicion, StringFormat=C0}"
                                                         ElementStyle="{StaticResource TextBlockCurrencyCell}"
-                                                        Width="130"
+                                                        Width="90"
                                                         IsReadOnly="True" />
 
                                     <!-- % Ganancia Editable -->
-                                    <DataGridTemplateColumn Header="% Ganancia" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="120">
+                                    <DataGridTemplateColumn Header="% Gan." HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="88">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBox Text="{Binding PorcentajeGanancia, UpdateSourceTrigger=PropertyChanged, StringFormat=N2}"
@@ -733,7 +738,7 @@
 
                                     <!-- Precio final editable (ver la grilla con sugerencias): al escribirlo se guarda tal cual y el
                                          markup se deriva de él. -->
-                                    <DataGridTemplateColumn Header="Precio Venta Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="140">
+                                    <DataGridTemplateColumn Header="Precio Final" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" Width="116">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBox Text="{Binding PrecioVenta, UpdateSourceTrigger=LostFocus, StringFormat=N2}"
@@ -764,9 +769,9 @@
                                     </DataGridTemplateColumn>
 
                                     <!-- Stock inicial: existencias que ya están en el local; lo que llega con factura va por Compras -->
-                                    <DataGridTemplateColumn Width="100" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                    <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
                                         <DataGridTemplateColumn.Header>
-                                            <TextBlock Text="Stock inicial"
+                                            <TextBlock Text="Stock ini."
                                                        ToolTip="Unidades que ya tiene en el local. La mercadería que llega con factura se registra en Compras." />
                                         </DataGridTemplateColumn.Header>
                                         <DataGridTemplateColumn.CellTemplate>
@@ -787,9 +792,9 @@
                                     </DataGridTemplateColumn>
 
                                     <!-- Stock mínimo: umbral de la alerta de stock bajo -->
-                                    <DataGridTemplateColumn Width="100" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                    <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
                                         <DataGridTemplateColumn.Header>
-                                            <TextBlock Text="Stock mínimo"
+                                            <TextBlock Text="Stock mín."
                                                        ToolTip="Por debajo de este valor el artículo aparece en las alertas de stock bajo." />
                                         </DataGridTemplateColumn.Header>
                                         <DataGridTemplateColumn.CellTemplate>
