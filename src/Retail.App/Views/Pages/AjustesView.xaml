@@ -242,7 +242,7 @@
                               Height="{StaticResource ControlHeight}"
                               Margin="{StaticResource StackSm}"
                               AutomationProperties.Name="Política de facturación" />
-                    <TextBlock Text="Con «Según el medio de pago», el check Facturar del cobro aparece desmarcado si todos los pagos son en efectivo o por transferencia. El cajero siempre puede cambiarlo."
+                    <TextBlock Text="Con «Según el medio de pago», el check Facturar del cobro aparece desmarcado si todos los pagos son en efectivo o por transferencia. Con «Manual» aparece siempre desmarcado y no cambia solo. El cajero siempre puede cambiarlo."
                                Style="{StaticResource TextBlockCaption}"
                                TextWrapping="Wrap"
                                MaxWidth="560"

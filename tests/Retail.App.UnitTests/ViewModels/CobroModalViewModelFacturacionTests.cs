@@ -30,6 +30,19 @@ public class CobroModalViewModelFacturacionTests
     }
 
     [Fact]
+    public void Facturar_ConPoliticaManual_RespetaElCheckDelCajeroAlCambiarElMedio()
+    {
+        var viewModel = new CobroModalViewModel(10000m, null, new OpcionesFacturacionCobro(true, PoliticaFacturacionEnum.Manual));
+
+        viewModel.MedioPagoSeleccionado = MedioPagoEnum.TarjetaCredito;
+        viewModel.Facturar.Should().BeFalse();
+
+        viewModel.Facturar = true;
+        viewModel.MedioPagoSeleccionado = MedioPagoEnum.Efectivo;
+        viewModel.Facturar.Should().BeTrue();
+    }
+
+    [Fact]
     public void Facturar_ConPoliticaSiempreFacturar_QuedaMarcado()
     {
         var viewModel = new CobroModalViewModel(10000m, null, SiempreFacturar);

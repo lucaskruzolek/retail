@@ -7,10 +7,11 @@ namespace Retail.App.ViewModels.Ajustes;
 /// <param name="Texto">Nombre legible.</param>
 public sealed record OpcionPoliticaFacturacion(PoliticaFacturacionEnum Valor, string Texto)
 {
-    /// <summary>Las dos políticas (VF-02), en el orden del selector; la primera es la de fábrica.</summary>
+    /// <summary>Las tres políticas (VF-02), en el orden del selector; la primera es la de fábrica.</summary>
     public static IReadOnlyList<OpcionPoliticaFacturacion> Todas { get; } =
     [
         new(PoliticaFacturacionEnum.SiempreFacturar, "Facturar siempre"),
         new(PoliticaFacturacionEnum.SegunMedioDePago, "Según el medio de pago"),
+        new(PoliticaFacturacionEnum.Manual, "Manual"),
     ];
 }

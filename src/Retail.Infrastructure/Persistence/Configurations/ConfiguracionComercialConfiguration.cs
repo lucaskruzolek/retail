@@ -29,7 +29,7 @@ public class ConfiguracionComercialConfiguration : IEntityTypeConfiguration<Conf
             // Misma defensa para la política de facturación (PoliticaFacturacionEnum, VF-02).
             tabla.HasCheckConstraint(
                 "CK_CONFIGURACION_COMERCIAL_PoliticaFacturacion",
-                "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago')");
+                "[politica_facturacion] IN ('SiempreFacturar', 'SegunMedioDePago', 'Manual')");
 
             // Perfil del monotributo (Módulo 5.7): categoría de A a K (MM-26: es el único dato declarado).
             tabla.HasCheckConstraint(
