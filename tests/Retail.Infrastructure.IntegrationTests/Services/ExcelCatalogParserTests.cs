@@ -7,6 +7,7 @@ using Xunit;
 
 namespace Retail.Infrastructure.IntegrationTests.Services;
 
+[Collection(MedicionDeMemoriaColeccion.Nombre)]
 public class ExcelCatalogParserTests : IDisposable
 {
     private readonly string _tempFilePath;
@@ -127,7 +128,8 @@ public class ExcelCatalogParserTests : IDisposable
         }
 
         stopwatch.Stop();
-        var memoriaFinal = GC.GetTotalMemory(forceFullCollection: false);
+        // Con recolección forzada: se mide lo que queda retenido, no la basura que el recolector todavía no juntó.
+        var memoriaFinal = GC.GetTotalMemory(forceFullCollection: true);
         var deltaMemoriaMb = (memoriaFinal - memoriaInicial) / (1024.0 * 1024.0);
 
         // Assert (RNF-02: < 3s para 5,000 filas; RNF-03: consumo eficiente de RAM)
