@@ -215,6 +215,60 @@ public class IncorporarArticulosModalViewModelTests : IDisposable
         item.StockMinimo.Should().Be(3);
     }
 
+    // ---------- Aviso de stock mínimo ----------
+
+    private void InicializarConDosItems()
+    {
+        _sut.Inicializar(Array.Empty<CategoriaDto>(), Array.Empty<MarcaDto>(), new List<CatalogoProveedorDto>
+        {
+            new() { Id = 1, IdProveedor = 1, CodigoProveedor = "A1", DescripcionProveedor = "Item 1", CostoReposicion = 500m },
+            new() { Id = 2, IdProveedor = 1, CodigoProveedor = "A2", DescripcionProveedor = "Item 2", CostoReposicion = 1000m }
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ObtenerDto_AvisoDesactivadoEnUnaFila_LoLlevaSoloEnEsaConOSinSugerencias(bool sugerirClasificacion)
+    {
+        InicializarConDosItems();
+        _sut.SugerirClasificacion = sugerirClasificacion;
+        _sut.Items[1].AvisaStockBajo = false;
+
+        var items = _sut.ObtenerDto().Items;
+
+        items.Select(i => i.AvisaStockBajo).Should().Equal(true, false);
+    }
+
+    [Fact]
+    public void AvisaStockBajoEnTodos_SegunLasFilas_EsVerdaderoFalsoOIndeterminado()
+    {
+        InicializarConDosItems();
+        using var monitor = _sut.Monitor();
+
+        _sut.AvisaStockBajoEnTodos.Should().BeTrue();
+
+        _sut.Items[0].AvisaStockBajo = false;
+        _sut.AvisaStockBajoEnTodos.Should().BeNull();
+
+        _sut.Items[1].AvisaStockBajo = false;
+        _sut.AvisaStockBajoEnTodos.Should().BeFalse();
+        monitor.Should().RaisePropertyChangeFor(vm => vm.AvisaStockBajoEnTodos);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AvisaStockBajoEnTodos_AlCambiarlo_CambiaTodasLasFilas(bool avisar)
+    {
+        InicializarConDosItems();
+        _sut.Items[0].AvisaStockBajo = !avisar;
+
+        _sut.AvisaStockBajoEnTodos = avisar;
+
+        _sut.Items.Should().OnlyContain(i => i.AvisaStockBajo == avisar);
+    }
+
     // ---------- Markup predeterminado y precio editable (bidireccional) ----------
 
     private void InicializarConUnItem(

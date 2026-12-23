@@ -96,6 +96,26 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
     /// </summary>
     public bool MostrarGananciaGlobal => Items.Count > 1;
 
+    /// <summary>
+    /// Aviso de stock mínimo de todos los artículos a la vez: nulo si unos avisan y otros no. Cambiarlo cambia cada fila.
+    /// </summary>
+    public bool? AvisaStockBajoEnTodos
+    {
+        get => Items.All(i => i.AvisaStockBajo) ? true : Items.Any(i => i.AvisaStockBajo) ? null : false;
+        set
+        {
+            if (value is not bool avisar)
+            {
+                return;
+            }
+
+            foreach (var item in Items)
+            {
+                item.AvisaStockBajo = avisar;
+            }
+        }
+    }
+
     public bool DialogResult { get; private set; }
 
     // ------------------------------------------------------------------ //
@@ -354,6 +374,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
         PasoTerminosNuevos.Bloques.Clear();
         OnPropertyChanged(nameof(TotalArticulos));
         OnPropertyChanged(nameof(MostrarGananciaGlobal));
+        OnPropertyChanged(nameof(AvisaStockBajoEnTodos));
         NotificarResumen();
         _inicializando = false;
     }
@@ -604,6 +625,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
             PrecioVentaManual = item.PrecioEsManual ? item.PrecioVenta : null,
             StockInicial = item.StockInicial,
             StockMinimo = item.StockMinimo,
+            AvisaStockBajo = item.AvisaStockBajo,
             IdCategoria = CategoriaDelLote?.Id,
             IdMarca = MarcaDelLote?.Id,
             SinMarcaConfirmada = MarcaDelLote == OpcionDiccionario.SinMarca
@@ -621,6 +643,7 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
             PrecioVentaManual = item.PrecioEsManual ? item.PrecioVenta : null,
             StockInicial = item.StockInicial,
             StockMinimo = item.StockMinimo,
+            AvisaStockBajo = item.AvisaStockBajo,
             IdCategoria = item.CategoriaSeleccionada?.Id,
             IdCategoriaSugerida = item.IdCategoriaSugerida,
             IdMarca = item.MarcaSeleccionada?.Id,
@@ -706,6 +729,11 @@ public partial class IncorporarArticulosModalViewModel : ObservableObject, IDisp
             or nameof(ItemIncorporarArticuloViewModel.CategoriaSeleccionada))
         {
             NotificarResumen();
+        }
+
+        if (e.PropertyName == nameof(ItemIncorporarArticuloViewModel.AvisaStockBajo))
+        {
+            OnPropertyChanged(nameof(AvisaStockBajoEnTodos));
         }
     }
 

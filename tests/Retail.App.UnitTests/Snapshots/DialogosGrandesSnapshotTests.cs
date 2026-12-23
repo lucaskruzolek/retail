@@ -495,6 +495,9 @@ public class DialogosGrandesSnapshotTests
 
         viewModel.Items[2].CategoriaSeleccionada = viewModel.OpcionesCategoria.First(o => o.Id == 5);
 
+        // Una fila sin aviso de stock mínimo: su campo queda deshabilitado y la casilla de todos, indeterminada.
+        viewModel.Items[1].AvisaStockBajo = false;
+
         // Paso 1: valores del proveedor sin traducir, con dos destinos ya elegidos y un valor resuelto.
         viewModel.PasoTraducirValores.Cargar(1, DatosDeMuestraDialogosGrandes.ValoresSinTraducir(), puedeAdministrar: true);
         viewModel.PasoTraducirValores.Valores[0].CategoriaDestino = viewModel.CategoriasDisponibles[0];

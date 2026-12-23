@@ -20,6 +20,33 @@
     <ui:FluentWindow.Resources>
         <ResourceDictionary>
             <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+
+            <!-- Stock mínimo y, debajo, su aviso (RF-08): ninguna de las dos grillas tiene ancho para otra columna -->
+            <DataTemplate x:Key="CeldaStockMinimoTemplate">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBox Text="{Binding StockMinimo, UpdateSourceTrigger=PropertyChanged}"
+                             IsEnabled="{Binding AvisaStockBajo}"
+                             helpers:EntradaNumericaHelper.SoloDigitos="True"
+                             AutomationProperties.Name="Stock mínimo"
+                             FontFamily="{StaticResource FontFamilyNumeric}"
+                             Typography.NumeralAlignment="Tabular"
+                             FontSize="{StaticResource FontSizeBase}"
+                             TextAlignment="Right"
+                             Padding="4,2"
+                             Height="28"
+                             VerticalContentAlignment="Center"
+                             Margin="0" />
+                    <CheckBox Content="Avisar"
+                              IsChecked="{Binding AvisaStockBajo, UpdateSourceTrigger=PropertyChanged}"
+                              FontSize="{StaticResource FontSizeSm}"
+                              MinWidth="0"
+                              MinHeight="0"
+                              Padding="6,0,0,0"
+                              Margin="0,4,0,0"
+                              AutomationProperties.Name="Avisar stock mínimo"
+                              ToolTip="Desmarcado, el artículo no aparece como stock crítico; su stock se sigue contando" />
+                </StackPanel>
+            </DataTemplate>
             <converters:InverseBooleanToVisibilityConverter x:Key="BooleanToInverseVisibilityConverter" />
 
             <!-- Indicador de pasos (P6-3): círculo numerado + título, sin borde de pastilla para que no parezca un
@@ -113,7 +140,7 @@
             </Border>
 
 
-            <!-- Tarjeta 1: ganancia global (solo con varios artículos) -->
+            <!-- Tarjeta 1: lo que se aplica a todos, ganancia y aviso de stock (solo con varios artículos) -->
             <Border Grid.Row="1" Style="{StaticResource DialogSectionStyle}" Margin="{StaticResource StackMd}"
                     Visibility="{Binding MostrarGananciaGlobal, Converter={StaticResource BoolToVisConverter}}">
                 <StackPanel Orientation="Horizontal">
@@ -141,6 +168,11 @@
                             <TextBlock Text="Aplicar a todos" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <CheckBox Content="Avisar stock mínimo en todos"
+                              IsChecked="{Binding AvisaStockBajoEnTodos}"
+                              VerticalAlignment="Center"
+                              Margin="32,0,0,0"
+                              ToolTip="Activa o desactiva el aviso de stock mínimo en todos los artículos de la lista" />
                 </StackPanel>
             </Border>
 
@@ -622,26 +654,11 @@
                                         </DataGridTemplateColumn>
 
                                         <!-- Stock mínimo: umbral de la alerta de stock bajo -->
-                                        <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                        <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" CellTemplate="{StaticResource CeldaStockMinimoTemplate}">
                                             <DataGridTemplateColumn.Header>
                                                 <TextBlock Text="Stock mín."
                                                            ToolTip="Por debajo de este valor el artículo aparece en las alertas de stock bajo." />
                                             </DataGridTemplateColumn.Header>
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <TextBox Text="{Binding StockMinimo, UpdateSourceTrigger=PropertyChanged}"
-                                                             helpers:EntradaNumericaHelper.SoloDigitos="True"
-                                                             AutomationProperties.Name="Stock mínimo"
-                                                             FontFamily="{StaticResource FontFamilyNumeric}"
-                                                             Typography.NumeralAlignment="Tabular"
-                                                             FontSize="{StaticResource FontSizeBase}"
-                                                             TextAlignment="Right"
-                                                             Padding="4,2"
-                                                             Height="28"
-                                                             VerticalContentAlignment="Center"
-                                                             Margin="0" />
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
 
                                     </DataGrid.Columns>
@@ -658,6 +675,12 @@
                                       CanUserDeleteRows="False"
                                       SelectionMode="Single"
                                       BorderThickness="0">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowRetailStyle}">
+                                        <Setter Property="Height" Value="NaN" />
+                                        <Setter Property="MinHeight" Value="64" />
+                                    </Style>
+                                </DataGrid.RowStyle>
                                 <DataGrid.Columns>
 
                                     <!-- Código Proveedor -->
@@ -793,26 +816,11 @@
                                     </DataGridTemplateColumn>
 
                                     <!-- Stock mínimo: umbral de la alerta de stock bajo -->
-                                    <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}">
+                                    <DataGridTemplateColumn Width="96" HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}" CellTemplate="{StaticResource CeldaStockMinimoTemplate}">
                                         <DataGridTemplateColumn.Header>
                                             <TextBlock Text="Stock mín."
                                                        ToolTip="Por debajo de este valor el artículo aparece en las alertas de stock bajo." />
                                         </DataGridTemplateColumn.Header>
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <TextBox Text="{Binding StockMinimo, UpdateSourceTrigger=PropertyChanged}"
-                                                         helpers:EntradaNumericaHelper.SoloDigitos="True"
-                                                         AutomationProperties.Name="Stock mínimo"
-                                                         FontFamily="{StaticResource FontFamilyNumeric}"
-                                                         Typography.NumeralAlignment="Tabular"
-                                                         FontSize="{StaticResource FontSizeBase}"
-                                                         TextAlignment="Right"
-                                                         Padding="4,2"
-                                                         Height="28"
-                                                         VerticalContentAlignment="Center"
-                                                         Margin="4,0" />
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
 
                                 </DataGrid.Columns>
