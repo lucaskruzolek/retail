@@ -17,7 +17,7 @@ Todo agente o desarrollador que cree o modifique interfaces de usuario (`Views/P
 
 ### 2. Contenedor Obligatorio (`ui:FluentWindow` + `EncabezadoDialogo`)
 * Toda ventana principal o secundaria (incluyendo ventanas modales independientes) debe heredar de `ui:FluentWindow` en lugar de la clase base clásica `System.Windows.Window`.
-* Debe incluir la directiva de extensión en la barra de título: `ExtendsContentIntoTitleBar="True"` y `WindowBackdropType="Mica"`.
+* Debe incluir la directiva de extensión en la barra de título: `ExtendsContentIntoTitleBar="True"` y `WindowBackdropType="Mica"` (sin este último, WPF-UI reemplaza el fondo `DialogBackgroundBrush` por el suyo; lo verifica `DialogosMicaTests`).
 * **No mergea diccionarios propios:** `ui:ThemesDictionary`, `ui:ControlsDictionary` y los diccionarios de `Styles/` se cargan una sola vez en [`App.xaml`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.App/App.xaml) y toda ventana los hereda. `<ui:FluentWindow.Resources>` queda solo para las claves propias de la ventana (convertidores, constantes). Una copia local de `ui:ThemesDictionary` tapa el acento carmín que aplica `ApplicationAccentColorManager` en `App.xaml.cs` y repone en esa ventana el azul de Windows. `scripts/audit-xaml.ps1` lo rechaza.
 * **Ninguna ventana usa `<ui:TitleBar>`** (encabezado unificado): todas dibujan su barra con **`<components:EncabezadoDialogo>`** (ver *Componentes*, §4), cuyos botones son íconos que solo se oscurecen en hover.
   * **Ventanas Modales y Diálogos:** `<components:EncabezadoDialogo Titulo="…" />` en la fila 0. `PermitirMaximizar="True"` solo en diálogos con grillas grandes. Esc cierra.

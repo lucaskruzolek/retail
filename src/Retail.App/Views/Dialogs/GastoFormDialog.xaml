@@ -13,6 +13,7 @@
                  MinHeight="600"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
                  Background="{DynamicResource DialogBackgroundBrush}"
                  ResizeMode="NoResize">
 
@@ -69,7 +70,7 @@
                         <ComboBox ItemsSource="{Binding Categorias}"
                                   SelectedItem="{Binding Categoria}"
                                   DisplayMemberPath="Texto"
-                                  Height="{StaticResource ControlHeight}"
+                                  Style="{StaticResource ComboBoxFiltroStyle}"
                                   Margin="{StaticResource StackMd}"
                                   AutomationProperties.Name="Categoría" />
 
@@ -139,7 +140,7 @@
                         <ComboBox ItemsSource="{Binding Proveedores}"
                                   SelectedItem="{Binding Proveedor}"
                                   DisplayMemberPath="Texto"
-                                  Height="{StaticResource ControlHeight}"
+                                  Style="{StaticResource ComboBoxFiltroStyle}"
                                   AutomationProperties.Name="Proveedor" />
                     </StackPanel>
                 </Border>

@@ -408,7 +408,7 @@
                                               SelectedItem="{Binding Agrupacion}"
                                               ItemTemplate="{StaticResource EnumTextoItemTemplate}"
                                               Width="110"
-                                              Height="{StaticResource ControlHeight}"
+                                              Style="{StaticResource ComboBoxFiltroStyle}"
                                               AutomationProperties.Name="Agrupar por" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">
@@ -417,7 +417,7 @@
                                               SelectedItem="{Binding Modo}"
                                               ItemTemplate="{StaticResource EnumTextoItemTemplate}"
                                               Width="140"
-                                              Height="{StaticResource ControlHeight}"
+                                              Style="{StaticResource ComboBoxFiltroStyle}"
                                               AutomationProperties.Name="Forma de acumular" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8"
@@ -426,7 +426,7 @@
                                     <ComboBox ItemsSource="{Binding OpcionesMesesVentana}"
                                               SelectedItem="{Binding MesesVentana}"
                                               Width="72"
-                                              Height="{StaticResource ControlHeight}"
+                                              Style="{StaticResource ComboBoxFiltroStyle}"
                                               AutomationProperties.Name="Meses de la ventana móvil" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,16,8">

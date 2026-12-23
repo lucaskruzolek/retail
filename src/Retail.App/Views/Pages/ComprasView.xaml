@@ -141,7 +141,7 @@
                           ItemsSource="{Binding OpcionesProveedor}"
                           SelectedItem="{Binding OpcionProveedor}"
                           DisplayMemberPath="RazonSocial"
-                          Height="{StaticResource ControlHeight}"
+                          Style="{StaticResource ComboBoxFiltroStyle}"
                           AutomationProperties.Name="Proveedor" />
             </StackPanel>
 

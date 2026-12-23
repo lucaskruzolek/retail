@@ -13,6 +13,7 @@
                     MinHeight="584"
                     WindowStartupLocation="CenterOwner"
                     ExtendsContentIntoTitleBar="True"
+                    WindowBackdropType="Mica"
                     Background="{DynamicResource DialogBackgroundBrush}"
                     ResizeMode="CanResizeWithGrip">
 
