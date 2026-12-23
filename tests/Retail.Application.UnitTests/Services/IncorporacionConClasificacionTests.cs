@@ -210,6 +210,17 @@ public class IncorporacionConClasificacionTests
         articulo.StockMinimo.Should().Be(ItemIncorporacionArticuloDto.StockMinimoPorDefecto);
     }
 
+    [Fact]
+    public async Task Incorporar_ConYSinAvisoDeStock_CadaArticuloNaceComoSeEligio()
+    {
+        await IncorporarAsync(
+            new ItemIncorporacionArticuloDto { IdCatalogo = 1, PorcentajeGanancia = 40m },
+            new ItemIncorporacionArticuloDto { IdCatalogo = 2, PorcentajeGanancia = 40m, AvisaStockBajo = false });
+
+        _agregados.Single(a => a.IdCatalogoProveedor == 1).AvisaStockBajo.Should().BeTrue();
+        _agregados.Single(a => a.IdCatalogoProveedor == 2).AvisaStockBajo.Should().BeFalse();
+    }
+
     private Task<ResultadoIncorporacionDto> IncorporarAsync(params ItemIncorporacionArticuloDto[] items)
     {
         return _servicio.IncorporarArticulosATiendaAsync(new IncorporarCatalogoArticulosDto { Items = items });

@@ -459,6 +459,7 @@ Modal `IncorporarArticulosModalDialog`: asistente de 3 pasos para sumar artícul
   * Permite definir un **Margen de Ganancia Global** para todo el lote (ej. `45%`); con un solo artículo no se muestra.
   * Permite sumar un **nuevo código de barras** a cada artículo, por si el proveedor mantiene uno viejo: el del proveedor se conserva.
   * Permite ajustar márgenes individuales en la grilla para artículos destacados.
+  * Permite activar o desactivar el **aviso de stock mínimo** con la casilla **"Avisar"** de cada artículo, o en todos a la vez con **"Avisar stock mínimo en todos"**. Sin aviso, el artículo no aparece como stock crítico, pero su stock se cuenta igual.
   * Muestra el precio de venta sugerido resultante.
 * Haga clic en **"Confirmar Incorporación"**: los artículos se dan de alta en el catálogo oficial de forma definitiva.
 

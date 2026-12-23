@@ -566,6 +566,7 @@ public class ProveedorService : IProveedorService
                 StockMinimo = item.StockMinimo
             };
             nuevoArticulo.ReemplazarCodigosAdicionales(codigos.Skip(1));
+            nuevoArticulo.CambiarAvisoStockBajo(item.AvisaStockBajo);
 
             // El origen lo deriva el servidor comparando lo confirmado con lo sugerido (M-34). Sin categoría, el
             // artículo queda sin clasificar; sin marca, solo si la persona no confirmó "Sin marca" (D-18).

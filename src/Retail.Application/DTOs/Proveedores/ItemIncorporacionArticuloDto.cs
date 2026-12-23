@@ -41,6 +41,11 @@ public record class ItemIncorporacionArticuloDto
     public int StockMinimo { get; init; } = StockMinimoPorDefecto;
 
     /// <summary>
+    /// El artículo avisa cuando llega al stock mínimo (RF-08). Sin aviso, su stock se cuenta igual.
+    /// </summary>
+    public bool AvisaStockBajo { get; init; } = true;
+
+    /// <summary>
     /// Categoría confirmada; nula si el artículo queda sin clasificar.
     /// </summary>
     public int? IdCategoria { get; init; }

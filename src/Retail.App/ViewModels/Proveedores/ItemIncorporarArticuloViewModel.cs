@@ -91,6 +91,10 @@ public partial class ItemIncorporarArticuloViewModel : ObservableObject
     [ObservableProperty]
     private int _stockMinimo = ItemIncorporacionArticuloDto.StockMinimoPorDefecto;
 
+    /// <summary>El artículo avisa cuando llega al stock mínimo (RF-08). Sin aviso, su stock se cuenta igual.</summary>
+    [ObservableProperty]
+    private bool _avisaStockBajo = true;
+
     /// <summary>
     /// Categoría elegida para el ítem; la sugerencia precarga este valor y la persona puede corregirlo. Empieza en
     /// "Sin clasificar" (M-70, C1): una categoría vacía siempre queda pendiente, así que no hay opción "Sin categoría".
