@@ -10,9 +10,6 @@ namespace Retail.App.UnitTests.Styles;
 /// </summary>
 public class DialogosMicaTests
 {
-    // Se corrige en un cambio aparte: quitar esta excepción cuando CobroModalDialog declare Mica.
-    private const string PendienteDeCorregir = "CobroModalDialog.xaml";
-
     [Fact]
     public void FluentWindow_CadaVentanaDeLaApp_DeclaraMica()
     {
@@ -25,7 +22,6 @@ public class DialogosMicaTests
 
         // Act
         var sinMica = ventanas
-            .Where(ventana => ventana.Nombre != PendienteDeCorregir)
             .Where(ventana => !ventana.Raiz.Contains("WindowBackdropType=\"Mica\"", StringComparison.Ordinal))
             .Select(ventana => ventana.Nombre)
             .ToList();

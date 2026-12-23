@@ -153,7 +153,7 @@
                                   ItemsSource="{Binding OpcionesRedondeo}"
                                   SelectedItem="{Binding RedondeoSeleccionado}"
                                   DisplayMemberPath="Texto"
-                                  Height="{StaticResource ControlHeight}"
+                                  Style="{StaticResource ComboBoxFiltroStyle}"
                                   AutomationProperties.Name="Redondeo del precio de venta" />
                         <Button Grid.Column="1"
                                 Command="{Binding AplicarRedondeoCommand}"
@@ -290,7 +290,7 @@
                     <ComboBox ItemsSource="{Binding OpcionesCondicion}"
                               SelectedItem="{Binding CondicionSeleccionada}"
                               DisplayMemberPath="Texto"
-                              Height="{StaticResource ControlHeight}"
+                              Style="{StaticResource ComboBoxFiltroStyle}"
                               Margin="{StaticResource StackMd}"
                               AutomationProperties.Name="Condición fiscal del comercio" />
 
@@ -330,7 +330,7 @@
                     <ComboBox ItemsSource="{Binding OpcionesPolitica}"
                               SelectedItem="{Binding PoliticaSeleccionada}"
                               DisplayMemberPath="Texto"
-                              Height="{StaticResource ControlHeight}"
+                              Style="{StaticResource ComboBoxFiltroStyle}"
                               Margin="{StaticResource StackSm}"
                               AutomationProperties.Name="Política de facturación" />
                     <TextBlock Text="Con «Según el medio de pago», el check Facturar del cobro aparece desmarcado si todos los pagos son en efectivo o por transferencia. Con «Manual» aparece siempre desmarcado y no cambia solo. El cajero siempre puede cambiarlo."
@@ -549,7 +549,7 @@
                               SelectedItem="{Binding CategoriaSeleccionada}"
                               Width="120"
                               HorizontalAlignment="Left"
-                              Height="{StaticResource ControlHeight}"
+                              Style="{StaticResource ComboBoxFiltroStyle}"
                               Margin="{StaticResource StackLg}"
                               AutomationProperties.Name="Categoría declarada del monotributo" />
 
@@ -640,7 +640,7 @@
                               DisplayMemberPath="Texto"
                               Width="240"
                               HorizontalAlignment="Left"
-                              Height="{StaticResource ControlHeight}"
+                              Style="{StaticResource ComboBoxFiltroStyle}"
                               Margin="{StaticResource StackMd}"
                               AutomationProperties.Name="Escala del monotributo a editar" />
 
@@ -689,7 +689,7 @@
                             <ColumnDefinition Width="16" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Bottom">
                             <TextBlock Text="Precio unitario máximo ($)"
                                        Style="{StaticResource TextBlockBodySecondary}"
                                        Margin="{StaticResource StackSm}" />
@@ -721,6 +721,7 @@
                                Margin="{StaticResource StackSm}" />
                     <ui:TextBox Text="{Binding Fuente, UpdateSourceTrigger=PropertyChanged}"
                                 TextWrapping="Wrap"
+                                TextAlignment="Left"
                                 Margin="{StaticResource StackLg}"
                                 PlaceholderText="Dónde se consultó la escala, por ejemplo la página de ARCA y la fecha"
                                 AutomationProperties.Name="Fuente de la escala" />
@@ -945,7 +946,7 @@
                                       SelectedItem="{Binding HoraSeleccionada}"
                                       ItemStringFormat="{}{0:HH\:mm}"
                                       Width="96"
-                                      Height="{StaticResource ControlHeight}"
+                                      Style="{StaticResource ComboBoxFiltroStyle}"
                                       Margin="0,0,8,8"
                                       AutomationProperties.Name="Hora de la actualización de esta noche" />
                             <Button Command="{Binding ActualizarEstaNocheCommand}"
