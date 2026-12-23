@@ -13,6 +13,7 @@
                   SizeToContent="Height"
                   WindowStartupLocation="CenterOwner"
                   ExtendsContentIntoTitleBar="True"
+                  WindowBackdropType="Mica"
                   Background="{DynamicResource DialogBackgroundBrush}"
                   ResizeMode="NoResize">
 
@@ -204,7 +205,7 @@
                                               SelectedValue="{Binding IdCategoria, Mode=TwoWay}"
                                               SelectedValuePath="IdCategoria"
                                               DisplayMemberPath="NombreCategoria"
-                                              Height="35"
+                                              Style="{StaticResource ComboBoxFiltroStyle}"
                                               HorizontalAlignment="Stretch" />
                                 </StackPanel>
 
@@ -217,7 +218,7 @@
                                               SelectedValue="{Binding IdMarca, Mode=TwoWay}"
                                               SelectedValuePath="IdMarca"
                                               DisplayMemberPath="NombreMarca"
-                                              Height="35"
+                                              Style="{StaticResource ComboBoxFiltroStyle}"
                                               HorizontalAlignment="Stretch" />
                                 </StackPanel>
                             </Grid>
@@ -585,7 +586,7 @@
                                       DisplayMemberPath="Texto"
                                       IsEnabled="{Binding TratamientoIvaEditable}"
                                       AutomationProperties.Name="IVA del artículo"
-                                      Height="35"
+                                      Style="{StaticResource ComboBoxFiltroStyle}"
                                       HorizontalAlignment="Stretch" />
                             <TextBlock Text="{Binding NotaIvaDerivado}"
                                        Style="{StaticResource TextBlockCaptionSecondary}"

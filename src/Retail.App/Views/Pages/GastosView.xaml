@@ -90,7 +90,7 @@
                       ItemsSource="{Binding Categorias}"
                       SelectedItem="{Binding CategoriaFiltro}"
                       DisplayMemberPath="Texto"
-                      Height="{StaticResource ControlHeight}"
+                      Style="{StaticResource ComboBoxFiltroStyle}"
                       VerticalAlignment="Center"
                       AutomationProperties.Name="Categoría" />
 

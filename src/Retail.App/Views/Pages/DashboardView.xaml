@@ -269,7 +269,7 @@
                               SelectedItem="{Binding Agrupacion}"
                               ItemTemplate="{StaticResource EnumTextoItemTemplate}"
                               Width="120"
-                              Height="{StaticResource ControlHeight}" />
+                              Style="{StaticResource ComboBoxFiltroStyle}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             Margin="{StaticResource InlineMd}"
@@ -279,7 +279,7 @@
                               SelectedItem="{Binding CajeroSeleccionado}"
                               DisplayMemberPath="Nombre"
                               Width="180"
-                              Height="{StaticResource ControlHeight}" />
+                              Style="{StaticResource ComboBoxFiltroStyle}" />
                 </StackPanel>
 
                 <!-- Categoría y marca -->
@@ -291,14 +291,14 @@
                               SelectedItem="{Binding CategoriaSeleccionada}"
                               DisplayMemberPath="Nombre"
                               Width="160"
-                              Height="{StaticResource ControlHeight}"
+                              Style="{StaticResource ComboBoxFiltroStyle}"
                               Margin="0,0,12,0" />
                     <TextBlock Text="Marca" Style="{StaticResource TextBlockBodySecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox ItemsSource="{Binding Marcas}"
                               SelectedItem="{Binding MarcaSeleccionada}"
                               DisplayMemberPath="Nombre"
                               Width="160"
-                              Height="{StaticResource ControlHeight}" />
+                              Style="{StaticResource ComboBoxFiltroStyle}" />
                 </StackPanel>
 
                 <!-- Ranking -->
@@ -310,13 +310,13 @@
                               SelectedItem="{Binding Criterio}"
                               ItemTemplate="{StaticResource EnumTextoItemTemplate}"
                               Width="120"
-                              Height="{StaticResource ControlHeight}"
+                              Style="{StaticResource ComboBoxFiltroStyle}"
                               Margin="0,0,12,0" />
                     <TextBlock Text="Cantidad" Style="{StaticResource TextBlockBodySecondary}" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <ComboBox ItemsSource="{Binding CantidadesDisponibles}"
                               SelectedItem="{Binding Cantidad}"
                               Width="80"
-                              Height="{StaticResource ControlHeight}" />
+                              Style="{StaticResource ComboBoxFiltroStyle}" />
                 </StackPanel>
 
                 <!-- Rentabilidad -->
@@ -328,7 +328,7 @@
                               SelectedItem="{Binding AgrupacionRentabilidad}"
                               ItemTemplate="{StaticResource EnumTextoItemTemplate}"
                               Width="130"
-                              Height="{StaticResource ControlHeight}" />
+                              Style="{StaticResource ComboBoxFiltroStyle}" />
                 </StackPanel>
 
                 <!-- Sin movimiento -->
@@ -340,7 +340,7 @@
                               SelectedItem="{Binding Dias}"
                               ItemStringFormat="{}{0} días"
                               Width="120"
-                              Height="{StaticResource ControlHeight}" />
+                              Style="{StaticResource ComboBoxFiltroStyle}" />
                 </StackPanel>
             </WrapPanel>
 
