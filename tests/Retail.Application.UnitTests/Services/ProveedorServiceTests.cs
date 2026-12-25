@@ -981,6 +981,67 @@ public class ProveedorServiceTests
     }
 
     [Fact]
+    public async Task ImportarPlanillaProveedorAsync_ConNuevosYCambiosDeCosto_InformaElDetalleDeCadaUno()
+    {
+        // Arrange: un ítem nuevo, un pack que duplica su costo con su presentación y un artículo sin cambios
+        var (catalogo, origen, derivado) = PrepararPackConPresentacion(costo: 1000m, unidadesPorOrigen: 100);
+        var (catalogoIgual, articuloIgual) = PrepararArticuloVinculado(3, "IGUAL", costo: 300m);
+        var (precioOrigen, precioDerivado) = (origen.PrecioVenta, derivado.PrecioVenta);
+        PrepararImportacion(
+            new List<ItemCatalogoImportadoDto>
+            {
+                Fila("SOB-100", "Sobre manila x100", 2000m),
+                Fila("IGUAL", precio: 300m),
+                Fila("NUEVO", "Regla 30 cm", 450m)
+            },
+            new Dictionary<string, CatalogoProveedor> { ["SOB-100"] = catalogo, ["IGUAL"] = catalogoIgual });
+        EvaluarPredicadosSobre(origen, derivado, articuloIgual);
+
+        // Act
+        var resultado = await _service.ImportarPlanillaProveedorAsync(new MemoryStream(), Mapeo());
+
+        // Assert
+        resultado.NuevosDetalle.Should().Equal(
+            new ItemNuevoImportadoDto { CodigoProveedor = "NUEVO", Descripcion = "Regla 30 cm", Costo = 450m });
+        resultado.PreciosDetalle.Should().Equal(
+            new CambioPrecioImportadoDto
+            {
+                CodigoProveedor = "SOB-100",
+                Descripcion = "Sobre manila (pack)",
+                CostoAnterior = 1000m,
+                CostoNuevo = 2000m,
+                PrecioVentaAnterior = precioOrigen,
+                PrecioVentaNuevo = 2800m
+            },
+            new CambioPrecioImportadoDto
+            {
+                CodigoProveedor = "SOB-100",
+                Descripcion = "Sobre manila (unidad)",
+                CostoAnterior = 10m,
+                CostoNuevo = 20m,
+                PrecioVentaAnterior = precioDerivado,
+                PrecioVentaNuevo = 30m
+            });
+        resultado.PreciosDetalle.Should().OnlyContain(c => c.VariacionCosto == 100m);
+    }
+
+    [Fact]
+    public void VariacionCosto_SinCostoAnterior_EsNula()
+    {
+        var cambio = new CambioPrecioImportadoDto
+        {
+            CodigoProveedor = "A-1",
+            Descripcion = "Regla",
+            CostoAnterior = 0m,
+            CostoNuevo = 100m,
+            PrecioVentaAnterior = 0m,
+            PrecioVentaNuevo = 150m
+        };
+
+        cambio.VariacionCosto.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ImportarPlanillaProveedorAsync_ConVariasFilas_LeeLaPoliticaDeRedondeoUnaSolaVez()
     {
         // Arrange: tres filas con ítems existentes vinculados a artículos cuyo costo cambia

@@ -275,6 +275,30 @@ public class DialogosGrandesSnapshotTests
         VerificarCaptura(ruta, error);
     }
 
+    // ------------------------------------------------------------------ DetalleImportacionDialog
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro, true)]
+    [InlineData(TemaPrueba.Oscuro, true)]
+    [InlineData(TemaPrueba.Claro, false)]
+    [InlineData(TemaPrueba.Oscuro, false)]
+    public void DetalleImportacionDialog_PorSeccionYTema_GeneraCaptura(TemaPrueba tema, bool mostrandoPrecios)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = new DetalleImportacionViewModel(DatosDeMuestraDialogosGrandes.ResultadoDeImportacionConObservaciones())
+            {
+                MostrandoPrecios = mostrandoPrecios
+            };
+            var dialogo = new DetalleImportacionDialog { DataContext = viewModel };
+            var seccion = mostrandoPrecios ? "Precios" : "Nuevos";
+
+            return SnapshotRenderer.Guardar(dialogo, 960, 640, carpeta + "/DetalleImportacionDialog_" + seccion);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
     // ------------------------------------------------------------------ PedirArticulosDialog
 
     [Theory]
@@ -532,6 +556,7 @@ public class DialogosGrandesSnapshotTests
     {
         var viewModel = new ImportarPlanillaViewModel(
             Substitute.For<IProveedorService>(),
+            Substitute.For<IProveedorDialogService>(),
             Substitute.For<ILogger<ImportarPlanillaViewModel>>());
         viewModel.Inicializar(DatosDeMuestraDialogosGrandes.Proveedor());
 
