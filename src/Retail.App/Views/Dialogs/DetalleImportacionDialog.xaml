@@ -20,6 +20,7 @@
         <ResourceDictionary>
             <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
             <converters:IgualAParametroConverter x:Key="IgualAParametroConverter" />
+            <converters:InverseBooleanToVisibilityConverter x:Key="BooleanToInverseVisibilityConverter" />
             <sys:Boolean x:Key="Verdadero">True</sys:Boolean>
             <sys:Boolean x:Key="Falso">False</sys:Boolean>
 
