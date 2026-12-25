@@ -262,8 +262,8 @@ public class ProveedorService : IProveedorService
         }
 
         int filasProcesadas = 0;
-        int nuevosRegistros = 0;
-        int actualizados = 0;
+        var nuevos = new List<ItemNuevoImportadoDto>();
+        var cambiosDePrecio = new List<CambioPrecioImportadoDto>();
 
         try
         {
@@ -296,15 +296,19 @@ public class ProveedorService : IProveedorService
                                 continue;
                             }
 
+                            var costoAnterior = articuloAsociado.CostoReposicion;
+                            var precioAnterior = articuloAsociado.PrecioVenta;
                             articuloAsociado.ActualizarCostoYRecalcularPrecio(item.PrecioCosto, redondeo);
                             await _articuloRepository.UpdateAsync(articuloAsociado, cancellationToken);
-                            actualizados++;
+                            cambiosDePrecio.Add(CrearCambioDePrecio(
+                                catalogoExistente.CodigoProveedor, articuloAsociado, costoAnterior, precioAnterior));
 
                             // El nuevo costo se propaga a las presentaciones; cada una cuenta solo si su costo cambia,
                             // porque el redondeo puede dejar igual el costo unitario (H-16, RF-21).
                             foreach (var presentacion in presentacionesPorOrigen[articuloAsociado.Id])
                             {
                                 var costoAnteriorPresentacion = presentacion.CostoReposicion;
+                                var precioAnteriorPresentacion = presentacion.PrecioVenta;
                                 presentacion.RecalcularCostoDesdeOrigen(articuloAsociado.CostoReposicion, redondeo);
                                 if (presentacion.CostoReposicion == costoAnteriorPresentacion)
                                 {
@@ -312,7 +316,8 @@ public class ProveedorService : IProveedorService
                                 }
 
                                 await _articuloRepository.UpdateAsync(presentacion, cancellationToken);
-                                actualizados++;
+                                cambiosDePrecio.Add(CrearCambioDePrecio(
+                                    catalogoExistente.CodigoProveedor, presentacion, costoAnteriorPresentacion, precioAnteriorPresentacion));
                             }
                         }
                     }
@@ -332,7 +337,12 @@ public class ProveedorService : IProveedorService
                             esCargaManual: false);
                         await _catalogoQueryService.AgregarAsync(nuevoCatalogo, cancellationToken);
                         mapCatalogos[item.CodigoProveedor] = nuevoCatalogo;
-                        nuevosRegistros++;
+                        nuevos.Add(new ItemNuevoImportadoDto
+                        {
+                            CodigoProveedor = nuevoCatalogo.CodigoProveedor,
+                            Descripcion = nuevoCatalogo.DescripcionProveedor,
+                            Costo = nuevoCatalogo.CostoReposicion
+                        });
                     }
 
                     filasProcesadas++;
@@ -357,12 +367,31 @@ public class ProveedorService : IProveedorService
         return new ResultadoImportacionDto
         {
             TotalFilasProcesadas = filasProcesadas,
-            NuevosRegistros = nuevosRegistros,
-            PreciosActualizados = actualizados,
+            NuevosRegistros = nuevos.Count,
+            PreciosActualizados = cambiosDePrecio.Count,
             FilasConError = erroresDetalle.Count,
             ErroresDetalle = erroresDetalle,
+            NuevosDetalle = nuevos,
+            PreciosDetalle = cambiosDePrecio,
             TiempoTranscurrido = cronometro.Elapsed,
             ClasificaCatalogo = mapeo.ClasificarCatalogo
+        };
+    }
+
+    private static CambioPrecioImportadoDto CrearCambioDePrecio(
+        string codigoProveedor,
+        Articulo articulo,
+        decimal costoAnterior,
+        decimal precioVentaAnterior)
+    {
+        return new CambioPrecioImportadoDto
+        {
+            CodigoProveedor = codigoProveedor,
+            Descripcion = articulo.Descripcion,
+            CostoAnterior = costoAnterior,
+            CostoNuevo = articulo.CostoReposicion,
+            PrecioVentaAnterior = precioVentaAnterior,
+            PrecioVentaNuevo = articulo.PrecioVenta
         };
     }
 

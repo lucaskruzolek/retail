@@ -1,0 +1,188 @@
+<ui:FluentWindow x:Class="Retail.App.Views.Dialogs.DetalleImportacionDialog"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:components="clr-namespace:Retail.App.Views.Components"
+                 xmlns:converters="clr-namespace:Retail.App.Converters"
+                 Title="Detalle de la importación"
+                 Language="es-AR"
+                 Width="960"
+                 Height="640"
+                 MinWidth="860"
+                 MinHeight="440"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica"
+                 Background="{DynamicResource DialogBackgroundBrush}">
+
+    <ui:FluentWindow.Resources>
+        <ResourceDictionary>
+            <BooleanToVisibilityConverter x:Key="BoolToVisConverter" />
+            <converters:IgualAParametroConverter x:Key="IgualAParametroConverter" />
+            <sys:Boolean x:Key="Verdadero">True</sys:Boolean>
+            <sys:Boolean x:Key="Falso">False</sys:Boolean>
+
+            <!-- Los aumentos se resaltan con el token de advertencia; las bajas, en un tono neutro (como en
+                 AlertaPreciosPresupuestoDialog). El signo ya está en el texto: el color no es la única señal. -->
+            <Style x:Key="CeldaVariacionStyle" TargetType="TextBlock" BasedOn="{StaticResource TextBlockCurrencyCell}">
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding EsAumento}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+                        <Setter Property="FontWeight" Value="Bold" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <components:EncabezadoDialogo Titulo="Detalle de la importación" />
+
+        <!-- Sin ScrollViewer externo: cada grilla scrollea sola y conserva la virtualización (RNF-03) -->
+        <Border Grid.Row="1" Style="{StaticResource DialogSectionStyle}" Margin="12,0,12,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <components:SelectorSegmentado HorizontalAlignment="Left" Margin="{StaticResource StackMd}">
+                    <UniformGrid Columns="2">
+                        <RadioButton IsChecked="{Binding MostrandoPrecios, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={StaticResource Falso}}"
+                                     Content="{Binding TextoNuevos}"
+                                     AutomationProperties.Name="{Binding TextoNuevos}"
+                                     Style="{StaticResource SegmentedRadioButtonStyle}" />
+                        <RadioButton IsChecked="{Binding MostrandoPrecios, Converter={StaticResource IgualAParametroConverter}, ConverterParameter={StaticResource Verdadero}}"
+                                     Content="{Binding TextoPrecios}"
+                                     AutomationProperties.Name="{Binding TextoPrecios}"
+                                     Style="{StaticResource SegmentedRadioButtonStyle}" />
+                    </UniformGrid>
+                </components:SelectorSegmentado>
+
+                <Grid Grid.Row="1" Visibility="{Binding MostrandoPrecios, Converter={StaticResource BoolToVisConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Artículos de la tienda cuyo costo cambió con esta planilla. Haga clic en un encabezado para ordenar."
+                               Style="{StaticResource TextBlockCaptionSecondary}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource StackMd}" />
+                    <DataGrid x:Name="GrillaPrecios"
+                              Grid.Row="1"
+                              ItemsSource="{Binding Precios}"
+                              Style="{StaticResource DataGridRetailStyle}"
+                              AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Código"
+                                                Binding="{Binding CodigoProveedor}"
+                                                ElementStyle="{StaticResource TextBlockMonospaceCell}"
+                                                Width="130" />
+                            <DataGridTemplateColumn Header="Artículo" Width="*" MinWidth="180" SortMemberPath="Descripcion">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Descripcion}"
+                                                   Style="{StaticResource TextBlockTextCell}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Descripcion}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Costo ant."
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Binding="{Binding CostoAnterior, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                Width="112" />
+                            <DataGridTextColumn Header="Costo nuevo"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Binding="{Binding CostoNuevo, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                Width="112" />
+                            <DataGridTextColumn Header="Variación"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Binding="{Binding VariacionCosto, StringFormat='{}{0:+0.0;-0.0;0.0} %', TargetNullValue='—'}"
+                                                ElementStyle="{StaticResource CeldaVariacionStyle}"
+                                                Width="96" />
+                            <DataGridTextColumn Header="Venta ant."
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Binding="{Binding PrecioVentaAnterior, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                Width="112" />
+                            <DataGridTextColumn Header="Venta nueva"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Binding="{Binding PrecioVentaNuevo, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockPriceCell}"
+                                                Width="112" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Grid.Row="1"
+                               Text="Ningún artículo de la tienda cambió de precio."
+                               Style="{StaticResource TextBlockBodyMuted}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding HasItems, ElementName=GrillaPrecios, Converter={StaticResource BooleanToInverseVisibilityConverter}}" />
+                </Grid>
+
+                <Grid Grid.Row="1" Visibility="{Binding MostrandoPrecios, Converter={StaticResource BooleanToInverseVisibilityConverter}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="Ítems que no estaban en el catálogo del proveedor. No se agregan a la tienda hasta incorporarlos."
+                               Style="{StaticResource TextBlockCaptionSecondary}"
+                               TextWrapping="Wrap"
+                               Margin="{StaticResource StackMd}" />
+                    <DataGrid x:Name="GrillaNuevos"
+                              Grid.Row="1"
+                              ItemsSource="{Binding Nuevos}"
+                              Style="{StaticResource DataGridRetailStyle}"
+                              AutoGenerateColumns="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Código"
+                                                Binding="{Binding CodigoProveedor}"
+                                                ElementStyle="{StaticResource TextBlockMonospaceCell}"
+                                                Width="130" />
+                            <DataGridTemplateColumn Header="Descripción" Width="*" MinWidth="180" SortMemberPath="Descripcion">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Descripcion}"
+                                                   Style="{StaticResource TextBlockTextCell}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Descripcion}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Costo"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightStyle}"
+                                                Binding="{Binding Costo, StringFormat=C2}"
+                                                ElementStyle="{StaticResource TextBlockCurrencyCell}"
+                                                Width="130" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Grid.Row="1"
+                               Text="La planilla no trajo ítems nuevos."
+                               Style="{StaticResource TextBlockBodyMuted}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding HasItems, ElementName=GrillaNuevos, Converter={StaticResource BooleanToInverseVisibilityConverter}}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource DialogFooterStyle}">
+            <Button Content="Cerrar"
+                    HorizontalAlignment="Right"
+                    MinWidth="100"
+                    Style="{StaticResource KeycapButtonStyle}"
+                    IsCancel="True" />
+        </Border>
+    </Grid>
+</ui:FluentWindow>

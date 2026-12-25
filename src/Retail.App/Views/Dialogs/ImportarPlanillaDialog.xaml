@@ -356,6 +356,15 @@
                                        FontSize="{StaticResource FontSizeXs}" FontWeight="Bold"
                                        Foreground="{DynamicResource DangerForegroundBrush}" />
                         </Border>
+                        <Button Command="{Binding VerDetalleCommand}"
+                                Style="{StaticResource GhostPrimaryButtonStyle}"
+                                ToolTip="Ver qué artículos son nuevos y qué precios cambiaron"
+                                Margin="8,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularListUl" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Ver detalle" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
 
                     <!-- Detalle de Filas con Error (H-01) -->

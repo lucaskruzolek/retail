@@ -348,7 +348,39 @@ internal static class DatosDeMuestraDialogosGrandes
                 "Fila 540: la descripción supera los 200 caracteres.",
                 "Fila 981: el precio no puede ser negativo."
             ],
+            NuevosDetalle =
+            [
+                new ItemNuevoImportadoDto { CodigoProveedor = "N-101", Descripcion = "Cuaderno inteligente A5 80H", Costo = 8450m },
+                new ItemNuevoImportadoDto { CodigoProveedor = "N-102", Descripcion = "Resaltador pastel x6", Costo = 3990.5m },
+                new ItemNuevoImportadoDto { CodigoProveedor = "N-103", Descripcion = "Cinta correctora 5 mm x 8 m", Costo = 1275m }
+            ],
+            PreciosDetalle =
+            [
+                CambioDePrecio("CU-A4-48", "Cuaderno tapa dura A4 48H", 2150m, 2472.5m, 3225m, 3709m),
+                CambioDePrecio("SOB-100", "Sobre manila (pack x100)", 12000m, 11400m, 16800m, 15960m),
+                CambioDePrecio("SOB-100", "Sobre manila (unidad)", 120m, 114m, 180m, 171m),
+                CambioDePrecio("BL-AZ", "Bolígrafo azul trazo fino", 0m, 310m, 0m, 465m)
+            ],
             TiempoTranscurrido = TimeSpan.FromSeconds(3.4)
+        };
+    }
+
+    private static CambioPrecioImportadoDto CambioDePrecio(
+        string codigo,
+        string descripcion,
+        decimal costoAnterior,
+        decimal costoNuevo,
+        decimal precioAnterior,
+        decimal precioNuevo)
+    {
+        return new CambioPrecioImportadoDto
+        {
+            CodigoProveedor = codigo,
+            Descripcion = descripcion,
+            CostoAnterior = costoAnterior,
+            CostoNuevo = costoNuevo,
+            PrecioVentaAnterior = precioAnterior,
+            PrecioVentaNuevo = precioNuevo
         };
     }
 

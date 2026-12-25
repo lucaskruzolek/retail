@@ -2,6 +2,7 @@ using System.IO;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Retail.App.Services;
 using Retail.App.ViewModels.Proveedores;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
@@ -12,6 +13,7 @@ namespace Retail.App.UnitTests.ViewModels;
 public class ImportarPlanillaViewModelTests
 {
     private readonly IProveedorService _proveedorService;
+    private readonly IProveedorDialogService _dialogService = Substitute.For<IProveedorDialogService>();
     private readonly ImportarPlanillaViewModel _sut;
 
     public ImportarPlanillaViewModelTests()
@@ -19,6 +21,7 @@ public class ImportarPlanillaViewModelTests
         _proveedorService = Substitute.For<IProveedorService>();
         _sut = new ImportarPlanillaViewModel(
             _proveedorService,
+            _dialogService,
             NullLogger<ImportarPlanillaViewModel>.Instance);
     }
 
@@ -396,6 +399,56 @@ public class ImportarPlanillaViewModelTests
             _sut.ImportacionConObservaciones.Should().BeTrue();
             _sut.MensajeExito.Should().Contain("Se omitieron 2 filas con error");
             _sut.TieneErroresDetalle.Should().BeTrue();
+        }
+        finally
+        {
+            File.Delete(ruta);
+        }
+    }
+
+    [Fact]
+    public async Task VerDetalleCommand_ConCambiosDePrecio_AbreElDetalleDelResultado()
+    {
+        var ruta = Path.GetTempFileName();
+        try
+        {
+            var resultado = CrearResultado(0) with
+            {
+                PreciosDetalle =
+                [
+                    new CambioPrecioImportadoDto
+                    {
+                        CodigoProveedor = "A-1",
+                        Descripcion = "Cuaderno",
+                        CostoAnterior = 100m,
+                        CostoNuevo = 120m,
+                        PrecioVentaAnterior = 150m,
+                        PrecioVentaNuevo = 180m
+                    }
+                ]
+            };
+            await ImportarConResultadoAsync(resultado, ruta);
+
+            _sut.VerDetalleCommand.CanExecute(null).Should().BeTrue();
+            _sut.VerDetalleCommand.Execute(null);
+
+            _dialogService.Received(1).MostrarDetalleImportacion(resultado);
+        }
+        finally
+        {
+            File.Delete(ruta);
+        }
+    }
+
+    [Fact]
+    public async Task VerDetalleCommand_SinNuevosNiCambiosDePrecio_QuedaDeshabilitado()
+    {
+        var ruta = Path.GetTempFileName();
+        try
+        {
+            await ImportarConResultadoAsync(CrearResultado(0) with { NuevosRegistros = 0, PreciosActualizados = 0 }, ruta);
+
+            _sut.VerDetalleCommand.CanExecute(null).Should().BeFalse();
         }
         finally
         {

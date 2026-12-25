@@ -2081,6 +2081,40 @@ public class AppSmokeTests
         dialog.Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DetalleImportacionDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones(bool mostrandoPrecios)
+    {
+        // Arrange
+        Exception? xamlException = null;
+        DetalleImportacionDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            try
+            {
+                var viewModel = new DetalleImportacionViewModel(
+                    Snapshots.DatosDeMuestraDialogosGrandes.ResultadoDeImportacionConObservaciones())
+                {
+                    MostrandoPrecios = mostrandoPrecios
+                };
+                dialog = new DetalleImportacionDialog { DataContext = viewModel };
+                dialog.Measure(new System.Windows.Size(960, 640));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 960, 640));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de DetalleImportacionDialog debe resolverse sin errores");
+        dialog.Should().NotBeNull();
+    }
+
     [Fact]
     public void ProveedorFormDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
     {

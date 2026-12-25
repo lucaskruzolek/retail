@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
+using Retail.App.Services;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
 
@@ -16,6 +17,7 @@ namespace Retail.App.ViewModels.Proveedores;
 public partial class ImportarPlanillaViewModel : ObservableObject
 {
     private readonly IProveedorService _proveedorService;
+    private readonly IProveedorDialogService _dialogService;
     private readonly ILogger<ImportarPlanillaViewModel> _logger;
 
     [ObservableProperty]
@@ -103,6 +105,7 @@ public partial class ImportarPlanillaViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TieneResultado))]
     [NotifyPropertyChangedFor(nameof(TieneErroresDetalle))]
+    [NotifyCanExecuteChangedFor(nameof(VerDetalleCommand))]
     [NotifyPropertyChangedFor(nameof(ImportacionConObservaciones))]
     private ResultadoImportacionDto? _ultimoResultado;
 
@@ -136,9 +139,11 @@ public partial class ImportarPlanillaViewModel : ObservableObject
 
     public ImportarPlanillaViewModel(
         IProveedorService proveedorService,
+        IProveedorDialogService dialogService,
         ILogger<ImportarPlanillaViewModel> logger)
     {
         _proveedorService = proveedorService ?? throw new ArgumentNullException(nameof(proveedorService));
+        _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -298,6 +303,19 @@ public partial class ImportarPlanillaViewModel : ObservableObject
         return resultado.FilasConError > 0
             ? $"{resumen} Se omitieron {resultado.FilasConError:N0} filas con error."
             : resumen;
+    }
+
+    private bool PuedeVerDetalle =>
+        UltimoResultado is { NuevosDetalle.Count: > 0 } or { PreciosDetalle.Count: > 0 };
+
+    /// <summary>Abre el detalle de los ítems nuevos y de los precios que cambiaron.</summary>
+    [RelayCommand(CanExecute = nameof(PuedeVerDetalle))]
+    private void VerDetalle()
+    {
+        if (UltimoResultado is { } resultado)
+        {
+            _dialogService.MostrarDetalleImportacion(resultado);
+        }
     }
 
     [RelayCommand]

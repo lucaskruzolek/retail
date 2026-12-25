@@ -185,6 +185,21 @@ public class ProveedorDialogService : IProveedorDialogService
         return await Task.FromResult<ResultadoImportacionDto?>(null);
     }
 
+    public void MostrarDetalleImportacion(ResultadoImportacionDto resultado)
+    {
+        ArgumentNullException.ThrowIfNull(resultado);
+
+        // Se abre desde el diálogo de importación: debe colgar de la ventana activa y no del Shell.
+        var dialog = new DetalleImportacionDialog
+        {
+            DataContext = new DetalleImportacionViewModel(resultado),
+            Owner = System.Windows.Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                ?? System.Windows.Application.Current.MainWindow
+        };
+
+        dialog.ShowDialog();
+    }
+
     public async Task<CatalogoProveedorDto?> AbrirNuevoItemCatalogoAsync(ProveedorDto proveedor)
     {
         ArgumentNullException.ThrowIfNull(proveedor);

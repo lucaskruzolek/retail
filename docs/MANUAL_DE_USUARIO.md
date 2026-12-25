@@ -445,7 +445,8 @@ Accesible desde **Inventario $\rightarrow$ Catálogos mayoristas** o el botón "
    * Columna de Precio de Costo.
    * Columna de Marca / Editorial.
 3. **Streaming MiniExcel:** El procesamiento se ejecuta en streaming de bajo consumo de memoria RAM ($< 100\text{ MB}$ para más de 30.000 filas).
-4. El catálogo queda cargado en la tabla de trabajo para su revisión antes de ingresar al inventario de la tienda.
+4. **Detalle de los cambios:** al terminar, **"Ver detalle"** (junto a los contadores) lista los artículos nuevos del catálogo y los artículos de la tienda cuyo precio cambió, con su costo y precio de venta anteriores y nuevos.
+5. El catálogo queda cargado en la tabla de trabajo para su revisión antes de ingresar al inventario de la tienda.
 
 ---
 

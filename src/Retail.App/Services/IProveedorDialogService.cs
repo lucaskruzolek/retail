@@ -38,6 +38,11 @@ public interface IProveedorDialogService
     Task<ResultadoImportacionDto?> AbrirImportarPlanillaAsync(ProveedorDto proveedor);
 
     /// <summary>
+    /// Muestra qué ítems agregó y qué precios cambió una importación. Se abre sobre el diálogo de importación.
+    /// </summary>
+    void MostrarDetalleImportacion(ResultadoImportacionDto resultado);
+
+    /// <summary>
     /// Abre el diálogo para cargar a mano un ítem en el catálogo del proveedor. Devuelve el ítem creado, o <c>null</c> si
     /// el usuario canceló.
     /// </summary>
