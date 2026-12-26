@@ -116,7 +116,7 @@ jobs:
         # registrar-tarea-backup.ps1, crear-login-aplicacion.ps1 y configurar-terminal.ps1 importan RetailPermisos.psm1 desde su misma carpeta.
         # registrar-tarea-actualizacion.ps1 y convertir-instalacion.ps1 (Track 6.8) viajan en el ZIP porque el operador los
         # ejecuta una vez en cada PC. generar-manifiesto-actualizacion.ps1 NO viaja: es herramienta del workflow.
-        run: Copy-Item scripts/restore-retail.ps1, scripts/registrar-tarea-backup.ps1, scripts/crear-login-aplicacion.ps1, scripts/configurar-terminal.ps1, scripts/RetailPermisos.psm1, scripts/registrar-tarea-actualizacion.ps1, scripts/convertir-instalacion.ps1 ./publish/Retail-POS/
+        run: Copy-Item scripts/restore-retail.ps1, scripts/registrar-tarea-backup.ps1, scripts/crear-login-aplicacion.ps1, scripts/configurar-terminal.ps1, scripts/RetailPermisos.psm1, scripts/registrar-tarea-actualizacion.ps1, scripts/registrar-tarea-sincronizacion.ps1, scripts/convertir-instalacion.ps1 ./publish/Retail-POS/
 
       - name: Incluir el sidecar fiscal (node.exe portable y sidecar.bundle.js en la carpeta sidecar)
         # node.exe es el del propio runner (el que setup-node acaba de fijar en 22.21.1): es un ejecutable portable de

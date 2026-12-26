@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
+using Retail.App.Services;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
@@ -27,15 +28,20 @@ public partial class RecuperarPresupuestoViewModel : ObservableObject
     private readonly CargaSerializada _acceso;
     private readonly ILogger _logger;
     private readonly TimeProvider _reloj;
+    private readonly ISincronizacionNube? _nube;
     private readonly int? _idCliente;
     private readonly string? _nombreCliente;
 
     // Última carga lanzada: ConfirmarAsync la espera para no recuperar la fila de una lista que está por reemplazarse.
     private Task _cargaVigente = Task.CompletedTask;
 
+    // Fila que debe seguir seleccionada tras sumar lo que llegó de la nube.
+    private int? _idAConservar;
+
     // Hubo al menos una respuesta del servidor: antes de eso la lista vacía no significa "no hay presupuestos".
     private bool _huboRespuesta;
 
+    /// <param name="nube">Importación desde la nube; <c>null</c> muestra solo lo que ya está en Retail.</param>
     /// <param name="acceso">Fila de accesos a datos del POS, para no usar su DbContext en paralelo (H-19).</param>
     /// <param name="idCliente">Cliente del ticket; <c>null</c> es Consumidor Final y no se prefiltra.</param>
     /// <param name="nombreCliente">Nombre del cliente del ticket, para el rótulo del interruptor.</param>
@@ -45,12 +51,14 @@ public partial class RecuperarPresupuestoViewModel : ObservableObject
         ILogger logger,
         int? idCliente = null,
         string? nombreCliente = null,
-        TimeProvider? reloj = null)
+        TimeProvider? reloj = null,
+        ISincronizacionNube? nube = null)
     {
         _presupuestoService = presupuestoService ?? throw new ArgumentNullException(nameof(presupuestoService));
         _acceso = acceso ?? throw new ArgumentNullException(nameof(acceso));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _reloj = reloj ?? TimeProvider.System;
+        _nube = nube;
         _idCliente = idCliente;
         _nombreCliente = nombreCliente;
 
@@ -102,6 +110,10 @@ public partial class RecuperarPresupuestoViewModel : ObservableObject
 
     public bool TieneMensajeError => !string.IsNullOrWhiteSpace(MensajeError);
 
+    /// <summary>Estado de la consulta a la nube, al pie de la lista; vacío si no hay nada que informar.</summary>
+    [ObservableProperty]
+    private string _avisoNube = string.Empty;
+
     public bool TieneErrorCarga => !string.IsNullOrWhiteSpace(MensajeErrorCarga);
 
     /// <summary>La consulta terminó sin errores y no devolvió filas: se muestra el estado vacío.</summary>
@@ -145,9 +157,32 @@ public partial class RecuperarPresupuestoViewModel : ObservableObject
     }
 
     /// <summary>Primera carga de la lista; la invoca la vista al mostrarse (no se consulta en el constructor).</summary>
-    public Task CargarInicialAsync()
+    public async Task CargarInicialAsync()
     {
-        return CargarAsync(TimeSpan.Zero);
+        // Primero lo que ya está en Retail; lo nuevo de la nube se suma cuando llega, sin demorar al cajero.
+        await CargarAsync(TimeSpan.Zero);
+        await TraerDeLaNubeAsync();
+    }
+
+    private async Task TraerDeLaNubeAsync()
+    {
+        if (_nube is not { EstaConfigurada: true })
+        {
+            return;
+        }
+
+        AvisoNube = "Buscando presupuestos nuevos en la nube…";
+        var estado = await _nube.SincronizarAsync();
+        AvisoNube = estado == EstadoSincronizacionNubeEnum.SinConexion
+            ? "Sin conexión con la nube: se muestra lo que ya está en Retail."
+            : string.Empty;
+
+        if (estado == EstadoSincronizacionNubeEnum.ConNovedades && !Recuperado)
+        {
+            // El cajero pudo haber elegido otra fila mientras tanto: se conserva.
+            _idAConservar = PresupuestoSeleccionado?.IdPresupuesto;
+            await CargarAsync(TimeSpan.Zero);
+        }
     }
 
     [RelayCommand]
@@ -204,7 +239,8 @@ public partial class RecuperarPresupuestoViewModel : ObservableObject
         _huboRespuesta = true;
 
         // Primera fila seleccionada: el más reciente, o el único que coincide con lo escrito.
-        PresupuestoSeleccionado = Presupuestos.FirstOrDefault();
+        PresupuestoSeleccionado = Presupuestos.FirstOrDefault(f => f.IdPresupuesto == _idAConservar) ?? Presupuestos.FirstOrDefault();
+        _idAConservar = null;
         OnPropertyChanged(nameof(EstaVacio));
     }
 

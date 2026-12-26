@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IPedidoService, PedidoService>();
         services.AddScoped<IPresupuestoService, PresupuestoService>();
         services.AddScoped<IListaService, ListaService>();
+        services.AddScoped<IImportacionNubeService, ImportacionNubeService>();
         services.AddScoped<ITerminalService, TerminalService>();
         services.AddScoped<IFiscalService, FiscalService>();
         services.AddScoped<IPadronService, PadronService>();

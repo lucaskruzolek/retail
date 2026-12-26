@@ -41,14 +41,25 @@
             <components:PageHeader.Navegacion>
                 <components:NavegadorSeccion SeccionId="ventas" />
             </components:PageHeader.Navegacion>
-            <Button Command="{Binding NuevaListaCommand}"
-                    Style="{StaticResource PrimaryActionButtonStyle}"
-                    ToolTip="Crear una lista de artículos nueva">
-                <StackPanel Orientation="Horizontal">
-                    <iconPacks:PackIconBoxIcons Kind="RegularPlus" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
-                    <TextBlock Text="Nueva lista" VerticalAlignment="Center" />
-                </StackPanel>
-            </Button>
+            <StackPanel Orientation="Horizontal">
+                <Button Command="{Binding ActualizarCommand}"
+                        Style="{StaticResource KeycapButtonStyle}"
+                        Margin="{StaticResource InlineSm}"
+                        ToolTip="Traer las listas nuevas y volver a consultar">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Actualizar" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding NuevaListaCommand}"
+                        Style="{StaticResource PrimaryActionButtonStyle}"
+                        ToolTip="Crear una lista de artículos nueva">
+                    <StackPanel Orientation="Horizontal">
+                        <iconPacks:PackIconBoxIcons Kind="RegularPlus" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                        <TextBlock Text="Nueva lista" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </components:PageHeader>
 
         <!-- ============================================================= -->

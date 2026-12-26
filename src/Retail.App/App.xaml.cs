@@ -130,6 +130,9 @@ public partial class App : System.Windows.Application
         // Avisos flotantes no bloqueantes: Singleton, porque deben sobrevivir al scope de la pantalla que los emite.
         services.AddSingleton<Retail.App.Services.IAvisoFlotanteService, Retail.App.Services.AvisoFlotanteService>();
 
+        // Listas y presupuestos creados en la nube: Singleton, abre un scope por importación
+        services.AddSingleton<Retail.App.Services.ISincronizacionNube, Retail.App.Services.SincronizacionNube>();
+
         // Ajustes y tema visual claro/oscuro
         services.AddSingleton<Retail.App.Services.IPreferenciasUsuario>(proveedor =>
             new Retail.App.Services.PreferenciasUsuario(
@@ -373,6 +376,9 @@ public partial class App : System.Windows.Application
         mainWindow.Show();
 
         _host.Services.GetRequiredService<PresentadorCierre>().VigilarActualizacion();
+
+        // En segundo plano: no demora la apertura y, sin conexión, solo queda en el log.
+        _ = _host.Services.GetRequiredService<ISincronizacionNube>().SincronizarAsync();
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)

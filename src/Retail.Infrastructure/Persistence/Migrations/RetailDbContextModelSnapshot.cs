@@ -1397,6 +1397,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("fecha_modificacion");
 
+                    b.Property<Guid?>("IdOrigenNube")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id_origen_nube");
+
                     b.Property<int>("IdUsuarioCreador")
                         .HasColumnType("int")
                         .HasColumnName("id_usuario_creador");
@@ -1425,6 +1429,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnName("valor_descuento");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IdOrigenNube")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LISTAS_ARTICULOS_id_origen_nube")
+                        .HasFilter("[id_origen_nube] IS NOT NULL");
 
                     b.HasIndex("IdUsuarioCreador");
 
@@ -1771,6 +1780,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("int")
                         .HasColumnName("id_cliente");
 
+                    b.Property<Guid?>("IdOrigenNube")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id_origen_nube");
+
                     b.Property<int?>("IdPresupuestoReemplazado")
                         .HasColumnType("int")
                         .HasColumnName("id_presupuesto_reemplazado");
@@ -1814,6 +1827,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IdCliente");
+
+                    b.HasIndex("IdOrigenNube")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PRESUPUESTOS_id_origen_nube")
+                        .HasFilter("[id_origen_nube] IS NOT NULL");
 
                     b.HasIndex("IdPresupuestoReemplazado")
                         .IsUnique()

@@ -647,6 +647,8 @@ public class VistaSnapshotTests
                 Substitute.For<ILogger>(),
                 new RelojDePrueba(DatosDeMuestra.AhoraListas));
 
+            viewModel.AvisoNube = "Sin conexión con la nube: se muestra lo que ya está en Retail.";
+
             var dialogo = new SeleccionarListaDialog(viewModel);
             return SnapshotRenderer.Guardar(dialogo, 760, 600, carpeta + "/SeleccionarListaDialog", () => viewModel.Listas.Count > 0);
         });

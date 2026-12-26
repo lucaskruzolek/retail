@@ -30,6 +30,7 @@ public partial class PresupuestosViewModel : ObservableObject, IDisposable
     private readonly IPresupuestoDialogService _dialogService;
     private readonly TimeProvider _reloj;
     private readonly ILogger<PresupuestosViewModel> _logger;
+    private readonly ISincronizacionNube? _nube;
     private readonly FlujoExportarPdfPresupuesto _flujoPdf;
 
     // Una sola fila de accesos para el DbContext de la pantalla (H-19): la grilla usa la carga reemplazable (una búsqueda
@@ -49,12 +50,14 @@ public partial class PresupuestosViewModel : ObservableObject, IDisposable
         IPresupuestoService presupuestoService,
         IPresupuestoDialogService dialogService,
         TimeProvider reloj,
-        ILogger<PresupuestosViewModel> logger)
+        ILogger<PresupuestosViewModel> logger,
+        ISincronizacionNube? nube = null)
     {
         _presupuestoService = presupuestoService ?? throw new ArgumentNullException(nameof(presupuestoService));
         _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _nube = nube;
         _carga = new CargaSerializada(_logger);
         _flujoPdf = new FlujoExportarPdfPresupuesto(_dialogService, _logger);
 
@@ -238,6 +241,19 @@ public partial class PresupuestosViewModel : ObservableObject, IDisposable
     private Task RecargarAsync()
     {
         return CargarPresupuestosAsync();
+    }
+
+    /// <summary>Botón Actualizar: trae los pendientes de la nube y vuelve a consultar la base.</summary>
+    [RelayCommand]
+    private async Task ActualizarAsync()
+    {
+        if (_nube is not null)
+        {
+            IsBusy = true;
+            await _nube.SincronizarAsync(avisarSinConexion: true);
+        }
+
+        await CargarPresupuestosAsync();
     }
 
     private void MostrarPresupuestos(PresupuestosPaginadosDto resultado)

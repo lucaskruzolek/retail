@@ -50,6 +50,8 @@ internal static class Program
             // Los errores y advertencias de EF Core (por ejemplo, un comando que falla) siguen apareciendo.
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
+            // Cada pedido HTTP a la nube deja varias entradas en Information.
+            .MinimumLevel.Override("System.Net.Http.HttpClient", LogEventLevel.Warning)
             .Enrich.FromLogContext()
             // Solo a archivo: la consola es del operador y la escriben los comandos (SalidaConsola).
             .WriteTo.File(
@@ -67,6 +69,16 @@ internal static class Program
             if (args[0] == "cifrar-password")
             {
                 return ComandoCifrarPassword.Ejecutar();
+            }
+
+            if (args[0] == "generar-tokens-nube")
+            {
+                return ComandoGenerarTokensNube.Ejecutar();
+            }
+
+            if (args[0] == "cifrar-token-nube")
+            {
+                return ComandoCifrarTokenNube.Ejecutar();
             }
 
             // Prueba de humo del binario recién instalado (Track 6.8): no toca la base ni la configuración, así que también
@@ -104,6 +116,7 @@ internal static class Program
             builder.Services.AddTransient<ComandoBackup>();
             builder.Services.AddTransient<ComandoRestaurar>();
             builder.Services.AddTransient<ComandoActualizar>();
+            builder.Services.AddTransient<ComandoSincronizar>();
 
             using var host = builder.Build();
             using var scope = host.Services.CreateScope();
@@ -123,6 +136,7 @@ internal static class Program
                 "backup" => await servicios.GetRequiredService<ComandoBackup>().EjecutarAsync(),
                 "restaurar" => await servicios.GetRequiredService<ComandoRestaurar>().EjecutarAsync(args[1..]),
                 "actualizar" => await servicios.GetRequiredService<ComandoActualizar>().EjecutarAsync(args[1..]),
+                "sincronizar" => await servicios.GetRequiredService<ComandoSincronizar>().EjecutarAsync(args[1..]),
                 _ => ComandoDesconocido(args[0])
             };
         }

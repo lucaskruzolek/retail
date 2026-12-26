@@ -56,6 +56,26 @@ public class ListaPersistenciaTests : ListasPruebaBase
     }
 
     [Fact]
+    public async Task IndiceOrigenNube_DosTerminalesImportanLaMismaLista_SoloEntraUna()
+    {
+        // Arrange
+        var articulo = await SembrarArticuloAsync("Cuaderno", 1000m);
+        var idOrigen = Guid.NewGuid();
+        Contexto.Listas.Add(ListaArticulos.Crear("Lista A", IdUsuario, [new RenglonAListar(articulo.Id, 1)], idOrigenNube: idOrigen));
+        await Contexto.SaveChangesAsync();
+
+        await using var otraTerminal = NuevoContexto();
+        var (repositorio, unidadDeTrabajo) = NuevoRepositorioDeListas(otraTerminal);
+        await repositorio.AddAsync(ListaArticulos.Crear("Lista B", IdUsuario, [new RenglonAListar(articulo.Id, 1)], idOrigenNube: idOrigen));
+
+        // Act
+        var act = () => unidadDeTrabajo.SaveChangesAsync();
+
+        // Assert
+        await act.Should().ThrowAsync<RestriccionDeUnicidadException>();
+    }
+
+    [Fact]
     public async Task IndiceNombre_ListaDadaDeBaja_LiberaElNombre()
     {
         // Arrange

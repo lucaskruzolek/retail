@@ -52,6 +52,16 @@ public class ListaArticulosConfiguration : IEntityTypeConfiguration<ListaArticul
             .HasColumnName("fecha_modificacion")
             .IsRequired();
 
+        // Pendiente de la nube del que se importó: el índice único impide importarlo dos veces, también entre terminales y
+        // aunque después se lo dé de baja.
+        builder.Property(l => l.IdOrigenNube)
+            .HasColumnName("id_origen_nube");
+
+        builder.HasIndex(l => l.IdOrigenNube)
+            .IsUnique()
+            .HasFilter("[id_origen_nube] IS NOT NULL")
+            .HasDatabaseName("UX_LISTAS_ARTICULOS_id_origen_nube");
+
         builder.Property(l => l.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

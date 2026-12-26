@@ -338,6 +338,7 @@ erDiagram
         int id_usuario FK
         int id_cliente FK "nullable (NULL = Consumidor Final)"
         string titulo "nullable; nota interna (PS-20), nunca se imprime"
+        guid id_origen_nube "nullable; UK (filtered): creado en la nube"
         datetime fecha_emision
         date fecha_vencimiento "fecha local, inclusiva (PS-09)"
         decimal subtotal "suma de los netos de las lineas"
@@ -454,6 +455,7 @@ erDiagram
         string nombre "UK (filtered, collation CI_AI): L-10"
         int id_usuario_creador FK
         datetime fecha_modificacion "control optimista del servicio"
+        guid id_origen_nube "nullable; UK (filtered): creada en la nube"
         string tipo_descuento "nullable; descuento sobre la lista (RF-38)"
         decimal valor_descuento "nullable"
         datetime created_at

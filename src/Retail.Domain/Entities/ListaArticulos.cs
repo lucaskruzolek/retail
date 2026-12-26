@@ -40,6 +40,12 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
     /// <summary>Descuento general de la lista, o <c>null</c>. No guarda el importe (DC-10).</summary>
     public DescuentoComercial? DescuentoComercial => DescuentoComercial.Desde(TipoDescuento, ValorDescuento);
 
+    /// <summary>
+    /// Identificador del pendiente de la nube del que se importó, o <c>null</c> si se creó en Retail. Es único: evita que
+    /// dos terminales importen la misma lista.
+    /// </summary>
+    public Guid? IdOrigenNube { get; private set; }
+
     public IReadOnlyCollection<RenglonLista> Renglones => _renglones.AsReadOnly();
 
     protected ListaArticulos() { }
@@ -48,7 +54,8 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
         string nombre,
         int idUsuarioCreador,
         IEnumerable<RenglonAListar> renglones,
-        DescuentoComercial? descuento = null)
+        DescuentoComercial? descuento = null,
+        Guid? idOrigenNube = null)
     {
         if (idUsuarioCreador <= 0)
         {
@@ -68,6 +75,7 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
             CreatedAt = ahora,
             TipoDescuento = descuento?.Tipo,
             ValorDescuento = descuento?.Valor,
+            IdOrigenNube = idOrigenNube,
             FechaModificacion = ahora
         };
 

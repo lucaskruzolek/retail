@@ -14,6 +14,7 @@ using Retail.Infrastructure.Backups;
 using Retail.Infrastructure.Configuracion;
 using Retail.Infrastructure.ExternalServices.ArcaSdk;
 using Retail.Infrastructure.Hardware;
+using Retail.Infrastructure.Nube;
 using Retail.Infrastructure.Persistence.Concurrencia;
 using Retail.Infrastructure.Persistence.Context;
 using Retail.Infrastructure.Persistence.Repositories;
@@ -138,6 +139,12 @@ public static class DependencyInjection
         // Actualizaciones automáticas (Track 6.8). UrlBase vacía = función deshabilitada: el agente corta antes de usar la
         // fuente, pero igual se registra con una base inofensiva para que la resolución de dependencias no falle.
         AgregarActualizaciones(services, configuration);
+
+        // Copia en la nube: sin token configurado queda apagada. Los plazos los maneja ClienteNube en cada pedido.
+        services.Configure<NubeOptions>(configuration.GetSection(NubeOptions.SectionName));
+        services.AddHttpClient<ClienteNube>(httpClient => httpClient.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddScoped<IBandejaNube, BandejaNube>();
+        services.AddScoped<ISubidaNube, SubidaNube>();
 
         // 6. Procesamiento Streaming de Planillas Excel (MiniExcel)
         services.AddSingleton<IExcelCatalogParser, Retail.Infrastructure.ExternalServices.Excel.ExcelCatalogParser>();
