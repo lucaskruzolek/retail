@@ -80,6 +80,12 @@ public class Presupuesto : BaseEntity, IAggregateRoot
     /// </summary>
     public int? IdPresupuestoReemplazado { get; private set; }
 
+    /// <summary>
+    /// Identificador del pendiente de la nube del que se importó, o <c>null</c> si se emitió en Retail. Es único: evita
+    /// que dos terminales importen el mismo presupuesto.
+    /// </summary>
+    public Guid? IdOrigenNube { get; private set; }
+
     public IReadOnlyCollection<DetallePresupuesto> Detalles => _detalles.AsReadOnly();
 
     protected Presupuesto() { }
@@ -162,6 +168,38 @@ public class Presupuesto : BaseEntity, IAggregateRoot
         presupuesto.DescuentoItems = presupuesto._detalles.Sum(d => d.MontoDescuento);
         presupuesto.Total = subtotal - presupuesto.Descuento;
 
+        return presupuesto;
+    }
+
+    /// <summary>
+    /// Registra un presupuesto que ya se cotizó en la nube: conserva los precios, la fecha de emisión y el vencimiento de
+    /// ese momento, aunque el catálogo haya cambiado o la vigencia haya terminado antes de importarlo.
+    /// </summary>
+    /// <param name="idOrigenNube">Identificador del pendiente en la nube.</param>
+    /// <param name="idUsuario">Usuario que lo importa.</param>
+    /// <param name="fechaEmisionUtc">Instante en que se cotizó, en UTC.</param>
+    /// <param name="diaEmision">Fecha calendario local de ese instante (PS-09: la resuelve la capa de aplicación).</param>
+    /// <param name="fechaVencimiento">Último día de validez informado al cliente.</param>
+    public static Presupuesto Importar(
+        Guid idOrigenNube,
+        int idUsuario,
+        int? idCliente,
+        string? titulo,
+        IReadOnlyList<RenglonAPresupuestar> renglones,
+        DateTime fechaEmisionUtc,
+        DateOnly diaEmision,
+        DateOnly fechaVencimiento)
+    {
+        if (idOrigenNube == Guid.Empty)
+        {
+            throw new ArgumentException("El presupuesto importado debe indicar su identificador en la nube.", nameof(idOrigenNube));
+        }
+
+        var vigenciaDias = fechaVencimiento.DayNumber - diaEmision.DayNumber;
+        var presupuesto = Emitir(idUsuario, idCliente, titulo, renglones, descuento: null, vigenciaDias, diaEmision);
+
+        presupuesto.IdOrigenNube = idOrigenNube;
+        presupuesto.FechaEmision = fechaEmisionUtc;
         return presupuesto;
     }
 

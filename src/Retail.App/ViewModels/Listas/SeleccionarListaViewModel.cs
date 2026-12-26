@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
+using Retail.App.Services;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.Interfaces.Services;
 
@@ -25,24 +26,31 @@ public partial class SeleccionarListaViewModel : ObservableObject
     private readonly CargaSerializada _acceso;
     private readonly ILogger _logger;
     private readonly TimeProvider _reloj;
+    private readonly ISincronizacionNube? _nube;
 
     // Última carga lanzada: Confirmar la espera para no elegir la fila de una lista que está por reemplazarse.
     private Task _cargaVigente = Task.CompletedTask;
 
+    // Fila que debe seguir seleccionada tras sumar lo que llegó de la nube.
+    private int? _idAConservar;
+
     // Hubo al menos una respuesta del servidor: antes de eso la lista vacía no significa "no hay listas".
     private bool _huboRespuesta;
 
+    /// <param name="nube">Importación desde la nube; <c>null</c> muestra solo lo que ya está en Retail.</param>
     /// <param name="acceso">Fila de accesos a datos del POS, para no usar su DbContext en paralelo (H-19).</param>
     public SeleccionarListaViewModel(
         IListaService listaService,
         CargaSerializada acceso,
         ILogger logger,
-        TimeProvider? reloj = null)
+        TimeProvider? reloj = null,
+        ISincronizacionNube? nube = null)
     {
         _listaService = listaService ?? throw new ArgumentNullException(nameof(listaService));
         _acceso = acceso ?? throw new ArgumentNullException(nameof(acceso));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _reloj = reloj ?? TimeProvider.System;
+        _nube = nube;
     }
 
     public ObservableCollection<ListaFila> Listas { get; } = new();
@@ -72,6 +80,10 @@ public partial class SeleccionarListaViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TextoLimite))]
     private int _totalRegistros;
 
+    /// <summary>Estado de la consulta a la nube, al pie de la lista; vacío si no hay nada que informar.</summary>
+    [ObservableProperty]
+    private string _avisoNube = string.Empty;
+
     public bool TieneErrorCarga => !string.IsNullOrWhiteSpace(MensajeErrorCarga);
 
     /// <summary>La consulta terminó sin errores y no devolvió filas: se muestra el estado vacío.</summary>
@@ -97,9 +109,32 @@ public partial class SeleccionarListaViewModel : ObservableObject
     }
 
     /// <summary>Primera carga de la lista; la invoca la vista al mostrarse (no se consulta en el constructor).</summary>
-    public Task CargarInicialAsync()
+    public async Task CargarInicialAsync()
     {
-        return CargarAsync(TimeSpan.Zero);
+        // Primero lo que ya está en Retail; lo nuevo de la nube se suma cuando llega, sin demorar al cajero.
+        await CargarAsync(TimeSpan.Zero);
+        await TraerDeLaNubeAsync();
+    }
+
+    private async Task TraerDeLaNubeAsync()
+    {
+        if (_nube is not { EstaConfigurada: true })
+        {
+            return;
+        }
+
+        AvisoNube = "Buscando listas nuevas en la nube…";
+        var estado = await _nube.SincronizarAsync();
+        AvisoNube = estado == EstadoSincronizacionNubeEnum.SinConexion
+            ? "Sin conexión con la nube: se muestra lo que ya está en Retail."
+            : string.Empty;
+
+        if (estado == EstadoSincronizacionNubeEnum.ConNovedades && !Elegida)
+        {
+            // El cajero pudo haber elegido otra fila mientras tanto: se conserva.
+            _idAConservar = ListaSeleccionada?.IdLista;
+            await CargarAsync(TimeSpan.Zero);
+        }
     }
 
     [RelayCommand]
@@ -154,7 +189,8 @@ public partial class SeleccionarListaViewModel : ObservableObject
         _huboRespuesta = true;
 
         // Primera fila seleccionada: la primera en el orden del servidor, o la única que coincide con lo escrito.
-        ListaSeleccionada = Listas.FirstOrDefault();
+        ListaSeleccionada = Listas.FirstOrDefault(f => f.IdLista == _idAConservar) ?? Listas.FirstOrDefault();
+        _idAConservar = null;
         OnPropertyChanged(nameof(EstaVacio));
     }
 

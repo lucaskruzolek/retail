@@ -162,6 +162,13 @@
                         IsCancel="True"
                         Click="OnCancelarClick" />
 
+                <!-- Consulta a la nube en curso o sin conexión: informa sin interrumpir -->
+                <TextBlock DockPanel.Dock="Left"
+                           Text="{Binding AvisoNube}"
+                           Style="{StaticResource TextBlockCaptionSecondary}"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0" />
+
                 <Button DockPanel.Dock="Right"
                         Command="{Binding ElegirCommand}"
                         IsDefault="True"

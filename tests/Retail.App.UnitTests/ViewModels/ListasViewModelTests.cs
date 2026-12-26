@@ -17,6 +17,7 @@ public class ListasViewModelTests : IDisposable
 {
     private const int IdLista = 7;
 
+    private readonly ISincronizacionNube _nube = Substitute.For<ISincronizacionNube>();
     private readonly IListaService _listaService = Substitute.For<IListaService>();
     private readonly IListaDialogService _dialogService = Substitute.For<IListaDialogService>();
     private readonly ListasViewModel _sut;
@@ -29,7 +30,8 @@ public class ListasViewModelTests : IDisposable
             _listaService,
             _dialogService,
             new RelojDePrueba(new DateTimeOffset(2026, 11, 19, 15, 0, 0, TimeSpan.Zero)),
-            NullLogger<ListasViewModel>.Instance);
+            NullLogger<ListasViewModel>.Instance,
+            _nube);
     }
 
     public void Dispose()
@@ -92,6 +94,21 @@ public class ListasViewModelTests : IDisposable
         }
 
         condicion().Should().BeTrue("la condición debía cumplirse tras la carga asíncrona");
+    }
+
+    [Fact]
+    public async Task Actualizar_TraeDeLaNubeAntesDeVolverAConsultar()
+    {
+        _listaService.ClearReceivedCalls();
+
+        await _sut.ActualizarCommand.ExecuteAsync(null);
+
+        Received.InOrder(() =>
+        {
+            _ = _nube.SincronizarAsync(true);
+            _ = _listaService.ListarAsync(Arg.Any<ConsultaListasDto>(), Arg.Any<CancellationToken>());
+        });
+        _sut.IsBusy.Should().BeFalse();
     }
 
     [Fact]

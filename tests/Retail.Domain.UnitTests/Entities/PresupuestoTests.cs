@@ -523,4 +523,29 @@ public class PresupuestoTests
         presupuesto.Titulo.Should().Be("Cobrado a la docente");
         presupuesto.Estado.Should().Be(EstadoPresupuestoEnum.Convertido);
     }
+
+    // ───────────────────── Importación desde la nube ─────────────────────
+
+    [Fact]
+    public void Importar_CotizadoHaceDias_ConservaPrecioFechaYVencimiento()
+    {
+        var id = Guid.NewGuid();
+        var emision = new DateTime(2026, 11, 2, 1, 30, 0, DateTimeKind.Utc);
+
+        var presupuesto = Presupuesto.Importar(id, 1, 5, "Colegio", [Renglon(precio: 80m)], emision, new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 16));
+
+        presupuesto.IdOrigenNube.Should().Be(id);
+        presupuesto.FechaEmision.Should().Be(emision);
+        presupuesto.FechaVencimiento.Should().Be(new DateOnly(2026, 11, 16));
+        presupuesto.Total.Should().Be(160m);
+        presupuesto.EstaVigente(Hoy).Should().BeFalse();
+    }
+
+    [Fact]
+    public void Importar_VencimientoAnteriorALaEmision_LanzaDomainException()
+    {
+        var act = () => Presupuesto.Importar(Guid.NewGuid(), 1, null, null, [Renglon()], DateTime.UtcNow, Hoy, Hoy.AddDays(-1));
+
+        act.Should().Throw<DomainException>();
+    }
 }

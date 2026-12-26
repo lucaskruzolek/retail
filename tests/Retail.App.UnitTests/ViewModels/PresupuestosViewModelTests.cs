@@ -21,6 +21,7 @@ public class PresupuestosViewModelTests : IDisposable
 {
     private const int IdPresupuesto = 123;
 
+    private readonly ISincronizacionNube _nube = Substitute.For<ISincronizacionNube>();
     private readonly IPresupuestoService _presupuestoService = Substitute.For<IPresupuestoService>();
     private readonly IPresupuestoDialogService _dialogService = Substitute.For<IPresupuestoDialogService>();
     private readonly PresupuestosViewModel _sut;
@@ -34,7 +35,8 @@ public class PresupuestosViewModelTests : IDisposable
             _presupuestoService,
             _dialogService,
             new RelojDePrueba(new DateTimeOffset(2026, 11, 17, 15, 0, 0, TimeSpan.Zero)),
-            NullLogger<PresupuestosViewModel>.Instance);
+            NullLogger<PresupuestosViewModel>.Instance,
+            _nube);
     }
 
     public void Dispose()
@@ -109,6 +111,21 @@ public class PresupuestosViewModelTests : IDisposable
     // ------------------------------------------------------------------ //
     // Carga, filtro, búsqueda y paginación                                //
     // ------------------------------------------------------------------ //
+
+    [Fact]
+    public async Task Actualizar_TraeDeLaNubeAntesDeVolverAConsultar()
+    {
+        _presupuestoService.ClearReceivedCalls();
+
+        await _sut.ActualizarCommand.ExecuteAsync(null);
+
+        Received.InOrder(() =>
+        {
+            _ = _nube.SincronizarAsync(true);
+            _ = _presupuestoService.ListarAsync(Arg.Any<ConsultaPresupuestosDto>(), Arg.Any<CancellationToken>());
+        });
+        _sut.IsBusy.Should().BeFalse();
+    }
 
     [Fact]
     public async Task InicializarAsync_CargaLaPrimeraPagina_MuestraLasFilasYConsultaConLosValoresPorOmision()

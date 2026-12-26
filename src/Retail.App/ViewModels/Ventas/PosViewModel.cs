@@ -50,6 +50,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     private readonly IConfiguracionComercialService? _configuracionComercial;
     private readonly ILogger<PosViewModel> _logger;
     private readonly IAvisoFlotanteService _avisos;
+    private readonly ISincronizacionNube? _nube;
 
     private static readonly TimeSpan EsperaBusqueda = TimeSpan.FromMilliseconds(180);
 
@@ -259,7 +260,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
         ILogger<PosViewModel>? logger = null,
         IEstadoMantenimiento? estadoMantenimiento = null,
         IConfiguracionComercialService? configuracionComercial = null,
-        IAvisoFlotanteService? avisos = null)
+        IAvisoFlotanteService? avisos = null,
+        ISincronizacionNube? nube = null)
     {
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
         _cajaService = cajaService ?? throw new ArgumentNullException(nameof(cajaService));
@@ -274,6 +276,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
         _listaDialogService = listaDialogService ?? throw new ArgumentNullException(nameof(listaDialogService));
         _logger = logger ?? NullLogger<PosViewModel>.Instance;
         _avisos = avisos ?? new AvisoFlotanteService();
+        _nube = nube;
         _configuracionComercial = configuracionComercial;
 
         // Sin estado inyectado (pruebas de otras áreas) se asume que no hay mantenimiento programado.
@@ -1037,7 +1040,7 @@ public partial class PosViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task CargarListaAsync()
     {
-        var selector = new SeleccionarListaViewModel(_listaService, _accesoDatos, _logger);
+        var selector = new SeleccionarListaViewModel(_listaService, _accesoDatos, _logger, nube: _nube);
 
         if (_listaDialogService.MostrarSeleccionarLista(selector) is not int idLista)
         {
@@ -1360,7 +1363,8 @@ public partial class PosViewModel : ObservableObject, IDisposable
             _accesoDatos,
             _logger,
             Cliente?.IdCliente,
-            Cliente?.RazonSocialONombre);
+            Cliente?.RazonSocialONombre,
+            nube: _nube);
 
         var presupuesto = _presupuestoDialogService.MostrarRecuperarPresupuesto(viewModel);
         if (presupuesto is null)

@@ -33,6 +33,16 @@ internal static class Ayuda
                             hacer o se aplicó, 3 si se posterga (se reintenta) y 1 si falla.
               actualizar --revertir
                             Vuelve a la versión instalada anterior (emergencia local; no se registra en la base).
+              sincronizar   Actualiza la copia de la base en la nube con lo que cambió desde la última vez. Solo en la PC
+                            servidor. La ejecuta una tarea programada cada 5 minutos, que se registra con
+                            scripts\registrar-tarea-sincronizacion.ps1 como administrador.
+              sincronizar --completo
+                            Olvida lo ya subido y vuelve a subir todo.
+              generar-tokens-nube
+                            Crea la clave y los tokens de acceso a la nube (180 días) y los muestra una única vez.
+              cifrar-token-nube
+                            Pide el token de acceso a la nube y muestra el valor cifrado (DPAPI, solo válido en esta PC)
+                            para pegar en %ProgramData%\Retail\appsettings.local.json (Nube:TokenCifrado).
               version       Muestra la versión del producto. No usa la base: es la prueba de humo del binario nuevo.
               ayuda         Muestra este mensaje.
 

@@ -93,6 +93,16 @@ public class PresupuestoConfiguration : IEntityTypeConfiguration<Presupuesto>
         builder.Property(p => p.IdPresupuestoReemplazado)
             .HasColumnName("id_presupuesto_reemplazado");
 
+        // Pendiente de la nube del que se importó: el índice único impide importarlo dos veces, también entre terminales y
+        // aunque después se lo dé de baja.
+        builder.Property(p => p.IdOrigenNube)
+            .HasColumnName("id_origen_nube");
+
+        builder.HasIndex(p => p.IdOrigenNube)
+            .IsUnique()
+            .HasFilter("[id_origen_nube] IS NOT NULL")
+            .HasDatabaseName("UX_PRESUPUESTOS_id_origen_nube");
+
         builder.Property(p => p.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

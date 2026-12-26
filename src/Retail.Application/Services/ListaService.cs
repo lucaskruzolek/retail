@@ -72,14 +72,16 @@ public class ListaService : IListaService
                 dto.Nombre,
                 dto.IdUsuario,
                 dto.Renglones.Select(AListar),
-                dto.Descuento?.ADominio());
+                dto.Descuento?.ADominio(),
+                dto.IdOrigenNube);
 
             await _listaRepository.AddAsync(lista, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             idLista = lista.Id;
         }
-        catch (RestriccionDeUnicidadException ex)
+        // Si chocó el identificador de la nube, otra terminal ya importó esta lista: lo resuelve quien importa.
+        catch (RestriccionDeUnicidadException ex) when (!ex.CorrespondeAIndice("UX_LISTAS_ARTICULOS_id_origen_nube"))
         {
             // El índice único filtrado por nombre (L-10) es la garantía final, también frente a dos terminales.
             throw new DomainException($"Ya existe una lista llamada «{nombreNormalizado}».", ex);

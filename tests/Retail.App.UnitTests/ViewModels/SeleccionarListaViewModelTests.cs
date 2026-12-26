@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Retail.App.Helpers;
+using Retail.App.Services;
 using Retail.App.UnitTests.Helpers;
 using Retail.App.UnitTests.Snapshots;
 using Retail.App.ViewModels.Listas;
@@ -119,13 +120,52 @@ public class SeleccionarListaViewModelTests : IDisposable
             Arg.Any<CancellationToken>());
     }
 
-    private SeleccionarListaViewModel CrearViewModel()
+    [Fact]
+    public async Task CargarInicial_LlegaUnaListaDeLaNube_RecargaYConservaLaFilaElegida()
+    {
+        // Mientras se consulta la nube ya se ven las listas locales y el cajero elige otra fila.
+        SeleccionarListaViewModel? sut = null;
+        var nube = Substitute.For<ISincronizacionNube>();
+        nube.EstaConfigurada.Returns(true);
+        nube.SincronizarAsync(Arg.Any<bool>()).Returns(_ =>
+        {
+            sut!.Listas.Should().HaveCount(5);
+            sut.AvisoNube.Should().NotBeEmpty();
+            sut.ListaSeleccionada = sut.Listas[2];
+            return EstadoSincronizacionNubeEnum.ConNovedades;
+        });
+        sut = CrearViewModel(nube);
+
+        await sut.CargarInicialAsync();
+
+        await _listaService.Received(2).ListarAsync(Arg.Any<ConsultaListasDto>(), Arg.Any<CancellationToken>());
+        sut.ListaSeleccionada.Should().BeSameAs(sut.Listas[2]);
+        sut.AvisoNube.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CargarInicial_SinConexionConLaNube_MuestraLasLocalesYLoInforma()
+    {
+        var nube = Substitute.For<ISincronizacionNube>();
+        nube.EstaConfigurada.Returns(true);
+        nube.SincronizarAsync(Arg.Any<bool>()).Returns(EstadoSincronizacionNubeEnum.SinConexion);
+        var sut = CrearViewModel(nube);
+
+        await sut.CargarInicialAsync();
+
+        sut.Listas.Should().HaveCount(5);
+        sut.AvisoNube.Should().Contain("Sin conexión");
+        sut.TieneErrorCarga.Should().BeFalse();
+    }
+
+    private SeleccionarListaViewModel CrearViewModel(ISincronizacionNube? nube = null)
     {
         return new SeleccionarListaViewModel(
             _listaService,
             _acceso,
             NullLogger.Instance,
-            new RelojDePrueba(DatosDeMuestra.AhoraListas));
+            new RelojDePrueba(DatosDeMuestra.AhoraListas),
+            nube);
     }
 
     private void ResponderCon(IReadOnlyList<ListaResumenDto> listas)
