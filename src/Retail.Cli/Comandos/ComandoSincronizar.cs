@@ -64,7 +64,10 @@ internal sealed class ComandoSincronizar
         {
             var resultado = await _subida.SubirAsync(argumentos.Contains(OpcionCompleto), cancelacion.Token);
             Console.WriteLine($"Copia en la nube actualizada: {resultado.FilasSubidas:N0} filas subidas, {resultado.FilasBorradas:N0} quitadas.");
-            _logger.LogInformation("Copia en la nube: {Subidas} filas subidas, {Borradas} quitadas", resultado.FilasSubidas, resultado.FilasBorradas);
+            if (_logger.IsEnabled(LogLevel.Information))
+            {
+                _logger.LogInformation("Copia en la nube: {Subidas} filas subidas, {Borradas} quitadas", resultado.FilasSubidas, resultado.FilasBorradas);
+            }
 
             if (resultado.TablasConError.Count > 0)
             {
