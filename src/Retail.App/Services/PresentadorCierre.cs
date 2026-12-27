@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Retail.App.ViewModels.Sistema;
 using Retail.App.Views.Dialogs;
+using Retail.Application.DTOs.Actualizaciones;
 
 namespace Retail.App.Services;
 
@@ -22,6 +23,9 @@ public sealed class PresentadorCierre
 
     private static readonly TimeSpan PausaAntesDeAbrir = TimeSpan.FromSeconds(4);
 
+    /// <summary>Si falló hay un motivo que leer, pero Retail igual se abre solo: puede no haber nadie enfrente.</summary>
+    private static readonly TimeSpan PausaTrasUnFallo = TimeSpan.FromSeconds(30);
+
     private readonly CierreOrdenado _cierre;
     private readonly VigiaActualizacion _vigia;
     private readonly EsperaActualizacion _espera;
@@ -30,6 +34,7 @@ public sealed class PresentadorCierre
     private ProgresoSistemaWindow? _ventana;
     private DispatcherTimer? _temporizador;
     private bool _cerrando;
+    private bool _reabierta;
 
     public PresentadorCierre(
         CierreOrdenado cierre,
@@ -85,41 +90,40 @@ public sealed class PresentadorCierre
         // Sin el mutex, el agente ya puede cambiar la versión aunque este proceso siga vivo mostrando el progreso.
         _instancia.Dispose();
 
-        _progreso.Mostrar("Actualizando Retail…", "No apague esta PC.", puedeCerrarse: true);
+        _progreso.Mostrar("Actualizando Retail…", "Consultando el estado de la actualización.", puedeCerrarse: true);
         var esperando = true;
-        var avance = new Progress<string>(texto =>
+        var avance = new Progress<ProgresoActualizacionDto>(paso =>
         {
             // Un aviso puede llegar tarde, cuando la ventana ya muestra el resultado.
             if (esperando)
             {
-                _progreso.Detalle = $"{texto} No apague esta PC.";
+                _progreso.Porcentaje = paso.Porcentaje;
+                _progreso.Detalle = $"{paso.Detalle}. Puede minimizar esta ventana, pero no apague la PC.";
             }
         });
-        var actualizada = await Task.Run(() => _espera.EsperarAsync(avance));
+        var resultado = await Task.Run(() => _espera.EsperarAsync(avance));
         esperando = false;
 
         // Una pausa para que el usuario alcance a leer cómo terminó.
-        var titulo = actualizada ? "Retail está actualizado" : "No se pudo completar la actualización";
-        _progreso.Mostrar(
-            titulo,
-            actualizada ? "Abriendo Retail…" : "Abriendo Retail con la versión que ya tenía…",
-            puedeCerrarse: true);
-        await Task.Delay(PausaAntesDeAbrir);
-
-        try
+        if (resultado.Actualizada)
         {
-            Reabrir();
+            _progreso.Mostrar("Retail está actualizado", "Abriendo Retail…", puedeCerrarse: true);
+            _progreso.Porcentaje = 100;
+            await Task.Delay(PausaAntesDeAbrir);
         }
-        catch (Win32Exception)
+        else
         {
             _progreso.Mostrar(
-                titulo,
-                "Retail no se pudo abrir solo.",
+                "No se pudo completar la actualización",
+                $"{resultado.Motivo} Retail se abre con la versión que ya tenía.",
                 trabajando: false,
                 textoAccion: "Abrir Retail",
                 accion: Reabrir,
                 puedeCerrarse: true);
+            await Task.Delay(PausaTrasUnFallo);
         }
+
+        Reabrir();
     }
 
     private bool EmpezarCierre()
@@ -154,7 +158,8 @@ public sealed class PresentadorCierre
                     "Hay una actualización. Termine lo que está haciendo: lo que no guarde se pierde.",
                     trabajando: false,
                     textoAccion: "Cerrar ahora",
-                    accion: () => _ = CerrarYEsperarActualizacionAsync());
+                    accion: () => _ = CerrarYEsperarActualizacionAsync(),
+                    siempreVisible: true);
                 if (_ventana is null)
                 {
                     // Sin quitarle el foco al cajero, que puede estar terminando una venta.
@@ -214,14 +219,34 @@ public sealed class PresentadorCierre
         _ventana.Close();
     }
 
-    private static void Reabrir()
+    private void Reabrir()
     {
-        // La ruta pasa por el enlace "actual", así que arranca la versión que haya quedado activa.
-        if (Environment.ProcessPath is { } ejecutable)
+        if (_reabierta)
         {
-            Process.Start(new ProcessStartInfo(ejecutable, ArgumentoTrasActualizar) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+            return;
         }
 
+        try
+        {
+            // La ruta pasa por el enlace "actual", así que arranca la versión que haya quedado activa.
+            if (Environment.ProcessPath is { } ejecutable)
+            {
+                Process.Start(new ProcessStartInfo(ejecutable, ArgumentoTrasActualizar) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+            }
+        }
+        catch (Win32Exception)
+        {
+            _progreso.Mostrar(
+                "Retail no se pudo abrir solo",
+                "Ábralo con el botón o con su acceso directo.",
+                trabajando: false,
+                textoAccion: "Abrir Retail",
+                accion: Reabrir,
+                puedeCerrarse: true);
+            return;
+        }
+
+        _reabierta = true;
         System.Windows.Application.Current.Shutdown();
     }
 }

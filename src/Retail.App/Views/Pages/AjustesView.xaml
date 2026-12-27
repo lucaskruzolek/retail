@@ -966,7 +966,7 @@
                                 </StackPanel>
                             </Button>
                         </WrapPanel>
-                        <TextBlock Text="Se actualiza primero el servidor y después las terminales, solas. Las terminales reciben un aviso y, llegada la hora, Retail se cierra solo en todas: lo que no se haya guardado se pierde."
+                        <TextBlock Text="Actualizar ahora cierra Retail en el momento en todas las terminales. Actualizar esta noche les avisa antes y lo cierra a la hora elegida. En los dos casos, lo que no se haya guardado se pierde."
                                    Style="{StaticResource TextBlockCaption}"
                                    TextWrapping="Wrap" />
                     </StackPanel>

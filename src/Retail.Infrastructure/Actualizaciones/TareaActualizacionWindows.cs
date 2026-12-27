@@ -19,6 +19,10 @@ public sealed class TareaActualizacionWindows : ITareaActualizacion
     // TASK_STATE_RUNNING de la API del Programador de tareas.
     private const int EstadoCorriendo = 4;
 
+    // Los mismos valores que registrar-tarea-actualizacion.ps1: Usuarios (BU) lee e inicia la tarea (GRGX), no la cambia.
+    private const string PermisoUsuarios = "(A;;GRGX;;;BU)";
+    private const int PropietarioGrupoYDacl = 7;
+
     private readonly ILogger<TareaActualizacionWindows> _logger;
 
     public TareaActualizacionWindows(ILogger<TareaActualizacionWindows> logger)
@@ -56,6 +60,28 @@ public sealed class TareaActualizacionWindows : ITareaActualizacion
         {
             _logger.LogDebug(ex, "No se pudo consultar la tarea de actualización");
             return false;
+        }
+    }
+
+    public void PermitirInicioAUsuarios()
+    {
+        try
+        {
+            if (ObtenerTarea() is not { } tarea)
+            {
+                return;
+            }
+
+            string permisos = tarea.GetSecurityDescriptor(PropietarioGrupoYDacl);
+            if (!permisos.Contains(PermisoUsuarios, StringComparison.Ordinal))
+            {
+                tarea.SetSecurityDescriptor(permisos + PermisoUsuarios, 0);
+                _logger.LogInformation("Los usuarios de esta PC ahora pueden iniciar la tarea de actualización");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo dar a los usuarios permiso para iniciar la tarea de actualización");
         }
     }
 

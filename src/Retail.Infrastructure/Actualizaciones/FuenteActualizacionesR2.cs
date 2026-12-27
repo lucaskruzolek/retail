@@ -73,6 +73,7 @@ public sealed class FuenteActualizacionesR2 : IFuenteActualizaciones
     public async Task<DescargaPaqueteDto> DescargarPaqueteAsync(
         string rutaRelativa,
         string rutaDestino,
+        Func<long, Task>? alAvanzar = null,
         CancellationToken cancellationToken = default)
     {
         ValidarRutaRelativa(rutaRelativa);
@@ -83,7 +84,7 @@ public sealed class FuenteActualizacionesR2 : IFuenteActualizaciones
 
         try
         {
-            return await CopiarAArchivoAsync(rutaRelativa, rutaDestino, plazo.Token);
+            return await CopiarAArchivoAsync(rutaRelativa, rutaDestino, alAvanzar, plazo.Token);
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -126,7 +127,11 @@ public sealed class FuenteActualizacionesR2 : IFuenteActualizaciones
         }
     }
 
-    private async Task<DescargaPaqueteDto> CopiarAArchivoAsync(string rutaRelativa, string rutaDestino, CancellationToken cancellationToken)
+    private async Task<DescargaPaqueteDto> CopiarAArchivoAsync(
+        string rutaRelativa,
+        string rutaDestino,
+        Func<long, Task>? alAvanzar,
+        CancellationToken cancellationToken)
     {
         var carpeta = Path.GetDirectoryName(Path.GetFullPath(rutaDestino));
         if (!string.IsNullOrEmpty(carpeta))
@@ -164,6 +169,10 @@ public sealed class FuenteActualizacionesR2 : IFuenteActualizaciones
 
                 hash.AppendData(buffer, 0, leidos);
                 await destino.WriteAsync(buffer.AsMemory(0, leidos), cancellationToken);
+                if (alAvanzar is not null)
+                {
+                    await alAvanzar(total);
+                }
             }
         }
 

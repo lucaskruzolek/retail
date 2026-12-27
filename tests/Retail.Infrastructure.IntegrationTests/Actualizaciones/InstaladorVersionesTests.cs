@@ -54,6 +54,19 @@ public sealed class InstaladorVersionesTests : IDisposable
     }
 
     [Fact]
+    public void InformarProgreso_OtraInstanciaLoLee_YAlTerminarSeBorra()
+    {
+        var agente = new InstaladorVersiones(_raiz, NullLogger<InstaladorVersiones>.Instance);
+        var aplicacion = new InstaladorVersiones(_raiz, NullLogger<InstaladorVersiones>.Instance);
+
+        agente.InformarProgreso("42 % · Descargando");
+        aplicacion.LeerProgreso().Should().Be("42 % · Descargando");
+
+        agente.InformarProgreso(null);
+        aplicacion.LeerProgreso().Should().BeNull();
+    }
+
+    [Fact]
     public void DeducirRaiz_CorriendoDesdeActual_DevuelveElPadre()
     {
         InstaladorVersiones.DeducirRaiz(null, @"C:\Retail POS\actual\").Should().Be(@"C:\Retail POS");

@@ -1,3 +1,5 @@
+using Retail.Domain.Entities;
+
 namespace Retail.Application.Services;
 
 /// <summary>
@@ -6,11 +8,8 @@ namespace Retail.Application.Services;
 /// </summary>
 public static class ParametrosActualizacion
 {
-    /// <summary>"Actualizar ahora" con otras terminales trabajando: tiempo para que reciban el aviso y terminen la venta.</summary>
+    /// <summary>Aviso que da el servidor si estuvo apagado a la hora programada y encuentra gente trabajando.</summary>
     public static readonly TimeSpan MargenConTerminales = TimeSpan.FromMinutes(5);
-
-    /// <summary>"Actualizar ahora" sin otras terminales: solo queda quien aprobó.</summary>
-    public static readonly TimeSpan MargenSinTerminales = TimeSpan.FromMinutes(1);
 
     /// <summary>Duración de la cuenta regresiva que muestra cada terminal antes de cerrarse sola.</summary>
     public static readonly TimeSpan CuentaRegresiva = TimeSpan.FromSeconds(60);
@@ -38,4 +37,16 @@ public static class ParametrosActualizacion
     /// terminales no quedan bloqueadas ni se cierran para siempre.
     /// </summary>
     public static readonly TimeSpan VigenciaDelAviso = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Lo que se espera a que el servidor empiece tras "Actualizar ahora": un ciclo de su tarea (5 minutos) y un margen. Si no
+    /// informó ningún avance, no está trabajando y las terminales vuelven a abrir.
+    /// </summary>
+    public static readonly TimeSpan EsperaDeInicio = TimeSpan.FromMinutes(6);
+
+    /// <summary>Cuánto vale un aviso de actualización según si el servidor ya empezó a aplicarla.</summary>
+    public static TimeSpan VigenciaPara(string? motivo) =>
+        RegistroActualizacion.EsMotivoEnCurso(motivo) && RegistroActualizacion.ObtenerProgreso(motivo) is null
+            ? EsperaDeInicio
+            : VigenciaDelAviso;
 }

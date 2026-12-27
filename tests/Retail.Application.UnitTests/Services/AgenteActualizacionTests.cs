@@ -24,6 +24,7 @@ public class AgenteActualizacionTests
     private static readonly JsonSerializerOptions OpcionesJson = new(JsonSerializerDefaults.Web);
 
     private const string Migracion = "20261128153000_AgregarCondicionIva";
+    private const string MotivoEnCurso = "Aplicando la actualización a la versión 1.3.0";
     private const string RutaZip = @"C:\Retail POS\descargas\1.3.0.zip";
     private static readonly DateTimeOffset Ahora = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
     private static readonly VersionProducto V110 = VersionProducto.Parse("1.1.0");
@@ -51,7 +52,7 @@ public class AgenteActualizacionTests
         _instalador.ObtenerVersionAnterior().Returns(V110);
         _instalador.ObtenerRutaDescarga(Arg.Any<VersionProducto>()).Returns(RutaZip);
         _instalador.EjecutarCliAsync(Arg.Any<VersionProducto>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(0);
-        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Func<long, Task>?>(), Arg.Any<CancellationToken>())
             .Returns(new DescargaPaqueteDto(Sha, 1000));
         _sesiones.ContarSesionesVigentesExceptoAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(0);
         _sesiones.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>())
@@ -128,6 +129,27 @@ public class AgenteActualizacionTests
         return registro;
     }
 
+    /// <summary>Un Gerente eligió "Actualizar ahora" hace <paramref name="antiguedad"/>.</summary>
+    private void AvisoInmediato(TimeSpan antiguedad = default) =>
+        _sesiones.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>()).Returns(new EstadoMantenimientoDto
+        {
+            AhoraServidorUtc = Ahora.UtcDateTime,
+            ProgramadoParaUtc = Ahora.UtcDateTime - antiguedad,
+            Motivo = MotivoEnCurso
+        });
+
+    private void LaDescargaInforma(params long[] bytes) =>
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Func<long, Task>?>(), Arg.Any<CancellationToken>())
+            .Returns(async ci =>
+            {
+                foreach (var cantidad in bytes)
+                {
+                    await ci.Arg<Func<long, Task>>()(cantidad);
+                }
+
+                return new DescargaPaqueteDto(Sha, 1000);
+            });
+
     private void FallaElCli(VersionProducto version, string argumentos) =>
         _instalador.EjecutarCliAsync(version, argumentos, Arg.Any<CancellationToken>()).Returns(1);
 
@@ -189,7 +211,7 @@ public class AgenteActualizacionTests
         var resultado = await CrearSut().EjecutarAsync();
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.SinNovedades);
-        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default);
+        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default, default);
         _instalador.DidNotReceiveWithAnyArgs().Activar(default!);
     }
 
@@ -229,7 +251,7 @@ public class AgenteActualizacionTests
 
         resultado.Resultado.Should().Be(ResultadoActualizacion.Postergada);
         _historial.Should().ContainSingle();
-        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default);
+        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default, default);
     }
 
     [Fact]
@@ -254,14 +276,14 @@ public class AgenteActualizacionTests
 
         await CrearSut().EjecutarAsync();
 
-        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default);
+        await _fuente.DidNotReceiveWithAnyArgs().DescargarPaqueteAsync(default!, default!, default, default);
     }
 
     [Fact]
     public async Task EjecutarAsync_ServidorProgramadaAFuturoSinRed_PostergaSinRegistrarFallo()
     {
         var registro = AgregarAprobada(Ahora.UtcDateTime.AddHours(6));
-        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Func<long, Task>?>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("sin conexión"));
 
         var resultado = await CrearSut().EjecutarAsync();
@@ -313,7 +335,7 @@ public class AgenteActualizacionTests
         _reloj.GetUtcNow().Should().Be(Ahora + ParametrosActualizacion.GraciaCierreForzado);
         Received.InOrder(() =>
         {
-            _sesiones.ProgramarMantenimientoAsync(0, "Aplicando la actualización a la versión 1.3.0", 1, Arg.Any<CancellationToken>());
+            _sesiones.ProgramarMantenimientoAsync(0, $"{MotivoEnCurso} · 75 % · Cerrando las sesiones que quedan", 1, Arg.Any<CancellationToken>());
             _sesiones.CerrarTodasAsync(Arg.Any<CancellationToken>());
             _instalador.EjecutarCliAsync(V130, "migrar", Arg.Any<CancellationToken>());
         });
@@ -344,6 +366,84 @@ public class AgenteActualizacionTests
             5, "Actualización a la versión 1.3.0", 1, Arg.Any<CancellationToken>());
         _reloj.GetUtcNow().Should().Be(
             Ahora + ParametrosActualizacion.MargenConTerminales + ParametrosActualizacion.GraciaCierreForzado);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorConActualizarAhora_InformaCadaPasoEnElAviso()
+    {
+        AgregarAprobada();
+        AvisoInmediato();
+        LaDescargaInforma(500, 501, 1000);
+        var informados = new List<string>();
+        await _sesiones.ProgramarMantenimientoAsync(0, Arg.Do<string>(informados.Add), 1, Arg.Any<CancellationToken>());
+        informados.Clear();
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        informados.Should().OnlyContain(m => m.StartsWith(MotivoEnCurso + " · "));
+        informados.Select(m => ProgresoActualizacionDto.Interpretar(m[(MotivoEnCurso.Length + 3)..])!.Porcentaje)
+            .Should().Equal(0, 0, 30, 60, 60, 65, 70, 75, 80, 90);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorConActualizarAhoraYSesionesAbiertas_NoVuelveAAvisarYCierraVencidaLaGracia()
+    {
+        AgregarAprobada();
+        AvisoInmediato();
+        SesionesAbiertas(() => 1);
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        _reloj.GetUtcNow().Should().Be(Ahora + ParametrosActualizacion.GraciaCierreForzado);
+        await _sesiones.DidNotReceive().ProgramarMantenimientoAsync(
+            Arg.Is<int>(m => m > 0), Arg.Any<string?>(), Arg.Any<int?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorQueTomaTardeUnActualizarAhora_AvisaAntesDeCerrarALosQueVolvieronAEntrar()
+    {
+        AgregarAprobada(Ahora.UtcDateTime.AddMinutes(-20));
+        AvisoInmediato(TimeSpan.FromMinutes(20));
+        SesionesAbiertas(() => 1);
+
+        await CrearSut().EjecutarAsync();
+
+        await _sesiones.Received(1).ProgramarMantenimientoAsync(
+            5, "Actualización a la versión 1.3.0", 1, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_ServidorNoPuedeInformarElProgreso_ActualizaIgual()
+    {
+        AgregarAprobada();
+        AvisoInmediato();
+        _sesiones.ProgramarMantenimientoAsync(
+                Arg.Any<int>(), Arg.Is<string?>(m => m != null && !m.Contains("75 %")), Arg.Any<int?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("Sin conexión"));
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+    }
+
+    [Fact]
+    public async Task EjecutarAsync_Terminal_InformaSuProgresoYLoBorraAlTerminar()
+    {
+        EsServidor(false);
+        LaDescargaInforma(500);
+
+        var resultado = await CrearSut().EjecutarAsync();
+
+        resultado.Resultado.Should().Be(ResultadoActualizacion.Aplicada);
+        Received.InOrder(() =>
+        {
+            _instalador.InformarProgreso(Arg.Is<string>(t => t.StartsWith("30 % · Descargando")));
+            _instalador.InformarProgreso("90 % · Activando la versión nueva");
+            _instalador.InformarProgreso(null);
+        });
+        await _sesiones.DidNotReceiveWithAnyArgs().ProgramarMantenimientoAsync(default, default, default, default);
     }
 
     [Fact]
@@ -386,7 +486,7 @@ public class AgenteActualizacionTests
     public async Task EjecutarAsync_ServidorConPaqueteAlterado_FallaYRegistraElFallo(bool alteraElHash)
     {
         var registro = AgregarAprobada();
-        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Func<long, Task>?>(), Arg.Any<CancellationToken>())
             .Returns(alteraElHash ? new DescargaPaqueteDto(new string('b', 64), 1000) : new DescargaPaqueteDto(Sha, 999));
 
         var resultado = await CrearSut().EjecutarAsync();
@@ -401,7 +501,7 @@ public class AgenteActualizacionTests
     public async Task EjecutarAsync_ServidorHashEnMayusculas_LoAcepta()
     {
         AgregarAprobada();
-        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Func<long, Task>?>(), Arg.Any<CancellationToken>())
             .Returns(new DescargaPaqueteDto(Sha.ToUpperInvariant(), 1000));
 
         var resultado = await CrearSut().EjecutarAsync();
@@ -659,7 +759,7 @@ public class AgenteActualizacionTests
     public async Task EjecutarAsync_TerminalConPaqueteAlterado_Falla()
     {
         EsServidor(false);
-        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _fuente.DescargarPaqueteAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Func<long, Task>?>(), Arg.Any<CancellationToken>())
             .Returns(new DescargaPaqueteDto(new string('b', 64), 1000));
 
         var resultado = await CrearSut().EjecutarAsync();

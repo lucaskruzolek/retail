@@ -1971,6 +1971,7 @@ public class AppSmokeTests
         Exception? xamlException = null;
         var viewModel = new Retail.App.ViewModels.Sistema.ProgresoSistemaViewModel();
         viewModel.Mostrar("Cerrando Retail…", "Guardando y cerrando la sesión.", trabajando, trabajando ? null : "Abrir Retail");
+        viewModel.Porcentaje = trabajando ? 42 : null;
 
         // Act
         WpfTestHelper.Run(() =>

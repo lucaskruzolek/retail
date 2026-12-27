@@ -6,6 +6,7 @@ using Retail.App.Services;
 using Retail.Application.DTOs.Actualizaciones;
 using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Enums;
 using Xunit;
 
 namespace Retail.App.UnitTests.Services;
@@ -15,7 +16,7 @@ namespace Retail.App.UnitTests.Services;
 /// </summary>
 public class EsperaActualizacionTests
 {
-    private static readonly AvanceActualizacionDto ServidorTrabajando = new(true, true, false);
+    private static readonly AvanceActualizacionDto ServidorTrabajando = new(true, true, false, new ProgresoActualizacionDto(42, "Descargando"));
     private static readonly AvanceActualizacionDto FaltaEstaPc = new(false, false, false);
     private static readonly AvanceActualizacionDto Lista = new(false, false, true);
 
@@ -40,9 +41,9 @@ public class EsperaActualizacionTests
         _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>())
             .Returns(ServidorTrabajando, ServidorTrabajando, FaltaEstaPc, Lista);
 
-        var actualizada = await Crear().EsperarAsync(null);
+        var resultado = await Crear().EsperarAsync(null);
 
-        actualizada.Should().BeTrue();
+        resultado.Actualizada.Should().BeTrue();
         _tarea.Received(1).Solicitar();
     }
 
@@ -52,7 +53,7 @@ public class EsperaActualizacionTests
         _tarea.EstaEnEjecucion().Returns(true);
         _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>()).Returns(FaltaEstaPc, Lista);
 
-        (await Crear().EsperarAsync(null)).Should().BeTrue();
+        (await Crear().EsperarAsync(null)).Actualizada.Should().BeTrue();
 
         _tarea.DidNotReceive().Solicitar();
     }
@@ -62,7 +63,7 @@ public class EsperaActualizacionTests
     {
         _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>()).Returns(FaltaEstaPc);
 
-        (await Crear().EsperarAsync(null)).Should().BeFalse();
+        (await Crear().EsperarAsync(null)).Actualizada.Should().BeFalse();
     }
 
     [Fact]
@@ -71,7 +72,7 @@ public class EsperaActualizacionTests
         _tarea.Solicitar().Returns(true);
         _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>()).Returns(FaltaEstaPc);
 
-        (await Crear().EsperarAsync(null)).Should().BeFalse();
+        (await Crear().EsperarAsync(null)).Actualizada.Should().BeFalse();
 
         _tarea.Received(2).Solicitar();
     }
@@ -80,11 +81,46 @@ public class EsperaActualizacionTests
     public async Task EsperarAsync_ElServidorFallaYVuelveAtras_DejaDeEsperarSinPedirLaTarea()
     {
         _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>())
-            .Returns(ServidorTrabajando, FaltaEstaPc with { UltimaFallida = true });
+            .Returns(
+                ServidorTrabajando,
+                FaltaEstaPc with { UltimoEstado = EstadoActualizacionEnum.Fallida, UltimoDetalle = "No se pudo migrar." });
 
-        (await Crear().EsperarAsync(null)).Should().BeFalse();
+        (await Crear().EsperarAsync(null)).Should().Be(new ResultadoEspera(false, "No se pudo migrar."));
 
         _tarea.DidNotReceive().Solicitar();
+    }
+
+    [Fact]
+    public async Task EsperarAsync_ElServidorNuncaEmpieza_InsisteYExplicaQueHacer()
+    {
+        var sinEmpezar = ServidorTrabajando with { Progreso = null };
+        _tarea.Solicitar().Returns(true);
+        _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>())
+            .Returns(sinEmpezar, FaltaEstaPc with { UltimoEstado = EstadoActualizacionEnum.Aprobada });
+
+        var resultado = await Crear().EsperarAsync(null);
+
+        resultado.Should().Be(new ResultadoEspera(false, EsperaActualizacion.MotivoServidorNoEmpezo));
+        _tarea.Received(1).Solicitar();
+    }
+
+    [Fact]
+    public async Task EsperarAsync_ElServidorTrabajaYDespuesEstaPc_InformaElAvanceDeCadaUno()
+    {
+        _tarea.EstaEnEjecucion().Returns(true);
+        _servicio.ObtenerAvanceAsync(Arg.Any<CancellationToken>()).Returns(
+            ServidorTrabajando,
+            FaltaEstaPc with { Progreso = new ProgresoActualizacionDto(90, "Activando") },
+            Lista);
+        var progreso = Substitute.For<IProgress<ProgresoActualizacionDto>>();
+
+        await Crear().EsperarAsync(progreso);
+
+        Received.InOrder(() =>
+        {
+            progreso.Report(new ProgresoActualizacionDto(42, "Descargando"));
+            progreso.Report(new ProgresoActualizacionDto(90, "Activando"));
+        });
     }
 
     [Fact]
@@ -94,7 +130,7 @@ public class EsperaActualizacionTests
             _ => throw new InvalidOperationException("Sin conexión"),
             _ => Lista);
 
-        (await Crear().EsperarAsync(null)).Should().BeTrue();
+        (await Crear().EsperarAsync(null)).Actualizada.Should().BeTrue();
     }
 
     [Fact]

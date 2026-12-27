@@ -179,4 +179,26 @@ public class RegistroActualizacionTests
         fallar.Should().Throw<TransicionActualizacionInvalidaException>();
         cancelar.Should().Throw<TransicionActualizacionInvalidaException>();
     }
+
+    [Theory]
+    [InlineData("Actualización a la versión 1.3.0", true)]
+    [InlineData("Aplicando la actualización a la versión 1.3.0", true)]
+    [InlineData("Aplicando la actualización a la versión 1.3.0 · 42 % · Descargando", true)]
+    [InlineData("Aplicando la actualización a la versión 1.3.01", false)]
+    [InlineData("Restauración de la base de datos", false)]
+    [InlineData(null, false)]
+    public void EsMotivoDe_SegunElAviso_ReconoceTodosLosPasosDeEsaVersion(string? motivo, bool esperado)
+    {
+        RegistroActualizacion.EsMotivoDe(VersionProducto.Parse("1.3.0"), motivo).Should().Be(esperado);
+    }
+
+    [Theory]
+    [InlineData("Aplicando la actualización a la versión 1.3.0 · 42 % · Descargando", "42 % · Descargando")]
+    [InlineData("Aplicando la actualización a la versión 1.3.0", null)]
+    [InlineData("Actualización a la versión 1.3.0", null)]
+    [InlineData(null, null)]
+    public void ObtenerProgreso_SoloConElServidorTrabajando_DevuelveElAvance(string? motivo, string? esperado)
+    {
+        RegistroActualizacion.ObtenerProgreso(motivo).Should().Be(esperado);
+    }
 }

@@ -21,6 +21,22 @@ public partial class ProgresoSistemaViewModel : ObservableObject
     [ObservableProperty]
     private bool _trabajando;
 
+    /// <summary>Avance de 0 a 100; <c>null</c> mientras no se puede medir.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoPorcentaje))]
+    [NotifyPropertyChangedFor(nameof(TienePorcentaje))]
+    private int? _porcentaje;
+
+    public bool TienePorcentaje => Porcentaje is not null;
+
+    public string? TextoPorcentaje => Porcentaje is { } porcentaje ? $"{porcentaje} %" : null;
+
+    /// <summary>
+    /// Queda por encima de las demás ventanas. Solo la cuenta regresiva: mientras actualiza, la PC se puede seguir usando.
+    /// </summary>
+    [ObservableProperty]
+    private bool _siempreVisible;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TieneAccion))]
     private string? _textoAccion;
@@ -36,7 +52,8 @@ public partial class ProgresoSistemaViewModel : ObservableObject
         bool trabajando = true,
         string? textoAccion = null,
         Action? accion = null,
-        bool puedeCerrarse = false)
+        bool puedeCerrarse = false,
+        bool siempreVisible = false)
     {
         _accion = accion;
         PuedeCerrarse = puedeCerrarse;
@@ -44,6 +61,8 @@ public partial class ProgresoSistemaViewModel : ObservableObject
         Detalle = detalle;
         Trabajando = trabajando;
         TextoAccion = textoAccion;
+        Porcentaje = null;
+        SiempreVisible = siempreVisible;
     }
 
     [RelayCommand]

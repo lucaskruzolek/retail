@@ -657,7 +657,27 @@ public class DialogosSnapshotTests
             }
 
             var nombre = trabajando ? "/ProgresoSistemaWindow-Cerrando" : "/ProgresoSistemaWindow-Actualizado";
-            return SnapshotRenderer.Guardar(new ProgresoSistemaWindow(viewModel), 420, 200, carpeta + nombre);
+            return SnapshotRenderer.Guardar(new ProgresoSistemaWindow(viewModel), 460, 200, carpeta + nombre);
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void ProgresoSistemaWindow_Actualizando_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = new Retail.App.ViewModels.Sistema.ProgresoSistemaViewModel();
+            viewModel.Mostrar(
+                "Actualizando Retail…",
+                "Descargando la versión nueva (126 de 180 MB). Puede minimizar esta ventana, pero no apague la PC.",
+                puedeCerrarse: true);
+            viewModel.Porcentaje = 42;
+
+            return SnapshotRenderer.Guardar(new ProgresoSistemaWindow(viewModel), 460, 240, carpeta + "/ProgresoSistemaWindow-Actualizando");
         });
 
         VerificarCaptura(ruta, error);

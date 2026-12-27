@@ -170,6 +170,7 @@ public class ActualizacionesViewModelTests
             true,
             Arg.Any<CancellationToken>());
         _dialogos.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+        _dialogos.DidNotReceive().CerrarParaActualizar();
     }
 
     [Fact]
@@ -204,13 +205,31 @@ public class ActualizacionesViewModelTests
         // Assert
         _dialogos.Received(1).Confirmar(
             "Actualizar ahora",
-            Arg.Is<string>(m => m.Contains("se cierra solo en todas las terminales") && m.Contains("se pierden")));
+            Arg.Is<string>(m => m.Contains("se cierra ahora mismo en todas las terminales") && m.Contains("se pierden")));
         await _servicio.Received(1).AprobarAsync(
             IdGerente,
             "1.4.0",
             null,
             true,
             Arg.Any<CancellationToken>());
+        _dialogos.Received(1).CerrarParaActualizar();
+    }
+
+    [Fact]
+    public async Task ActualizarAhora_ElServicioRechaza_MuestraElErrorYNoCierraRetail()
+    {
+        // Arrange
+        _servicio.AprobarAsync(Arg.Any<int>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new DomainException("No se pudo iniciar la tarea."));
+        var viewModel = CrearViewModel();
+        await viewModel.CargarAsync();
+
+        // Act
+        await viewModel.ActualizarAhoraCommand.ExecuteAsync(null);
+
+        // Assert
+        _dialogos.Received(1).MostrarError(Arg.Any<string>(), "No se pudo iniciar la tarea.");
+        _dialogos.DidNotReceive().CerrarParaActualizar();
     }
 
     [Fact]

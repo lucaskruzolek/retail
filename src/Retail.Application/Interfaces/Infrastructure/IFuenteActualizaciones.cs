@@ -17,5 +17,6 @@ public interface IFuenteActualizaciones
     /// Descarga el paquete a <paramref name="rutaDestino"/> y devuelve su SHA-256 y tamaño reales, para que quien llama
     /// los compare con el manifiesto firmado.
     /// </summary>
-    Task<DescargaPaqueteDto> DescargarPaqueteAsync(string rutaRelativa, string rutaDestino, CancellationToken cancellationToken = default);
+    /// <param name="alAvanzar">Recibe los bytes descargados hasta el momento. La descarga la espera antes de seguir.</param>
+    Task<DescargaPaqueteDto> DescargarPaqueteAsync(string rutaRelativa, string rutaDestino, Func<long, Task>? alAvanzar = null, CancellationToken cancellationToken = default);
 }
