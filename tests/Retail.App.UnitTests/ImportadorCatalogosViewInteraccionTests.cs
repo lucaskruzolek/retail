@@ -18,7 +18,7 @@ namespace Retail.App.UnitTests;
 
 /// <summary>
 /// Doble clic real en la grilla del catálogo. La vista marca como manejado el clic para que la fila no se seleccione,
-/// así que se reproduce la cadena completa del clic y no solo el evento MouseDoubleClick.
+/// así que se reproduce la cadena completa del clic y no solo el evento de doble clic.
 /// </summary>
 public class ImportadorCatalogosViewInteraccionTests
 {
@@ -71,7 +71,10 @@ public class ImportadorCatalogosViewInteraccionTests
         };
     }
 
-    /// <summary>Lo que hace WPF con el segundo clic: el mismo evento baja (Preview) y después sube.</summary>
+    /// <summary>
+    /// Lo que hace WPF con el segundo clic: baja el Preview y solo si nadie lo marcó como atendido sube el MouseDown
+    /// (<c>MouseDevice.PostProcessInput</c>).
+    /// </summary>
     private static void SegundoClic(UIElement origen)
     {
         var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left);
@@ -82,8 +85,11 @@ public class ImportadorCatalogosViewInteraccionTests
 
         args.RoutedEvent = Mouse.PreviewMouseDownEvent;
         origen.RaiseEvent(args);
-        args.RoutedEvent = Mouse.MouseDownEvent;
-        origen.RaiseEvent(args);
+        if (!args.Handled)
+        {
+            args.RoutedEvent = Mouse.MouseDownEvent;
+            origen.RaiseEvent(args);
+        }
     }
 
     private static int Ediciones(Escenario e, int id)

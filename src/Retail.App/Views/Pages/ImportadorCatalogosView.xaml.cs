@@ -44,7 +44,7 @@ public partial class ImportadorCatalogosView : UserControl
     /// Doble clic en una fila abre la edición de ese ítem, igual que en Artículos: se engancha a la fila (el encabezado y
     /// el área vacía no lo disparan) y se ignora sobre la casilla y los botones de la fila.
     /// </summary>
-    private void Fila_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private void Fila_PreviewMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left
             || sender is not DataGridRow fila

@@ -270,7 +270,8 @@
                     <DataGrid.RowStyle>
                         <Style TargetType="DataGridRow" BasedOn="{StaticResource DataGridRowListadoStyle}">
                             <EventSetter Event="PreviewMouseLeftButtonDown" Handler="DataGridRow_PreviewMouseLeftButtonDown" />
-                            <EventSetter Event="MouseDoubleClick" Handler="Fila_MouseDoubleClick" />
+                            <!-- Preview: el clic se marca como atendido arriba, y entonces WPF nunca levanta MouseDoubleClick -->
+                            <EventSetter Event="PreviewMouseDoubleClick" Handler="Fila_PreviewMouseDoubleClick" />
                         </Style>
                     </DataGrid.RowStyle>
                     <DataGrid.Columns>
