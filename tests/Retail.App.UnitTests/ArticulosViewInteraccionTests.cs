@@ -341,15 +341,14 @@ public class ArticulosViewInteraccionTests
     }
 
     [Fact]
-    public void AccionesMasivas_EliminarALaVistaYMenuMas_ConectaLasDisponiblesYDeshabilitaLasQueNoTienenLogica()
+    public void AccionesMasivas_EliminarALaVistaYMenuMas_ConectaTodasSusAcciones()
     {
         string[] opciones = [];
-        string[] deshabilitadas = [];
         bool comandosEnlazados = false;
         string? textoConInactivos = null;
         string[] iconos = [];
         bool pesoNormal = false;
-        bool eliminarDeshabilitado = false;
+        bool eliminarEnlazado = false;
 
         WpfTestHelper.Run(() =>
         {
@@ -361,7 +360,6 @@ public class ArticulosViewInteraccionTests
             opciones = items.Select(i => (string)i.Header).ToArray();
             iconos = items.Select(i => ((MahApps.Metro.IconPacks.PackIconBoxIcons)i.Icon).Kind.ToString()).ToArray();
             pesoNormal = items.All(i => i.FontWeight == FontWeights.Normal);
-            eliminarDeshabilitado = botones.Single(b => b.ToolTip is string t && t.Contains("dar de baja")).IsEnabled == false;
 
             // Al abrirse, el menú toma el ViewModel del botón: se simula sin abrir un Popup real
             mas.ContextMenu.PlacementTarget = mas;
@@ -369,20 +367,21 @@ public class ArticulosViewInteraccionTests
             var vm = e.Vista.ViewModel;
             comandosEnlazados = ReferenceEquals(items[0].Command, vm.SilenciarAvisoStockSeleccionadosCommand)
                 && ReferenceEquals(items[1].Command, vm.ActivarAvisoStockSeleccionadosCommand)
-                && ReferenceEquals(items[2].Command, vm.AlternarActivoSeleccionadosCommand);
-            deshabilitadas = items.Where(i => !i.IsEnabled).Select(i => (string)i.Header).ToArray();
+                && ReferenceEquals(items[2].Command, vm.AlternarActivoSeleccionadosCommand)
+                && ReferenceEquals(items[3].Command, vm.CambiarRubroSeleccionadosCommand)
+                && ReferenceEquals(items[4].Command, vm.CambiarCategoriaSeleccionadosCommand);
+            eliminarEnlazado = botones.Any(b => ReferenceEquals(b.Command, vm.EliminarSeleccionadosCommand));
 
             vm.VerInactivos = true;
             textoConInactivos = items[2].Header as string;
         });
 
-        opciones.Should().Equal("No avisar stock bajo", "Avisar stock bajo", "Marcar como inactivos", "Cambiar rubro", "Cambiar categoría");
+        opciones.Should().Equal("No avisar stock bajo", "Avisar stock bajo", "Marcar como inactivos", "Cambiar rubro...", "Cambiar categoría...");
         comandosEnlazados.Should().BeTrue("el menú no está en el árbol visual: si el DataContext fallara, no harían nada en silencio");
-        deshabilitadas.Should().Equal("Cambiar rubro", "Cambiar categoría");
         textoConInactivos.Should().Be("Reactivar", "con los inactivos a la vista la acción es la inversa");
         iconos.Should().Equal("RegularBellSlash", "RegularBell", "RegularArchive", "RegularBookmarks", "RegularTag");
         pesoNormal.Should().BeTrue("los textos del desplegable van sin negrita");
-        eliminarDeshabilitado.Should().BeTrue("\"Eliminar seleccionados\" queda a la vista, sin lógica todavía");
+        eliminarEnlazado.Should().BeTrue("\"Eliminar\" queda a la vista y da de baja la selección");
     }
 
     [Fact]
