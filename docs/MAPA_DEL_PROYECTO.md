@@ -326,6 +326,7 @@ Para preservar el presupuesto de contexto, consulta directamente el archivo modu
 * **Aduana de Recursos XAML (Auditoría):** [`scripts/audit-xaml.ps1`](file:///c:/Users/lucas/Proyectos/retail/scripts/audit-xaml.ps1)
 * **Base en la Nube (Supabase):** [`supabase/migrations/`](file:///c:/Users/lucas/Proyectos/retail/supabase/migrations/): copia, permisos, búsquedas, pendientes y reportes.
 * **Pruebas de la Base en la Nube:** [`permisos_y_reportes.sql`](file:///c:/Users/lucas/Proyectos/retail/supabase/tests/permisos_y_reportes.sql), sin dejar datos.
+* **CI de Supabase:** [`supabase.yml`](file:///c:/Users/lucas/Proyectos/retail/.github/workflows/supabase.yml): prueba las migraciones en un PostgreSQL vacío.
 * **Sincronización con la Nube:** [`SINCRONIZACION_NUBE.md`](file:///c:/Users/lucas/Proyectos/retail/docs/SINCRONIZACION_NUBE.md): configuración, tokens y uso por agentes.
 * **Importación desde la Nube:** [`ImportacionNubeService`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.Application/Services/ImportacionNubeService.cs): crea listas y presupuestos pendientes.
 * **Adaptadores de la Nube:** [`Nube/`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.Infrastructure/Nube/): subida de la copia, bandeja de pendientes, cliente HTTP y tokens.

@@ -42,6 +42,7 @@ graph TD
 ### 1. Runner Obligatorio `windows-latest`
 * **Directiva:** Todo workflow de GitHub Actions (`ci.yml` y `release.yml`) debe ejecutarse con `runs-on: windows-latest`.
 * **Fundamento:** [`Retail.App`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.App/Retail.App.csproj) utiliza WPF (`<UseWPF>true</UseWPF>` y target `net8.0-windows`). Un runner Linux (`ubuntu-latest`) carece de las APIs nativas de Windows Presentation Foundation y fallará la compilación.
+* **Excepción:** `supabase.yml` corre en `ubuntu-latest`: solo ejecuta SQL y usa un contenedor de PostgreSQL, que los runners de Windows no admiten.
 
 ### 2. Cero Tolerancia a Advertencias (`TreatWarningsAsErrors`)
 * **Directiva:** [`Directory.Build.props`](file:///c:/Users/lucas/Proyectos/retail/Directory.Build.props) impone `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` y `<Nullable>enable</Nullable>`.
@@ -132,6 +133,9 @@ El sidecar fiscal ([`src/Retail.Sidecar/`](file:///c:/Users/lucas/Proyectos/reta
 > **Por qué así:** la instalación de SQL Server Express (2–3 min) no depende de la compilación y ahora corre en paralelo con ella. La caché de NuGet evita descargar los paquetes en cada ejecución. Las pruebas ya no usan `--verbosity normal`, que listaba una línea por prueba (1,5 MB de log): la consola muestra solo los fallos, el resumen queda en la página de la ejecución y los `.trx` se adjuntan como artefacto.
 
 > **Sin compuerta de formato:** `dotnet format --verify-no-changes` se quitó del CI. Sus verificaciones `style` y `analyzers` ya las hace `dotnet build` (`EnforceCodeStyleInBuild` + `TreatWarningsAsErrors`), y la de espaciado no justificaba una segunda compilación de 80–120 s. Antes del commit, `dotnet format whitespace Retail.sln` deja el espaciado conforme a `.editorconfig` (Ley 7).
+
+### 1.1 Migraciones de Supabase: `.github/workflows/supabase.yml`
+En cada PR que toca `supabase/`, aplica todas las migraciones sobre un PostgreSQL 17 vacío y corre `supabase/tests/permisos_y_reportes.sql`. No usa secretos ni se conecta al proyecto real; la aplicación en `main` la hace la integración de Supabase con GitHub (ver [`SINCRONIZACION_NUBE.md`](SINCRONIZACION_NUBE.md)).
 
 ### 2. Workflow de CD y Publicación: `.github/workflows/release.yml`
 * **Ubicación:** [`.github/workflows/release.yml`](file:///c:/Users/lucas/Proyectos/retail/.github/workflows/release.yml)
