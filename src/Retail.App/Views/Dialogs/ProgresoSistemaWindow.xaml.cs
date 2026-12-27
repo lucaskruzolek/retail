@@ -5,7 +5,7 @@ using Wpf.Ui.Controls;
 namespace Retail.App.Views.Dialogs;
 
 /// <summary>
-/// Ventana chica, siempre visible, que muestra el cierre de Retail, la cuenta regresiva y el avance de la actualización.
+/// Ventana chica, que se puede minimizar y muestra el cierre de Retail, la cuenta regresiva y el avance de la actualización.
 /// </summary>
 public partial class ProgresoSistemaWindow : FluentWindow
 {

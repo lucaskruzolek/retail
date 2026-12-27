@@ -113,10 +113,16 @@ public sealed class FuenteActualizacionesR2Tests : IDisposable
             });
         }));
         var destino = Path.Combine(_carpeta, "descargas", "paquete.zip");
+        var avances = new List<long>();
 
-        var descarga = await fuente.DescargarPaqueteAsync("paquetes/1.3.0/Retail-POS-win-x64.zip", destino);
+        var descarga = await fuente.DescargarPaqueteAsync("paquetes/1.3.0/Retail-POS-win-x64.zip", destino, total =>
+        {
+            avances.Add(total);
+            return Task.CompletedTask;
+        });
 
         descarga.TamanoBytes.Should().Be(contenido.Length);
+        avances.Should().BeInAscendingOrder().And.EndWith(contenido.Length);
         descarga.Sha256.Should().Be(Convert.ToHexString(SHA256.HashData(contenido)).ToLowerInvariant());
         (await File.ReadAllBytesAsync(destino)).Should().Equal(contenido);
         pedida!.AbsolutePath.Should().Be("/paquetes/1.3.0/Retail-POS-win-x64.zip");
@@ -176,7 +182,7 @@ public sealed class FuenteActualizacionesR2Tests : IDisposable
         var destino = Path.Combine(_carpeta, "paquete.zip");
         using var cancelacion = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
-        var accion = () => fuente.DescargarPaqueteAsync("paquetes/x.zip", destino, cancelacion.Token);
+        var accion = () => fuente.DescargarPaqueteAsync("paquetes/x.zip", destino, cancellationToken: cancelacion.Token);
 
         await accion.Should().ThrowAsync<OperationCanceledException>();
         File.Exists(destino).Should().BeFalse();

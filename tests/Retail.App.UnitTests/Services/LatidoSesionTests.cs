@@ -41,15 +41,16 @@ public class LatidoSesionTests
         _proveedor = servicios.BuildServiceProvider();
     }
 
-    private LatidoSesion Crear(TimeProvider? reloj = null)
+    private LatidoSesion Crear(TimeProvider? reloj = null, TimeSpan? intervalo = null, TimeSpan? intervaloAviso = null)
     {
         return new LatidoSesion(
             _proveedor.GetRequiredService<IServiceScopeFactory>(),
             _estado,
             _avisos,
             NullLogger<LatidoSesion>.Instance,
-            Intervalo,
-            reloj);
+            intervalo ?? Intervalo,
+            reloj,
+            intervaloAviso);
     }
 
     private static EstadoLatidoDto Vigente(DateTime? mantenimientoUtc = null, string? motivo = null, DateTime? ahoraServidorUtc = null)
@@ -89,6 +90,26 @@ public class LatidoSesionTests
 
         latido.EstaActivo.Should().BeFalse();
         await _avisos.DidNotReceive().AvisarSesionPerdidaYSalirAsync();
+    }
+
+    [Fact]
+    public async Task Iniciar_ActualizarAhoraEntreDosLatidos_SeEnteraSinEsperarElProximoNiAvisarUnaHora()
+    {
+        const string Motivo = "Aplicando la actualización a la versión 1.3.0";
+        _sesionService.ObtenerMantenimientoAsync(Arg.Any<CancellationToken>()).Returns(new EstadoMantenimientoDto
+        {
+            ProgramadoParaUtc = DateTime.UtcNow,
+            Motivo = Motivo,
+            AhoraServidorUtc = DateTime.UtcNow
+        });
+        using var latido = Crear(intervalo: TimeSpan.FromMinutes(1), intervaloAviso: Intervalo);
+
+        latido.Iniciar(IdUsuario, IdTerminal);
+        await EsperarAsync(() => _estado.Motivo == Motivo);
+        await latido.DetenerAsync();
+
+        await _sesionService.DidNotReceive().RenovarAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        _avisos.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]

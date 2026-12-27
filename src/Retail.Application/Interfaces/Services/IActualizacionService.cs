@@ -16,9 +16,12 @@ public interface IActualizacionService
 
     /// <summary>
     /// Aprueba la versión del manifiesto vigente para que la tarea del servidor la aplique a partir de
-    /// <paramref name="fechaProgramadaUtc"/>. Nula significa "ahora": en cinco minutos si hay otras terminales trabajando,
-    /// o en uno si no hay ninguna. Llegada la hora se cierran todas las sesiones (AU-20). Con <paramref name="avisarTerminales"/> programa además el aviso de
-    /// mantenimiento (MT-12).
+    /// <paramref name="fechaProgramadaUtc"/>. Llegada la hora se cierran todas las sesiones (AU-20). Con
+    /// <paramref name="avisarTerminales"/> programa además el aviso de mantenimiento (MT-12).
+    /// <para>
+    /// Una fecha nula significa "ahora": las terminales se cierran apenas ven el aviso. Si esta PC es el servidor y su tarea
+    /// no se puede iniciar, lanza <c>DomainException</c> sin cerrar a nadie.
+    /// </para>
     /// </summary>
     Task<RegistroActualizacionDto> AprobarAsync(
         int idActor,

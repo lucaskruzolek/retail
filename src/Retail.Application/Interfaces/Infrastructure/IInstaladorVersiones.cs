@@ -49,4 +49,12 @@ public interface IInstaladorVersiones
     /// Ejecuta el <c>Retail.Cli.exe</c> de esa versión con los argumentos dados y devuelve su código de salida.
     /// </summary>
     Task<int> EjecutarCliAsync(VersionProducto version, string argumentos, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deja a la vista de la aplicación en qué paso va el agente de esta PC; <c>null</c> lo borra. Nunca lanza.
+    /// </summary>
+    void InformarProgreso(string? progreso);
+
+    /// <summary>Lo último que informó el agente de esta PC, o <c>null</c> si no hay nada. Nunca lanza.</summary>
+    string? LeerProgreso();
 }

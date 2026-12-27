@@ -17,6 +17,11 @@ public class ActualizacionService : IActualizacionService
 {
     private const string MensajeSoloGerente = "Solo un Gerente puede gestionar las actualizaciones.";
 
+    /// <summary>Retail no pudo iniciar la tarea de esta PC, que es la que actualiza (AU-21).</summary>
+    public const string MensajeTareaNoIniciada =
+        "No se pudo iniciar la tarea de Windows que actualiza Retail, así que no se cerró nada. En esta PC, abra PowerShell como " +
+        @"administrador en C:\Program Files\Retail POS\actual y ejecute .\registrar-tarea-actualizacion.ps1; después vuelva a intentarlo.";
+
     private readonly IRepository<RegistroActualizacion> _registros;
     private readonly IRepository<Usuario> _usuarios;
     private readonly IUnitOfWork _unitOfWork;
@@ -24,7 +29,7 @@ public class ActualizacionService : IActualizacionService
     private readonly IInstaladorVersiones _instalador;
     private readonly IEsquemaBaseDatos _esquema;
     private readonly ISesionesActivas _sesiones;
-    private readonly ITerminalLocal _terminalLocal;
+    private readonly IEquipoServidor _equipoServidor;
     private readonly ITareaActualizacion _tarea;
     private readonly PoliticaActualizaciones _politica;
     private readonly TimeProvider _reloj;
@@ -37,7 +42,7 @@ public class ActualizacionService : IActualizacionService
         IInstaladorVersiones instalador,
         IEsquemaBaseDatos esquema,
         ISesionesActivas sesiones,
-        ITerminalLocal terminalLocal,
+        IEquipoServidor equipoServidor,
         ITareaActualizacion tarea,
         PoliticaActualizaciones politica,
         TimeProvider reloj)
@@ -49,7 +54,7 @@ public class ActualizacionService : IActualizacionService
         _instalador = instalador ?? throw new ArgumentNullException(nameof(instalador));
         _esquema = esquema ?? throw new ArgumentNullException(nameof(esquema));
         _sesiones = sesiones ?? throw new ArgumentNullException(nameof(sesiones));
-        _terminalLocal = terminalLocal ?? throw new ArgumentNullException(nameof(terminalLocal));
+        _equipoServidor = equipoServidor ?? throw new ArgumentNullException(nameof(equipoServidor));
         _tarea = tarea ?? throw new ArgumentNullException(nameof(tarea));
         _politica = politica ?? throw new ArgumentNullException(nameof(politica));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
@@ -111,25 +116,38 @@ public class ActualizacionService : IActualizacionService
                 $"Ya hay una actualización aprobada (versión {pendientes[0].Version}). Cancélela antes de aprobar otra.");
         }
 
+        var inmediata = fechaProgramadaUtc is null;
+        var esElServidor = inmediata && (await _equipoServidor.ObtenerAsync(cancellationToken)).EsEstaPc;
+
         var ahora = _reloj.GetUtcNow().UtcDateTime;
-        var programada = fechaProgramadaUtc ?? ahora + await CalcularMargenAsync(cancellationToken);
+        var programada = fechaProgramadaUtc ?? ahora;
         var registro = RegistroActualizacion.Aprobar(solicitada, programada, actor.Id, actor.NombreUsuario, ahora);
         await _registros.AddAsync(registro, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Si esta PC es el servidor, la tarea descarga ya la versión y se queda esperando la hora; si es una terminal, la
+        // deja descargada. Si no se puede iniciar, el ciclo periódico hace lo mismo unos minutos después.
+        var tareaIniciada = _tarea.Solicitar();
+        if (esElServidor && !tareaIniciada)
+        {
+            // Cerrar todo sin nadie que actualice dejaría al local sin sistema: se avisa antes de cerrar a nadie.
+            registro.RegistrarFallo(MensajeTareaNoIniciada, ahora);
+            await _registros.UpdateAsync(registro, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            throw new DomainException(MensajeTareaNoIniciada);
+        }
 
         if (avisarTerminales)
         {
             var minutos = (int)Math.Max(0, Math.Ceiling((programada - ahora).TotalMinutes));
             await _sesiones.ProgramarMantenimientoAsync(
                 minutos,
-                RegistroActualizacion.MotivoMantenimientoPara(solicitada),
+                inmediata
+                    ? RegistroActualizacion.MotivoEnCursoPara(solicitada)
+                    : RegistroActualizacion.MotivoMantenimientoPara(solicitada),
                 idActor,
                 cancellationToken);
         }
-
-        // Si esta PC es el servidor, la tarea descarga ya la versión y se queda esperando la hora; si es una terminal, la
-        // deja descargada. Si no se puede iniciar, el ciclo periódico hace lo mismo unos minutos después.
-        _tarea.Solicitar();
 
         return MapToDto(registro);
     }
@@ -144,7 +162,11 @@ public class ActualizacionService : IActualizacionService
             mantenimiento.ActualizacionPendiente,
             mantenimiento.ActualizacionEnCurso,
             activa is not null && activa != VersionProducto.Parse(_politica.VersionAplicacion),
-            ultimas.Count > 0 && ultimas[0].Estado == EstadoActualizacionEnum.Fallida);
+            ProgresoActualizacionDto.Interpretar(mantenimiento.ActualizacionPendiente
+                ? RegistroActualizacion.ObtenerProgreso(mantenimiento.Motivo)
+                : _instalador.LeerProgreso()),
+            ultimas.Count > 0 ? ultimas[0].Estado : null,
+            ultimas.Count > 0 ? ultimas[0].Detalle : null);
     }
 
     public async Task CancelarAsync(int idActor, int idRegistro, CancellationToken cancellationToken = default)
@@ -162,7 +184,7 @@ public class ActualizacionService : IActualizacionService
         // no se toca.
         var mantenimiento = await _sesiones.ObtenerMantenimientoAsync(cancellationToken);
         if (mantenimiento.HayMantenimiento
-            && mantenimiento.Motivo == RegistroActualizacion.MotivoMantenimientoPara(registro.ObtenerVersion()))
+            && RegistroActualizacion.EsMotivoDe(registro.ObtenerVersion(), mantenimiento.Motivo))
         {
             await _sesiones.CancelarMantenimientoAsync(cancellationToken);
         }
@@ -180,12 +202,6 @@ public class ActualizacionService : IActualizacionService
             .Take(Math.Max(0, cantidad))
             .Select(MapToDto)
             .ToList();
-    }
-
-    private async Task<TimeSpan> CalcularMargenAsync(CancellationToken cancellationToken)
-    {
-        var otras = await _sesiones.ContarSesionesVigentesExceptoAsync(_terminalLocal.IdTerminal ?? 0, cancellationToken);
-        return otras > 0 ? ParametrosActualizacion.MargenConTerminales : ParametrosActualizacion.MargenSinTerminales;
     }
 
     private VersionProducto ObtenerVersionInstalada() =>

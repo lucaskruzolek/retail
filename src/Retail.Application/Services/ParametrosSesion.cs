@@ -10,6 +10,12 @@ public static class ParametrosSesion
     public static readonly TimeSpan IntervaloLatido = TimeSpan.FromSeconds(60);
 
     /// <summary>
+    /// Cada cuánto mira una terminal si hay un aviso de mantenimiento, entre latido y latido: es lo que tarda en enterarse de
+    /// un "Actualizar ahora".
+    /// </summary>
+    public static readonly TimeSpan IntervaloAviso = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// Sin latido durante este tiempo, la sesión se considera vencida y otra terminal puede tomarla. Es tres veces el
     /// intervalo: tolera dos latidos perdidos por un corte de red breve. Se mide siempre con el reloj del servidor.
     /// </summary>

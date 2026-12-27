@@ -31,6 +31,9 @@ public sealed class InstaladorVersiones : IInstaladorVersiones
     private const string PrefijoInstalando = ".instalando-";
     private const string EjecutableCli = "Retail.Cli.exe";
 
+    // En "descargas": convertir-instalacion.ps1 no toca esa carpeta, y los usuarios pueden leerla pero no escribirla.
+    private const string ArchivoProgreso = "progreso.txt";
+
     private readonly string? _raiz;
     private readonly ILogger<InstaladorVersiones> _logger;
 
@@ -352,6 +355,57 @@ public sealed class InstaladorVersiones : IInstaladorVersiones
         }
         return proceso.ExitCode;
     }
+
+    public void InformarProgreso(string? progreso)
+    {
+        if (RutaProgreso is not { } ruta)
+        {
+            return;
+        }
+
+        if (progreso is null)
+        {
+            if (File.Exists(ruta))
+            {
+                BorrarArchivoSilencioso(ruta);
+            }
+
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ruta)!);
+            File.WriteAllText(ruta, progreso);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // La aplicación puede estar leyéndolo: el próximo paso lo vuelve a escribir.
+            _logger.LogDebug(ex, "No se pudo informar el progreso.");
+        }
+    }
+
+    public string? LeerProgreso()
+    {
+        if (RutaProgreso is not { } ruta || !File.Exists(ruta))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var archivo = new FileStream(ruta, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var lector = new StreamReader(archivo);
+            return lector.ReadToEnd();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "No se pudo leer el progreso.");
+            return null;
+        }
+    }
+
+    private string? RutaProgreso => _raiz is null ? null : Path.Combine(_raiz, CarpetaDescargas, ArchivoProgreso);
 
     private void RegistrarLinea(VersionProducto version, LogLevel nivel, string? linea)
     {

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Retail.Application.DTOs.Actualizaciones;
+using Retail.Application.Interfaces.Infrastructure;
 using Retail.Application.Interfaces.Services;
 
 namespace Retail.Cli.Comandos;
@@ -19,10 +20,12 @@ internal sealed class ComandoActualizar
     private const string ArgumentoRevertir = "--revertir";
 
     private readonly IAgenteActualizacion _agente;
+    private readonly ITareaActualizacion _tarea;
     private readonly ILogger<ComandoActualizar> _logger;
 
-    public ComandoActualizar(IAgenteActualizacion agente, ILogger<ComandoActualizar> logger)
+    public ComandoActualizar(IAgenteActualizacion agente, ITareaActualizacion tarea, ILogger<ComandoActualizar> logger)
     {
+        _tarea = tarea ?? throw new ArgumentNullException(nameof(tarea));
         _agente = agente ?? throw new ArgumentNullException(nameof(agente));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -44,6 +47,8 @@ internal sealed class ComandoActualizar
                 Console.Error.WriteLine("Uso: Retail.Cli actualizar [--revertir]");
                 return CodigoSalida.UsoIncorrecto;
         }
+
+        _tarea.PermitirInicioAUsuarios();
 
         var resultado = revertir
             ? await _agente.RevertirAsync(cancellationToken)

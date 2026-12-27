@@ -14,6 +14,9 @@ public interface ISesionService
 
     Task CerrarAsync(int idUsuario, int idTerminal, CancellationToken cancellationToken = default);
 
+    /// <summary>El aviso de mantenimiento vigente, sin renovar la sesión.</summary>
+    Task<EstadoMantenimientoDto> ObtenerMantenimientoAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Sesiones abiertas y desde dónde. Solo un Gerente.</summary>
     Task<IReadOnlyList<SesionActivaDto>> ListarAsync(int idActor, CancellationToken cancellationToken = default);
 

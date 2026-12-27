@@ -126,6 +126,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<Retail.App.Services.VigiaActualizacion>();
         services.AddSingleton<Retail.App.Services.EsperaActualizacion>();
         services.AddSingleton<Retail.App.Services.PresentadorCierre>();
+        services.AddSingleton<Retail.App.Services.AvisoVersionNueva>();
 
         // Avisos flotantes no bloqueantes: Singleton, porque deben sobrevivir al scope de la pantalla que los emite.
         services.AddSingleton<Retail.App.Services.IAvisoFlotanteService, Retail.App.Services.AvisoFlotanteService>();
@@ -379,6 +380,7 @@ public partial class App : System.Windows.Application
 
         // En segundo plano: no demora la apertura y, sin conexión, solo queda en el log.
         _ = _host.Services.GetRequiredService<ISincronizacionNube>().SincronizarAsync();
+        _ = _host.Services.GetRequiredService<AvisoVersionNueva>().MostrarSiHayAsync();
     }
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)

@@ -156,7 +156,7 @@ public partial class ActualizacionesViewModel : ObservableObject
         await AprobarAsync(fechaUtc, $"Actualización programada para las {hora}.");
     }
 
-    /// <summary>Aprueba para ahora: el servicio decide el margen y, cumplido, todas las terminales se cierran solas (AU-20).</summary>
+    /// <summary>Aprueba para ahora: Retail se cierra en el momento en esta PC y, en segundos, en las demás (AU-20).</summary>
     [RelayCommand(CanExecute = nameof(PuedeOperar))]
     private async Task ActualizarAhoraAsync()
     {
@@ -167,9 +167,9 @@ public partial class ActualizacionesViewModel : ObservableObject
 
         var confirmado = _dialogos.Confirmar(
             "Actualizar ahora",
-            $"La versión {Disponible.VersionDisponible} se instala en unos 5 minutos, o en 1 si no hay otras terminales abiertas." +
-            $"{Environment.NewLine}{Environment.NewLine}" +
-            "Al llegar la hora, Retail se cierra solo en todas las terminales, también en esta. Una venta sin cobrar o un " +
+            $"Retail se cierra ahora mismo en todas las terminales, también en esta, para instalar la versión " +
+            $"{Disponible.VersionDisponible}. Al terminar se abre solo.{Environment.NewLine}{Environment.NewLine}" +
+            "Una venta sin cobrar o un " +
             $"formulario sin guardar se pierden.{Environment.NewLine}{Environment.NewLine}¿Desea continuar?");
 
         if (!confirmado)
@@ -177,7 +177,10 @@ public partial class ActualizacionesViewModel : ObservableObject
             return;
         }
 
-        await AprobarAsync(null, "Actualización aprobada: Retail se va a cerrar solo en todas las terminales.");
+        if (await AprobarAsync(null, "Actualización aprobada: cerrando Retail."))
+        {
+            _dialogos.CerrarParaActualizar();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(PuedeCancelar))]
@@ -220,11 +223,12 @@ public partial class ActualizacionesViewModel : ObservableObject
         }
     }
 
-    private async Task AprobarAsync(DateTime? fechaProgramadaUtc, string avisoExito)
+    /// <summary>Devuelve si quedó aprobada.</summary>
+    private async Task<bool> AprobarAsync(DateTime? fechaProgramadaUtc, string avisoExito)
     {
         if (Disponible is not { HayVersionNueva: true } disponible || _session.IdUsuario is not int idActor)
         {
-            return;
+            return false;
         }
 
         EstaOcupado = true;
@@ -243,16 +247,23 @@ public partial class ActualizacionesViewModel : ObservableObject
             }
 
             _dialogos.MostrarAviso(avisoExito, TipoAvisoFlotanteEnum.Exito);
-            await RecargarAsync();
+            if (fechaProgramadaUtc is not null)
+            {
+                await RecargarAsync();
+            }
+
+            return true;
         }
         catch (DomainException ex)
         {
             _dialogos.MostrarError("Aprobar actualización", ex.Message);
+            return false;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "No se pudo aprobar la actualización a la versión {Version}.", disponible.VersionDisponible);
             _dialogos.MostrarError("Aprobar actualización", "No se pudo aprobar la actualización. Intente nuevamente.");
+            return false;
         }
         finally
         {

@@ -29,6 +29,7 @@ public sealed class LatidoSesion : IDisposable
     private readonly IAvisosSesion _avisos;
     private readonly ILogger<LatidoSesion> _logger;
     private readonly TimeSpan _intervalo;
+    private readonly TimeSpan _intervaloAviso;
     private readonly TimeProvider _reloj;
 
     private CancellationTokenSource? _cancelacion;
@@ -47,13 +48,15 @@ public sealed class LatidoSesion : IDisposable
         IAvisosSesion avisos,
         ILogger<LatidoSesion> logger,
         TimeSpan? intervalo = null,
-        TimeProvider? reloj = null)
+        TimeProvider? reloj = null,
+        TimeSpan? intervaloAviso = null)
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _estadoMantenimiento = estadoMantenimiento ?? throw new ArgumentNullException(nameof(estadoMantenimiento));
         _avisos = avisos ?? throw new ArgumentNullException(nameof(avisos));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _intervalo = intervalo ?? ParametrosSesion.IntervaloLatido;
+        _intervaloAviso = intervaloAviso ?? ParametrosSesion.IntervaloAviso;
         _reloj = reloj ?? TimeProvider.System;
     }
 
@@ -133,13 +136,21 @@ public sealed class LatidoSesion : IDisposable
 
     private async Task BucleAsync(CancellationToken token)
     {
-        using var temporizador = new PeriodicTimer(_intervalo);
+        // Entre latido y latido se mira el aviso de mantenimiento, para enterarse enseguida de un "Actualizar ahora".
+        var consultasPorLatido = Math.Max(1, (int)(_intervalo / _intervaloAviso));
+        var consulta = 0;
+        using var temporizador = new PeriodicTimer(_intervalo / consultasPorLatido);
 
         try
         {
             while (await temporizador.WaitForNextTickAsync(token))
             {
-                if (!await LatirAsync(token))
+                consulta = (consulta + 1) % consultasPorLatido;
+                if (consulta != 0)
+                {
+                    await ConsultarAvisoAsync(token);
+                }
+                else if (!await LatirAsync(token))
                 {
                     return;
                 }
@@ -148,6 +159,21 @@ public sealed class LatidoSesion : IDisposable
         catch (OperationCanceledException)
         {
             // Cierre ordenado de la aplicación.
+        }
+    }
+
+    private async Task ConsultarAvisoAsync(CancellationToken token)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var aviso = await scope.ServiceProvider.GetRequiredService<ISesionService>().ObtenerMantenimientoAsync(token);
+            ActualizarMantenimiento(aviso.ProgramadoParaUtc, aviso.Motivo, aviso.AhoraServidorUtc);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Sin advertencia: si la base no responde, ya la deja el latido.
+            _logger.LogDebug(ex, "No se pudo consultar el aviso de mantenimiento");
         }
     }
 
@@ -179,7 +205,7 @@ public sealed class LatidoSesion : IDisposable
             return false;
         }
 
-        ActualizarMantenimiento(estado);
+        ActualizarMantenimiento(estado.MantenimientoProgramadoParaUtc, estado.MotivoMantenimiento, estado.AhoraServidorUtc);
         VerificarRelojDeLaPc(estado);
         await VerificarEsquemaPeriodicamenteAsync(token);
         return true;
@@ -261,9 +287,9 @@ public sealed class LatidoSesion : IDisposable
         }
     }
 
-    private void ActualizarMantenimiento(EstadoLatidoDto estado)
+    private void ActualizarMantenimiento(DateTime? programadoParaUtc, string? motivoDelAviso, DateTime ahoraServidorUtc)
     {
-        if (estado.MantenimientoProgramadoParaUtc is not { } programadoUtc)
+        if (programadoParaUtc is not { } programadoUtc)
         {
             _ultimoMantenimientoUtc = null;
             _ultimoMotivo = null;
@@ -271,21 +297,27 @@ public sealed class LatidoSesion : IDisposable
             return;
         }
 
-        if (programadoUtc == _ultimoMantenimientoUtc && estado.MotivoMantenimiento == _ultimoMotivo)
+        if (programadoUtc == _ultimoMantenimientoUtc && motivoDelAviso == _ultimoMotivo)
         {
             return;
         }
 
         // La hora local se arma sumando a "ahora local" lo que falta según el reloj del servidor. Así el reloj de esta PC
         // (que puede estar adelantado o atrasado) nunca decide cuándo empieza el mantenimiento: solo se usa para mostrarlo.
-        var faltante = programadoUtc - estado.AhoraServidorUtc;
+        var faltante = programadoUtc - ahoraServidorUtc;
         var programadoLocal = _reloj.GetLocalNow().DateTime + faltante;
 
         _ultimoMantenimientoUtc = programadoUtc;
-        _ultimoMotivo = estado.MotivoMantenimiento;
-        _estadoMantenimiento.Establecer(programadoLocal, estado.MotivoMantenimiento);
+        _ultimoMotivo = motivoDelAviso;
+        _estadoMantenimiento.Establecer(programadoLocal, motivoDelAviso);
 
-        if (RegistroActualizacion.EsMotivoDeActualizacion(estado.MotivoMantenimiento))
+        if (RegistroActualizacion.EsMotivoEnCurso(motivoDelAviso))
+        {
+            // Retail se cierra en este momento (VigiaActualizacion): no hay hora que avisar.
+            return;
+        }
+
+        if (RegistroActualizacion.EsMotivoDeActualizacion(motivoDelAviso))
         {
             // No es un cuadro modal: en una PC sin nadie enfrente quedaría abierto y trabaría el cierre automático.
             _avisos.AvisarActualizacion(string.Create(
@@ -294,7 +326,7 @@ public sealed class LatidoSesion : IDisposable
             return;
         }
 
-        var motivo = string.IsNullOrWhiteSpace(estado.MotivoMantenimiento) ? string.Empty : $": {estado.MotivoMantenimiento}";
+        var motivo = string.IsNullOrWhiteSpace(motivoDelAviso) ? string.Empty : $": {motivoDelAviso}";
         _avisos.AvisarMantenimiento(string.Create(
             CultureInfo.CurrentCulture,
             $"Mantenimiento programado a las {programadoLocal:HH:mm}{motivo}. Termine la venta en curso; desde ese momento no se podrán iniciar cobros."));

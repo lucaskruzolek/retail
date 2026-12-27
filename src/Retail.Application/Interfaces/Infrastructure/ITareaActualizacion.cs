@@ -14,4 +14,10 @@ public interface ITareaActualizacion
 
     /// <summary>La tarea está corriendo en este momento. Ante cualquier error devuelve <c>false</c>.</summary>
     bool EstaEnEjecucion();
+
+    /// <summary>
+    /// Da a los usuarios de la PC permiso para iniciar la tarea (AU-21), nunca para modificarla. Lo llama la propia tarea, que
+    /// corre como <c>SYSTEM</c>: repara las PC donde se registró antes de que existiera ese permiso. Nunca lanza.
+    /// </summary>
+    void PermitirInicioAUsuarios();
 }

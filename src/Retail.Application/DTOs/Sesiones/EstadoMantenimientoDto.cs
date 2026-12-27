@@ -19,13 +19,13 @@ public record class EstadoMantenimientoDto
     public bool HayMantenimiento => ProgramadoParaUtc is not null;
 
     /// <summary>
-    /// Hay una actualización programada o aplicándose y su aviso no es viejo (<see cref="ParametrosActualizacion.VigenciaDelAviso"/>).
+    /// Hay una actualización programada o aplicándose y su aviso no es viejo (<see cref="ParametrosActualizacion.VigenciaPara"/>).
     /// </summary>
     public bool ActualizacionPendiente =>
         RegistroActualizacion.EsMotivoDeActualizacion(Motivo)
         && ProgramadoParaUtc is { } programado
-        && AhoraServidorUtc - programado < ParametrosActualizacion.VigenciaDelAviso;
+        && AhoraServidorUtc - programado < ParametrosActualizacion.VigenciaPara(Motivo);
 
-    /// <summary>El servidor está aplicando la versión nueva en este momento: no se admiten ingresos.</summary>
+    /// <summary>La versión nueva se está aplicando en este momento: no se admiten ingresos.</summary>
     public bool ActualizacionEnCurso => ActualizacionPendiente && RegistroActualizacion.EsMotivoEnCurso(Motivo);
 }

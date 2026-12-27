@@ -63,6 +63,7 @@ public class RegistroActualizacion : BaseEntity, IAggregateRoot
 
     private const string PrefijoMotivoProgramada = "Actualización a la versión ";
     private const string PrefijoMotivoEnCurso = "Aplicando la actualización a la versión ";
+    private const string SeparadorProgreso = " · ";
 
     /// <summary>
     /// La aprobó un Gerente, así que puede cerrar las sesiones abiertas (AU-20). La automática del canal piloto no.
@@ -80,12 +81,36 @@ public class RegistroActualizacion : BaseEntity, IAggregateRoot
     }
 
     /// <summary>
-    /// Motivo que pone el servidor cuando ya empezó a aplicarla: desde ese momento nadie puede iniciar sesión.
+    /// Motivo de una actualización que se aplica ya: las terminales se cierran al verlo y nadie puede iniciar sesión. Lo pone
+    /// "Actualizar ahora" sin <paramref name="progreso"/>; el servidor lo agrega cuando empieza a trabajar.
     /// </summary>
-    public static string MotivoEnCursoPara(VersionProducto version)
+    public static string MotivoEnCursoPara(VersionProducto version, string? progreso = null)
     {
         ArgumentNullException.ThrowIfNull(version);
-        return $"{PrefijoMotivoEnCurso}{version}";
+        return progreso is null
+            ? $"{PrefijoMotivoEnCurso}{version}"
+            : $"{PrefijoMotivoEnCurso}{version}{SeparadorProgreso}{progreso}";
+    }
+
+    /// <summary>El aviso es de la actualización a esta versión, en cualquiera de sus pasos.</summary>
+    public static bool EsMotivoDe(VersionProducto version, string? motivo)
+    {
+        return motivo is not null
+            && (motivo == MotivoMantenimientoPara(version)
+                || motivo == MotivoEnCursoPara(version)
+                || motivo.StartsWith(MotivoEnCursoPara(version, string.Empty), StringComparison.Ordinal));
+    }
+
+    /// <summary>El avance que informó el servidor, o <c>null</c> si todavía no empezó a aplicarla.</summary>
+    public static string? ObtenerProgreso(string? motivo)
+    {
+        if (motivo is null || !EsMotivoEnCurso(motivo))
+        {
+            return null;
+        }
+
+        var corte = motivo.IndexOf(SeparadorProgreso, StringComparison.Ordinal);
+        return corte < 0 ? null : motivo[(corte + SeparadorProgreso.Length)..];
     }
 
     /// <summary>El aviso de mantenimiento es de una actualización, programada o en curso (y no de una restauración).</summary>

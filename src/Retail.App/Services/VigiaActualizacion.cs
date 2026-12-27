@@ -43,10 +43,16 @@ public sealed class VigiaActualizacion
         }
 
         var ahora = _reloj.GetLocalNow().DateTime;
-        if (ahora - programado >= ParametrosActualizacion.VigenciaDelAviso)
+        if (ahora - programado >= ParametrosActualizacion.VigenciaPara(_estado.Motivo))
         {
             // La tarea del servidor nunca llegó a aplicarla: cerrar no serviría y dejaría al Gerente sin poder cancelarla.
             return default;
+        }
+
+        if (RegistroActualizacion.EsMotivoEnCurso(_estado.Motivo))
+        {
+            // "Actualizar ahora", o el servidor ya empezó: no hay cuenta regresiva.
+            return new EstadoVigia(AccionVigiaEnum.Cerrar, TimeSpan.Zero);
         }
 
         if (_programado is not { } anterior || (programado - anterior).Duration() > ToleranciaDeReloj)

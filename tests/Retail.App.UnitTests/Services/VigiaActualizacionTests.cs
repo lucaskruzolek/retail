@@ -52,6 +52,24 @@ public class VigiaActualizacionTests
         _vigia.Evaluar().Accion.Should().Be(AccionVigiaEnum.Cerrar);
     }
 
+    [Theory]
+    [InlineData("Aplicando la actualización a la versión 1.3.0")]
+    [InlineData("Aplicando la actualización a la versión 1.3.0 · 42 % · Descargando")]
+    public void Evaluar_ActualizarAhora_CierraEnElMomentoSinCuentaRegresiva(string motivo)
+    {
+        _estado.Establecer(AhoraLocal, motivo);
+
+        _vigia.Evaluar().Accion.Should().Be(AccionVigiaEnum.Cerrar);
+    }
+
+    [Fact]
+    public void Evaluar_ActualizarAhoraQueElServidorNuncaEmpezo_DejaTrabajar()
+    {
+        _estado.Establecer(AhoraLocal.AddMinutes(-7), "Aplicando la actualización a la versión 1.3.0");
+
+        _vigia.Evaluar().Accion.Should().Be(AccionVigiaEnum.Nada);
+    }
+
     [Fact]
     public void Evaluar_AvisoQueLlegaTarde_DaIgualUnMinimoParaTerminar()
     {

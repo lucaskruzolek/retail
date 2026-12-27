@@ -10,5 +10,8 @@ public interface IActualizacionDialogService
 
     void MostrarError(string titulo, string mensaje);
 
+    /// <summary>Cierra Retail en esta PC ahora mismo y deja abierta la ventana con el avance de la actualización.</summary>
+    void CerrarParaActualizar();
+
     void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null);
 }

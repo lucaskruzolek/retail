@@ -9,9 +9,11 @@ namespace Retail.App.Services;
 public class ActualizacionDialogService : IActualizacionDialogService
 {
     private readonly IAvisoFlotanteService _avisos;
+    private readonly PresentadorCierre? _presentador;
 
-    public ActualizacionDialogService(IAvisoFlotanteService? avisos = null)
+    public ActualizacionDialogService(IAvisoFlotanteService? avisos = null, PresentadorCierre? presentador = null)
     {
+        _presentador = presentador;
         _avisos = avisos ?? new AvisoFlotanteService();
     }
 
@@ -25,6 +27,11 @@ public class ActualizacionDialogService : IActualizacionDialogService
     public void MostrarError(string titulo, string mensaje)
     {
         MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+
+    public void CerrarParaActualizar()
+    {
+        _ = _presentador?.CerrarYEsperarActualizacionAsync();
     }
 
     public void MostrarAviso(string mensaje, TipoAvisoFlotanteEnum tipo, TimeSpan? duracion = null)

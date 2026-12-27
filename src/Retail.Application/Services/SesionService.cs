@@ -65,6 +65,11 @@ public class SesionService : ISesionService
         return _sesiones.CerrarAsync(idUsuario, idTerminal, cancellationToken);
     }
 
+    public Task<EstadoMantenimientoDto> ObtenerMantenimientoAsync(CancellationToken cancellationToken = default)
+    {
+        return _sesiones.ObtenerMantenimientoAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<SesionActivaDto>> ListarAsync(int idActor, CancellationToken cancellationToken = default)
     {
         await AutorizacionGerente.ExigirAsync(_usuarios, idActor, MensajeSoloGerente, cancellationToken);

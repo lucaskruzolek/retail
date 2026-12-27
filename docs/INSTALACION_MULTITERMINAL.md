@@ -261,7 +261,7 @@ primero el servidor, después las terminales.
 sequenceDiagram
     autonumber
     participant G as Gerente (Ajustes)
-    participant S as Tarea del servidor (cada 15 min)
+    participant S as Tarea del servidor (cada 5 min)
     participant DB as Base de datos
     participant T as Tareas de las terminales (cada 60 min)
 
@@ -276,10 +276,12 @@ sequenceDiagram
 
 1. **El servidor primero.** En el canal `estable` la actualización del servidor necesita la aprobación de un Gerente:
    en **Ajustes → Actualizaciones** aparece la versión disponible y se elige «esta noche a las HH:MM» o «ahora». Con
-   «ahora» empieza en 5 minutos, o en 1 si no hay otras cajas conectadas. Las cajas reciben un aviso, el último minuto muestra
-   una cuenta regresiva y, al llegar la hora, **Retail POS se cierra solo en todas las PC**: una venta sin cobrar o un formulario
-   sin guardar se pierden. Si una PC no responde, el servidor cierra su sesión a los 2 minutos. Mientras se actualiza nadie
-   puede ingresar.
+   «ahora», **Retail POS se cierra en el momento en todas las PC** (las demás tardan unos segundos en enterarse). Con «esta
+   noche», las cajas reciben un aviso, el último minuto muestra una cuenta regresiva y Retail POS se cierra a la hora elegida. En
+   los dos casos una venta sin cobrar o un formulario sin guardar se pierden. Si una PC no responde, el servidor cierra su sesión
+   a los 2 minutos. Mientras se actualiza nadie puede ingresar.
+   La ventana «Actualizando Retail…» muestra el paso y el porcentaje, y se puede minimizar para seguir usando la PC. Si el
+   servidor no empieza en 6 minutos, Retail POS se vuelve a abrir y explica qué revisar.
 2. **Las terminales después.** Cada terminal se actualiza sola, sin aprobación, pero solo cuando la base ya tiene la
    migración que exige la versión nueva (es decir, cuando el servidor ya terminó) y Retail POS está cerrado en esa PC. Si el
    servidor todavía no terminó, la terminal lo espera mostrando el progreso. Al terminar, Retail POS se abre solo en el
@@ -369,6 +371,7 @@ Una terminal con una versión **más vieja** que la base no arranca: la aplicaci
 | Las copias y la restauración no se pueden usar en una terminal | Es a propósito: solo se hacen en la PC servidor | Hágalo en la PC servidor. El historial se ve desde cualquier PC |
 | Restaurar espera a que se desconecten terminales | La restauración avisa a las otras cajas y espera a que terminen la venta | Pida que cierren la aplicación; pasado el plazo puede elegir «restaurar igual» (las desconecta) |
 | `registrar-tarea-backup.ps1` dice «Este script se ejecuta solo en la PC servidor» | Se ejecutó en una terminal | No hace falta: la copia diaria la hace el servidor. En las terminales use `configurar-terminal.ps1` |
+| «No se pudo iniciar la tarea de Windows» o «El servidor no empezó la actualización» | En la PC servidor falta la tarea, o se registró con una versión que no dejaba iniciarla a los usuarios | En la PC servidor, PowerShell como administrador en `C:\Program Files\Retail POS\actual`: `.\registrar-tarea-actualizacion.ps1`. Si sigue pendiente, cancélela en Ajustes → Actualizaciones y vuelva a aprobarla |
 | La actualización quedó **postergada** (`LastTaskResult` 3; en el historial no pasa de «Aprobada») | Hay sesiones de usuario abiertas en alguna PC, o Retail POS está abierto en esa PC | La tarea reintenta sola (cada 5 minutos en el servidor, cada 60 en las terminales) y al cerrar Retail POS. Una versión aprobada por un Gerente cierra las sesiones a la hora elegida; solo el canal `piloto`, que no pide aprobación, espera a que se cierren |
 | La actualización falla con «firma inválida» (historial `Fallida`, `LastTaskResult` 1) | El manifiesto o el ZIP no coinciden con la firma: descarga cortada, o alguien alteró el archivo en el servidor de descargas | No se instaló nada y la aplicación sigue como estaba. Espere al siguiente intento; si se repite, **no instale a mano** ese ZIP: avise a quien publica las versiones |
 | `registrar-tarea-actualizacion.ps1` o la tarea dice que la instalación **no está convertida** (falta el enlace `actual`) | La aplicación se descomprimió y nunca se ejecutó `convertir-instalacion.ps1` | Cierre Retail POS, ejecute `.\convertir-instalacion.ps1` como administrador en `C:\Program Files\Retail POS` y después `.\registrar-tarea-actualizacion.ps1` |
