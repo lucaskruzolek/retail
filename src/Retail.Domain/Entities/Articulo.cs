@@ -389,6 +389,23 @@ public class Articulo : BaseEntity, IAggregateRoot
     }
 
     /// <summary>
+    /// Cambia solo la categoría, elegida por una persona (RF-04, cambio en lote): la marca y su origen se conservan.
+    /// El rubro se deriva de la categoría. Si ya es la suya, no cambia nada, ni siquiera el origen (M-30).
+    /// </summary>
+    public void CambiarCategoria(int idCategoria)
+    {
+        ValidarIdentificadoresDeClasificacion(idCategoria, idMarca: null);
+
+        if (IdCategoria == idCategoria)
+        {
+            return;
+        }
+
+        IdCategoria = idCategoria;
+        OrigenCategoria = OrigenClasificacionEnum.Manual;
+    }
+
+    /// <summary>
     /// Hace principal una fuente que ya es de este artículo (A-16, J1) y toma su costo, porque solo la principal fija
     /// el costo (A-2). La fuente anterior, si había, sigue siendo fuente (J2). Las presentaciones derivadas las
     /// recalcula Application, que las conoce. Un servicio no tiene fuentes, así que tampoco principal.

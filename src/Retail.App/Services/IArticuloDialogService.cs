@@ -62,6 +62,16 @@ public interface IArticuloDialogService
         RedondeoPrecioEnum redondeoPrecio = RedondeoPrecioEnum.EnteroMasCercano);
 
     /// <summary>
+    /// Elección de rubro y categoría para un grupo de artículos (RF-04). Devuelve la categoría o null si se canceló.
+    /// </summary>
+    int? MostrarDialogoCambiarCategoria(
+        string titulo,
+        string cantidadArticulos,
+        IReadOnlyList<RubroDto> rubros,
+        IReadOnlyList<CategoriaDto> categorias,
+        int? idRubroInicial);
+
+    /// <summary>
     /// Fraccionamiento del origen en la presentación indicada (RF-21). Devuelve las unidades obtenidas o null si se canceló.
     /// </summary>
     int? MostrarDialogoFraccionar(

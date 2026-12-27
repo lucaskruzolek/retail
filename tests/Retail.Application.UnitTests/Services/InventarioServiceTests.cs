@@ -740,6 +740,60 @@ public class InventarioServiceTests
     }
 
     [Fact]
+    public async Task BajaArticulosAsync_OrigenJuntoConSuPresentacion_DaDeBajaAmbosEnUnSoloGuardado()
+    {
+        var origen = CrearOrigen();
+        var derivado = CrearDerivado(origen);
+        PrepararTienda(origen, derivado);
+
+        await _sut.BajaArticulosAsync([1, 2]);
+
+        origen.IsDeleted.Should().BeTrue();
+        derivado.IsDeleted.Should().BeTrue();
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BajaArticulosAsync_UnoBloqueado_NoDaDeBajaNinguno()
+    {
+        var origen = CrearOrigen();
+        var derivado = CrearDerivado(origen);
+        var otro = new Articulo { Id = 3, Descripcion = "Goma" };
+        PrepararTienda(origen, derivado, otro);
+
+        var act = () => _sut.BajaArticulosAsync([3, 1]);
+
+        await act.Should().ThrowAsync<DomainException>();
+        otro.IsDeleted.Should().BeFalse();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarCategoriaAsync_CategoriaExistente_AsignaConOrigenManualYConservaLaMarca()
+    {
+        var articulo = new Articulo { Id = 1, Descripcion = "Goma" };
+        articulo.Clasificar(1, OrigenClasificacionEnum.Manual, 2, OrigenClasificacionEnum.Manual);
+        PrepararTienda(articulo);
+        _categoriaRepository.GetByIdAsync(5, false, Arg.Any<CancellationToken>()).Returns(CategoriaConId(5, "Arte"));
+
+        await _sut.CambiarCategoriaAsync([1], 5);
+
+        articulo.IdCategoria.Should().Be(5);
+        articulo.OrigenCategoria.Should().Be(OrigenClasificacionEnum.Manual);
+        articulo.IdMarca.Should().Be(2);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CambiarCategoriaAsync_CategoriaInexistente_LanzaDomainExceptionSinGuardar()
+    {
+        var act = () => _sut.CambiarCategoriaAsync([1], 99);
+
+        await act.Should().ThrowAsync<DomainException>();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task BajaArticuloAsync_PresentacionDerivada_LaDaDeBaja()
     {
         // Arrange
