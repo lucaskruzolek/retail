@@ -192,6 +192,7 @@ graph TD
 | Componente | Ubicación Relativa | Responsabilidad y Contenido |
 | :--- | :--- | :--- |
 | **Diálogo de Descuento** | [`DescuentoDialog.xaml`](../src/Retail.App/Views/Dialogs/DescuentoDialog.xaml) | Diálogo % o $ con vista previa (RF-38) |
+| **Cambio de rubro y categoría en lote (RF-04)** | [`CambiarCategoriaDialog.xaml`](../src/Retail.App/Views/Dialogs/CambiarCategoriaDialog.xaml) + `CambiarCategoriaViewModel` | Rubro y categoría de los seleccionados |
 | **ViewModel de Descuento** | [`DescuentoDialogViewModel.cs`](../src/Retail.App/ViewModels/Comun/DescuentoDialogViewModel.cs) | Validación del diálogo |
 | **Resultado de Descuento** | [`ResultadoDescuento.cs`](../src/Retail.App/Services/ResultadoDescuento.cs) | Resultado: aplicar o quitar |
 | **Punto de Entrada & IoC**| [`App.xaml.cs`](file:///c:/Users/lucas/Proyectos/retail/src/Retail.App/App.xaml.cs) | Configuración del Generic Host, logging rotativo Serilog (`%LOCALAPPDATA%\Retail POS\logs\retail-.log`), captura global de excepciones y flujo de autenticación de inicio (`LoginWindow` modal hacia `MainWindow`). |

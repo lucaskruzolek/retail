@@ -108,13 +108,13 @@
                             </StackPanel>
                         </Button>
 
-                        <!-- Eliminar: todavía sin lógica; queda a la vista, deshabilitado y con su tooltip -->
-                        <Button Style="{StaticResource GhostNeutralButtonStyle}"
-                                IsEnabled="False"
+                        <Button Command="{Binding EliminarSeleccionadosCommand}"
+                                IsEnabled="{Binding TieneArticulosSeleccionados}"
+                                Style="{StaticResource GhostNeutralButtonStyle}"
                                 Padding="12,4"
                                 Margin="0,0,4,0"
                                 ToolTipService.ShowOnDisabled="True"
-                                ToolTip="Disponible próximamente: dar de baja los artículos seleccionados en una sola operación">
+                                ToolTip="Dar de baja los artículos seleccionados">
                             <StackPanel Orientation="Horizontal">
                                 <iconPacks:PackIconBoxIcons Kind="RegularTrash"
                                                             Width="14"
@@ -126,8 +126,7 @@
                             </StackPanel>
                         </Button>
 
-                        <!-- Más acciones (último: el menú abre alineado a su borde derecho). Las que todavía no tienen lógica
-                             quedan deshabilitadas en el menú, con su tooltip, hasta implementar cada una -->
+                        <!-- Más acciones (último: el menú abre alineado a su borde derecho) -->
                         <ToggleButton Style="{StaticResource GhostNeutralToggleButtonStyle}"
                                 IsEnabled="{Binding TieneArticulosSeleccionados}"
                                 helpers:MenuDesplegableHelper.AbrirAlHacerClic="True"
@@ -188,20 +187,18 @@
                                         </MenuItem.Style>
                                     </MenuItem>
                                     <Separator />
-                                    <MenuItem Header="Cambiar rubro"
+                                    <MenuItem Header="Cambiar rubro..."
                                               FontWeight="Normal"
-                                              IsEnabled="False"
-                                              ToolTipService.ShowOnDisabled="True"
-                                              ToolTip="Disponible próximamente: cambiar el rubro de los artículos seleccionados">
+                                              Command="{Binding CambiarRubroSeleccionadosCommand}"
+                                              ToolTip="Elegir otro rubro y una de sus categorías para los seleccionados">
                                         <MenuItem.Icon>
                                             <iconPacks:PackIconBoxIcons Kind="RegularBookmarks" Width="14" Height="14" />
                                         </MenuItem.Icon>
                                     </MenuItem>
-                                    <MenuItem Header="Cambiar categoría"
+                                    <MenuItem Header="Cambiar categoría..."
                                               FontWeight="Normal"
-                                              IsEnabled="False"
-                                              ToolTipService.ShowOnDisabled="True"
-                                              ToolTip="Disponible próximamente: cambiar la categoría de los artículos seleccionados">
+                                              Command="{Binding CambiarCategoriaSeleccionadosCommand}"
+                                              ToolTip="Asignar una misma categoría a los seleccionados">
                                         <MenuItem.Icon>
                                             <iconPacks:PackIconBoxIcons Kind="RegularTag" Width="14" Height="14" />
                                         </MenuItem.Icon>

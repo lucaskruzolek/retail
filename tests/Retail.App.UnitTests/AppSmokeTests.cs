@@ -3470,6 +3470,35 @@ public class AppSmokeTests
         dialog.Should().NotBeNull();
     }
 
+    [Fact]
+    public void CambiarCategoriaDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
+    {
+        Exception? xamlException = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var viewModel = new Retail.App.ViewModels.Articulos.CambiarCategoriaViewModel(
+                "Cambiar categoría",
+                "3 artículos",
+                Snapshots.DatosDeMuestra.Rubros(),
+                Snapshots.DatosDeMuestra.Categorias());
+
+            try
+            {
+                var dialog = new CambiarCategoriaDialog(viewModel);
+                dialog.Measure(new System.Windows.Size(420, 600));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 420, 600));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        xamlException.Should().BeNull("el XAML de CambiarCategoriaDialog debe resolverse sin errores");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

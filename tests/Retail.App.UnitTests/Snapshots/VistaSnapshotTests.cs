@@ -1271,6 +1271,26 @@ public class VistaSnapshotTests
         VerificarCaptura(ruta, error);
     }
 
+    [Theory]
+    [InlineData(TemaPrueba.Claro)]
+    [InlineData(TemaPrueba.Oscuro)]
+    public void CambiarCategoriaDialog_PorTema_GeneraCaptura(TemaPrueba tema)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var rubros = DatosDeMuestra.Rubros();
+            var categorias = DatosDeMuestra.Categorias();
+            var viewModel = new Retail.App.ViewModels.Articulos.CambiarCategoriaViewModel(
+                "Cambiar categoría", "3 artículos", rubros, categorias, categorias[0].IdRubro);
+            viewModel.CategoriaSeleccionada = viewModel.Categorias[0];
+
+            var dialogo = new CambiarCategoriaDialog(viewModel);
+            return SnapshotRenderer.Guardar(dialogo, 420, 340, carpeta + "/CambiarCategoriaDialog");
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
     private static (string? Ruta, Exception? Error) Capturar(TemaPrueba tema, Func<string, string> accion)
     {
         string? ruta = null;

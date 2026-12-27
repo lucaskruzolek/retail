@@ -29,6 +29,20 @@ public interface IInventarioService
 
     Task BajaArticuloAsync(int idArticulo, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Baja lógica (RF-06) de los artículos indicados, todos o ninguno. Un artículo de origen solo se puede dar de baja
+    /// si todas sus presentaciones derivadas también están entre los indicados.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.DomainException">Algún artículo no existe o tiene presentaciones fuera del grupo.</exception>
+    Task BajaArticulosAsync(IReadOnlyCollection<int> idsArticulos, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Asigna la categoría (y con ella el rubro) a los artículos indicados, en una única transacción (RF-04). Los
+    /// identificadores que no corresponden a un artículo existente se ignoran.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.DomainException">La categoría no existe o fue dada de baja.</exception>
+    Task CambiarCategoriaAsync(IReadOnlyCollection<int> idsArticulos, int idCategoria, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<AlertaStockDto>> ObtenerAlertasStockMinimoAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

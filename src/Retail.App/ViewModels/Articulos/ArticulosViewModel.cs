@@ -772,6 +772,124 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
     }
 
     // ------------------------------------------------------------------ //
+    // Baja y cambio de rubro o categoría en lote (RF-04, RF-06)          //
+    // ------------------------------------------------------------------ //
+
+    private List<ArticuloDto> ArticulosMarcados()
+    {
+        return Articulos.Where(f => f.EstaSeleccionado).Select(f => f.Articulo).ToList();
+    }
+
+    [RelayCommand]
+    private async Task EliminarSeleccionadosAsync()
+    {
+        var seleccionados = ArticulosMarcados();
+        if (seleccionados.Count == 0)
+        {
+            return;
+        }
+
+        var cantidad = DescribirCantidad(seleccionados.Count);
+        if (!_dialogService.Confirmar(
+            "Confirmar Baja de Artículos",
+            $"¿Está seguro de dar de baja {cantidad}?\nLos registros serán archivados lógicamente (Soft Delete)."))
+        {
+            return;
+        }
+
+        try
+        {
+            IsBusy = true;
+            await _inventarioService.BajaArticulosAsync(seleccionados.Select(a => a.IdArticulo).ToList());
+            _dialogService.MostrarAviso($"Se dio de baja {cantidad}.", TipoAvisoFlotanteEnum.Exito);
+            await CargarArticulosAsync();
+
+            // Si se dio de baja toda la última página, se muestra la que quedó última.
+            if (Articulos.Count == 0 && PaginaActual > 1)
+            {
+                PaginaActual = Math.Max(1, TotalPaginas);
+                await CargarArticulosAsync();
+            }
+        }
+        catch (DomainException dex)
+        {
+            _logger.LogWarning(dex, "Validación de negocio al dar de baja artículos: {Mensaje}", dex.Message);
+            _dialogService.MostrarError("Error de Baja", dex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al dar de baja artículos: {Mensaje}", ex.Message);
+            _dialogService.MostrarError("Error de Baja", ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>El artículo no tiene rubro propio: se elige el rubro y, dentro de él, la categoría (RF-04).</summary>
+    [RelayCommand]
+    private Task CambiarRubroSeleccionadosAsync()
+    {
+        return CambiarClasificacionSeleccionadosAsync("Cambiar rubro", proponerRubroActual: false);
+    }
+
+    [RelayCommand]
+    private Task CambiarCategoriaSeleccionadosAsync()
+    {
+        return CambiarClasificacionSeleccionadosAsync("Cambiar categoría", proponerRubroActual: true);
+    }
+
+    private async Task CambiarClasificacionSeleccionadosAsync(string titulo, bool proponerRubroActual)
+    {
+        var seleccionados = ArticulosMarcados();
+        if (seleccionados.Count == 0 || _rubroService is null)
+        {
+            return;
+        }
+
+        try
+        {
+            // Se leen al abrir: otra terminal pudo cambiar la clasificación.
+            var rubros = await _rubroService.ListarAsync(null);
+            var categorias = await _inventarioService.ListarCategoriasAsync();
+
+            var rubrosActuales = seleccionados
+                .Select(a => categorias.FirstOrDefault(c => c.IdCategoria == a.IdCategoria)?.IdRubro)
+                .Distinct()
+                .ToList();
+            var idRubroInicial = proponerRubroActual && rubrosActuales.Count == 1 ? rubrosActuales[0] : null;
+
+            var cantidad = DescribirCantidad(seleccionados.Count);
+            var idCategoria = _dialogService.MostrarDialogoCambiarCategoria(titulo, cantidad, rubros, categorias, idRubroInicial);
+            if (idCategoria is not int id)
+            {
+                return;
+            }
+
+            await _inventarioService.CambiarCategoriaAsync(seleccionados.Select(a => a.IdArticulo).ToList(), id);
+            var nombre = categorias.FirstOrDefault(c => c.IdCategoria == id)?.NombreCategoria;
+            _dialogService.MostrarAviso($"Categoría \"{nombre}\" asignada a {cantidad}.", TipoAvisoFlotanteEnum.Exito);
+            await CargarArticulosAsync();
+        }
+        catch (DomainException dex)
+        {
+            _logger.LogWarning(dex, "Validación de negocio al cambiar la categoría: {Mensaje}", dex.Message);
+            _dialogService.MostrarError(titulo, dex.Message);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error al cambiar la categoría: {Mensaje}", ex.Message);
+            _dialogService.MostrarError(titulo, ex.Message);
+        }
+    }
+
+    private static string DescribirCantidad(int cantidad)
+    {
+        return cantidad == 1 ? "1 artículo" : $"{cantidad} artículos";
+    }
+
+    // ------------------------------------------------------------------ //
     // Selección y pedido al proveedor (Track 4.3, A-17)                  //
     // ------------------------------------------------------------------ //
 

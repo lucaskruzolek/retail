@@ -196,6 +196,24 @@ public class ArticuloDialogService : IArticuloDialogService
         return result == true ? vm.ObtenerDto() : null;
     }
 
+    public int? MostrarDialogoCambiarCategoria(
+        string titulo,
+        string cantidadArticulos,
+        IReadOnlyList<RubroDto> rubros,
+        IReadOnlyList<CategoriaDto> categorias,
+        int? idRubroInicial)
+    {
+        var vm = new CambiarCategoriaViewModel(titulo, cantidadArticulos, rubros, categorias, idRubroInicial);
+        var dialog = new CambiarCategoriaDialog(vm);
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner)
+        {
+            dialog.Owner = owner;
+        }
+
+        dialog.ShowDialog();
+        return vm.IdCategoriaElegida;
+    }
+
     public int? MostrarDialogoFraccionar(
         ArticuloDto derivado,
         ArticuloDto origen,

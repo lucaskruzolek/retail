@@ -357,33 +357,88 @@ public class InventarioService : IInventarioService
             throw new ArgumentOutOfRangeException(nameof(idArticulo), "El identificador del artículo debe ser mayor a cero.");
         }
 
-        var articulo = await _articuloRepository.GetByIdWithIncludesAsync(idArticulo, cancellationToken, a => a.CodigosAdicionales);
-        if (articulo == null)
+        await BajaArticulosAsync([idArticulo], cancellationToken);
+    }
+
+    public async Task BajaArticulosAsync(IReadOnlyCollection<int> idsArticulos, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(idsArticulos);
+
+        var ids = idsArticulos.Distinct().ToList();
+
+        // Primero se comprueba todo el grupo y recién después se modifica: es todo o nada.
+        var articulos = new List<Articulo>(ids.Count);
+        foreach (var id in ids)
         {
-            throw new DomainException($"No se encontró ningún artículo activo con el identificador {idArticulo}.");
+            var articulo = await _articuloRepository.GetByIdWithIncludesAsync(id, cancellationToken, a => a.CodigosAdicionales)
+                ?? throw new DomainException($"No se encontró ningún artículo activo con el identificador {id}.");
+
+            // La regla mira a otros artículos, por eso vive acá y no en el Dominio: un origen con presentaciones
+            // activas dejaría derivados huérfanos cuyo costo nadie actualiza (RF-21).
+            var presentaciones = (await ObtenerPresentacionesAsync(articulo.Id, cancellationToken))
+                .Where(p => !ids.Contains(p.Id))
+                .ToList();
+            if (presentaciones.Count > 0)
+            {
+                throw new DomainException(
+                    $"No se puede dar de baja '{articulo.Descripcion}' porque tiene {presentaciones.Count} presentación(es) derivada(s) activa(s), " +
+                    $"por ejemplo '{presentaciones[0].Descripcion}'. Dé de baja primero las presentaciones.");
+            }
+
+            articulos.Add(articulo);
         }
 
-        // La regla mira a otros artículos, por eso vive acá y no en el Dominio: un origen con presentaciones
-        // activas dejaría derivados huérfanos cuyo costo nadie actualiza (RF-21).
-        var presentaciones = await ObtenerPresentacionesAsync(articulo.Id, cancellationToken);
-        if (presentaciones.Count > 0)
+        if (articulos.Count == 0)
         {
-            throw new DomainException(
-                $"No se puede dar de baja '{articulo.Descripcion}' porque tiene {presentaciones.Count} presentación(es) derivada(s) activa(s), " +
-                $"por ejemplo '{presentaciones[0].Descripcion}'. Dé de baja primero las presentaciones.");
+            return;
         }
 
-        // Sus fuentes quedan libres para volver a incorporarse: atadas a un artículo dado de baja, no podrían
-        // vincularse a otro (A-1, J3).
-        var fuentes = await _catalogoQueryService.ObtenerFuentesDeArticuloAsync(articulo.Id, cancellationToken);
-        foreach (var fuente in fuentes)
+        foreach (var articulo in articulos)
         {
-            fuente.LiberarArticulo();
+            // Sus fuentes quedan libres para volver a incorporarse: atadas a un artículo dado de baja, no podrían
+            // vincularse a otro (A-1, J3).
+            var fuentes = await _catalogoQueryService.ObtenerFuentesDeArticuloAsync(articulo.Id, cancellationToken);
+            foreach (var fuente in fuentes)
+            {
+                fuente.LiberarArticulo();
+            }
+
+            articulo.QuitarFuentePrincipal();
+            articulo.MarkAsDeleted();
+            await _articuloRepository.UpdateAsync(articulo, cancellationToken);
         }
 
-        articulo.QuitarFuentePrincipal();
-        articulo.MarkAsDeleted();
-        await _articuloRepository.UpdateAsync(articulo, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task CambiarCategoriaAsync(
+        IReadOnlyCollection<int> idsArticulos,
+        int idCategoria,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(idsArticulos);
+
+        var ids = idsArticulos.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        if (await _categoriaRepository.GetByIdAsync(idCategoria, includeDeleted: false, cancellationToken) is null)
+        {
+            throw new DomainException("La categoría elegida no existe o fue dada de baja.");
+        }
+
+        var articulos = await _articuloRepository.FindAsync(
+            a => ids.Contains(a.Id) && a.IdCategoria != idCategoria,
+            includeDeleted: false,
+            cancellationToken);
+        foreach (var articulo in articulos)
+        {
+            articulo.CambiarCategoria(idCategoria);
+            await _articuloRepository.UpdateAsync(articulo, cancellationToken);
+        }
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
