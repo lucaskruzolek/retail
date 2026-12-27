@@ -1,0 +1,57 @@
+name: Supabase - Migraciones y Pruebas
+
+# Aplica todas las migraciones sobre un PostgreSQL vacio y corre las pruebas de permisos y reportes. No se conecta al
+# proyecto real: al llegar a main las aplica la integracion de Supabase con GitHub (docs/SINCRONIZACION_NUBE.md).
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/supabase.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  migraciones:
+    name: Migraciones de Supabase
+    # Linux: es solo SQL (sin WPF ni .NET) y los contenedores de servicio no funcionan en Windows.
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+
+    steps:
+      - name: Descargar repositorio (Checkout)
+        uses: actions/checkout@v4
+
+      - name: Preparar la base como un proyecto de Supabase
+        run: psql -X -q -v ON_ERROR_STOP=1 -f supabase/tests/preparar_postgres.sql
+
+      - name: Aplicar las migraciones en orden
+        # Cada archivo en una transaccion, igual que la integracion de Supabase.
+        run: |
+          for archivo in supabase/migrations/*.sql; do
+            echo "$archivo"
+            psql -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$archivo"
+          done
+
+      - name: Probar permisos, busquedas, pendientes y reportes
+        run: psql -X -q -v ON_ERROR_STOP=1 -f supabase/tests/permisos_y_reportes.sql

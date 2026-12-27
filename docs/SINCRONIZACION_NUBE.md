@@ -54,8 +54,12 @@ curl -s "$URL/rest/v1/rpc/buscar_lista" -H "apikey: $CLAVE" -H "Content-Type: ap
 
 ## Mantenimiento
 
-* **Cambios de tablas:** toda migración de EF Core que agregue tablas o columnas necesita su par en `supabase/migrations/`,
-  aplicado en Supabase **antes** de instalar la versión. La prueba `TablaDeLaCopiaTests` falla si falta.
+* **Cambios de tablas:** toda migración de EF Core que agregue tablas o columnas necesita su par en `supabase/migrations/`.
+  La prueba `TablaDeLaCopiaTests` falla si falta. Las reglas de compatibilidad están en `AGENTS.md`.
+* **Aplicación automática:** cada PR que toca `supabase/` prueba las migraciones en un PostgreSQL vacío (`supabase.yml`). Al
+  llegar a `main`, las aplica la integración de Supabase con GitHub, que se activa una vez en **Project Settings →
+  Integrations**: repositorio `lucaskruzolek/retail`, directorio `.`, **Deploy to production** y rama `main`. Mientras no
+  esté activa, se aplican a mano antes de instalar la versión.
 * **`sincronizar --completo`:** vuelve a subir todo, por ejemplo si alguien tocó la copia a mano.
 * **Lo ya subido** se recuerda en `%ProgramData%\Retail\sincronizacion-nube.estado`. Si se borra, se vuelve a subir todo.
 * **"La nube no aceptó el token":** venció o su clave no se importó en Supabase.

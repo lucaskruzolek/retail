@@ -155,7 +155,13 @@ powershell -ExecutionPolicy Bypass -File scripts/probar.ps1 -Suites Todo -Config
 > [!NOTE]
 > `dotnet format --verify-no-changes` ya no es una compuerta (ni local ni en CI): sus verificaciones de estilo (`style`) y de analizadores (`analyzers`) las repite la compilación con `EnforceCodeStyleInBuild` y `TreatWarningsAsErrors`, y la de espaciado (`whitespace`) costaba una segunda compilación (80–120 s en CI) para algo que no cambia el comportamiento. La Ley 7 se sigue respetando: los archivos nuevos o generados (por ejemplo, migraciones de EF Core) se formatean con `dotnet format whitespace Retail.sln` antes del commit.
 
-### 3. Sincronización Obligatoria del Mapa Semántico
+### 3. Cambios de Tablas y Copia en la Nube
+Toda migración de EF Core que cambie tablas o columnas lleva, en el mismo PR, una **nueva** migración en `supabase/migrations/` (falla `TablaDeLaCopiaTests` si falta). Al hacer merge se aplica sobre la base real, mientras las PC siguen con la versión anterior; por eso:
+* **Solo cambios compatibles:** columnas nuevas opcionales o con valor por defecto. Borrar, renombrar o volver obligatoria una columna se hace en una versión posterior, cuando todas las PC ya no usen la anterior.
+* **Nunca editar una migración que ya llegó a `main`:** Supabase no la vuelve a aplicar. Se corrige con otra.
+* **Tablas nuevas:** RLS y permisos explícitos para `agente` (sin datos personales) y `retail_sync`, con su caso en `supabase/tests/permisos_y_reportes.sql`.
+
+### 4. Sincronización Obligatoria del Mapa Semántico
 Si la tarea agregó, renombró o eliminó archivos estructurales (entidades, enumeraciones, excepciones de dominio, contratos de interfaz, DTOs, vistas XAML o flujos de CI/CD), el agente **debe actualizar [`docs/MAPA_DEL_PROYECTO.md`](docs/MAPA_DEL_PROYECTO.md)** antes de responder al usuario. Cada entrada nueva es **una sola línea corta** (enlace y responsabilidad, máximo 200 caracteres); el detalle va en el código o en el documento del módulo. Al tocar una entrada existente, no alargarla.
 
 > [!CAUTION]
