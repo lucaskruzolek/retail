@@ -18,10 +18,11 @@ public partial class PresupuestoFormDialog : FluentWindow
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        MaxHeight = SystemParameters.WorkArea.Height;
-        MaxWidth = SystemParameters.WorkArea.Width;
-
         InitializeComponent();
+
+        // En pantallas chicas abre dentro del área de trabajo. Sin MaxWidth/MaxHeight: recortarían la ventana maximizada.
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
 
         // Un presupuesto nuevo empieza por el buscador (lo habitual es cargar artículos); al corregir también, y primero se
         // resuelve el cliente del original (R-2).

@@ -16,10 +16,11 @@ public partial class DetallePresupuestoDialog : FluentWindow
         ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         DataContext = ViewModel;
 
-        MaxHeight = SystemParameters.WorkArea.Height;
-        MaxWidth = SystemParameters.WorkArea.Width;
-
         InitializeComponent();
+
+        // En pantallas chicas abre dentro del área de trabajo. Sin MaxWidth/MaxHeight: recortarían la ventana maximizada.
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
 
         Loaded += async (_, _) =>
         {

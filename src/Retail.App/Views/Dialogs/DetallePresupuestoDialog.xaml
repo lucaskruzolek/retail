@@ -10,11 +10,13 @@
                  Language="es-AR"
                  Width="540"
                  Height="720"
+                 MinWidth="540"
+                 MinHeight="640"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
                  Background="{DynamicResource DialogBackgroundBrush}"
-                 ResizeMode="NoResize">
+                 ResizeMode="CanResizeWithGrip">
 
     <ui:FluentWindow.Resources>
         <ResourceDictionary>
@@ -83,7 +85,7 @@
         </Grid.RowDefinitions>
 
         <!-- Barra de título estandarizada del sistema de diseño -->
-        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" />
+        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" PermitirMaximizar="True" />
 
         <!-- Sección: datos del presupuesto. El número va en el título de la ventana y el estado en el encabezado de la sección. -->
         <Border Grid.Row="1" Style="{StaticResource DialogSectionStyle}" Margin="12,0,12,12">

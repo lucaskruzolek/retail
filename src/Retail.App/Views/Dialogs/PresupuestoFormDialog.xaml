@@ -10,11 +10,13 @@
                  Language="es-AR"
                  Width="960"
                  Height="760"
+                 MinWidth="860"
+                 MinHeight="640"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
                  Background="{DynamicResource DialogBackgroundBrush}"
-                 ResizeMode="NoResize">
+                 ResizeMode="CanResizeWithGrip">
 
     <ui:FluentWindow.Resources>
         <ResourceDictionary>
@@ -30,7 +32,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" />
+        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" PermitirMaximizar="True" />
 
         <!-- Estado 1, sección: datos del presupuesto. El título interno nunca se imprime (PS-20). -->
         <Border Grid.Row="1"
