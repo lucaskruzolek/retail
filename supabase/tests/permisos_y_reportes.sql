@@ -88,6 +88,12 @@ select public.crear_lista('  Lista   zz ', '[{"id_articulo": 9001, "cantidad": 1
 select pruebas.verificar((select count(*) = 2 and sum(cantidad) = 4 from public.renglones_lista_pendientes r
     join public.listas_pendientes l on l.id = r.id_pendiente where l.nombre = 'Lista zz'), 'crear lista y sumar repetidos');
 select public.crear_presupuesto('[{"id_articulo": 9001, "cantidad": 2}]', 'Presupuesto zz', 9001);
+select public.crear_presupuesto('[{"id_articulo": 9002, "cantidad": 1}, {"id_articulo": 9001, "cantidad": 1}, {"id_articulo": 9002, "cantidad": 1}]', 'Orden zz');
+select public.crear_lista('Orden zz', '[{"id_articulo": 9002, "cantidad": 1}, {"id_articulo": 9001, "cantidad": 1}]');
+select pruebas.verificar((select array_agg(d.id_articulo order by d.orden) = array[9002, 9001] from public.detalle_presupuestos_pendientes d
+    join public.presupuestos_pendientes p on p.id = d.id_pendiente where p.titulo = 'Orden zz'), 'presupuesto en el orden pedido');
+select pruebas.verificar((select array_agg(r.id_articulo order by r.orden) = array[9002, 9001] from public.renglones_lista_pendientes r
+    join public.listas_pendientes l on l.id = r.id_pendiente where l.nombre = 'Orden zz'), 'lista en el orden pedido');
 reset role;
 select pruebas.debe_fallar('agente', 'select public.crear_lista(''LISTA ZZ'', ''[{"id_articulo": 9001, "cantidad": 1}]'')', '23505');
 
