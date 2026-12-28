@@ -47,7 +47,7 @@ public sealed class BandejaNubeTests : IDisposable
         presupuesto.Renglones.Should().Equal(new RenglonPresupuestoPendienteDto(10, "Cuaderno ñandú", 2, 100.25m));
         pedido!.Headers.Authorization!.ToString().Should().Be("Bearer claro-cifrado");
         pedido.Headers.GetValues("apikey").Should().Equal("publica");
-        pedido.RequestUri!.Query.Should().Contain("estado=eq.Pendiente");
+        pedido.RequestUri!.Query.Should().Contain("estado=eq.Pendiente").And.Contain("renglones.order=orden");
     }
 
     [Fact]

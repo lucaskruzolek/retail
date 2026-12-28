@@ -28,7 +28,7 @@ public sealed class BandejaNube : IBandejaNube
     public async Task<IReadOnlyList<ListaPendienteDto>> ObtenerListasAsync(CancellationToken cancellationToken = default)
     {
         var filas = await LeerAsync<ListaFila>(
-            "listas_pendientes?select=id,nombre,renglones:renglones_lista_pendientes(id_articulo,cantidad)&estado=eq.Pendiente&order=creado_en&limit=100",
+            "listas_pendientes?select=id,nombre,renglones:renglones_lista_pendientes(id_articulo,cantidad)&estado=eq.Pendiente&order=creado_en&renglones.order=orden&limit=100",
             cancellationToken);
         return filas.Select(f => new ListaPendienteDto(f.Id, f.Nombre, f.Renglones)).ToList();
     }
@@ -37,7 +37,7 @@ public sealed class BandejaNube : IBandejaNube
     {
         var filas = await LeerAsync<PresupuestoFila>(
             "presupuestos_pendientes?select=id,titulo,id_cliente,fecha_emision,fecha_vencimiento,total,"
-            + "renglones:detalle_presupuestos_pendientes(id_articulo,descripcion,cantidad,precio_unitario)&estado=eq.Pendiente&order=fecha_emision&limit=100",
+            + "renglones:detalle_presupuestos_pendientes(id_articulo,descripcion,cantidad,precio_unitario)&estado=eq.Pendiente&order=fecha_emision&renglones.order=orden&limit=100",
             cancellationToken);
         return filas.Select(f => new PresupuestoPendienteDto
         {

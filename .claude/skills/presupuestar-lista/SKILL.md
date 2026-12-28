@@ -19,5 +19,6 @@ Conexión y funciones disponibles: `docs/SINCRONIZACION_NUBE.md`, sección "Uso 
 
 Agregar acá, no en la memoria, cada corrección suya que valga para futuras cotizaciones.
 
+* **Orden:** la cotización, el presupuesto y la lista (`renglones`) respetan el orden de la foto o del texto recibido.
 * **Carpeta N° 3, si se piden anillos:** un par de anillos de 50 (`AROS DE CARPETA 50MM`, cantidad 2: se venden por unidad).
 * **Carpeta N° 5:** un par de anillos de 40 (`AROS DE CARPETA 40MM`, cantidad 2).

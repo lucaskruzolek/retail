@@ -49,7 +49,7 @@ curl -s "$URL/rest/v1/rpc/buscar_lista" -H "apikey: $CLAVE" -H "Content-Type: ap
 | `reporte_resumen`, `reporte_ventas_por_periodo`, `reporte_ranking_articulos`, `reporte_rentabilidad`, `reporte_inventario`, `reporte_stock_critico`, `reporte_sin_movimiento` | Estadísticas ya calculadas, con los mismos criterios que el escritorio |
 | `consultar(sql, limite)` | Otra consulta de solo lectura, con límite de filas |
 
-`renglones` es `[{"id_articulo": 1, "cantidad": 2}]`. Antes de informar precios o stock, revisar en la tabla
+`renglones` es `[{"id_articulo": 1, "cantidad": 2}]`. Retail los muestra en ese mismo orden. Antes de informar precios o stock, revisar en la tabla
 `sincronizaciones` cuándo se actualizó la copia. No descargar tablas completas.
 
 ## Mantenimiento
