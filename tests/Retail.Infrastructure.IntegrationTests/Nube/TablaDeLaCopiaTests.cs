@@ -38,10 +38,10 @@ public partial class TablaDeLaCopiaTests
     {
         var sql = string.Join('\n', Directory.GetFiles(CarpetaDeMigraciones(), "*.sql").Order().Select(File.ReadAllText));
         var tablas = CrearTabla().Matches(sql)
-            .Where(m => !m.Groups[1].Value.EndsWith("_pendientes", StringComparison.Ordinal) && m.Groups[1].Value != "sincronizaciones")
+            .Where(m => !EsPropiaDeLaNube(m.Groups[1].Value))
             .ToDictionary(m => m.Groups[1].Value, m => Columna().Matches(m.Groups[2].Value).Select(c => c.Groups[1].Value).ToList());
 
-        foreach (Match agregada in AgregarColumna().Matches(sql))
+        foreach (var agregada in AgregarColumna().Matches(sql).Where(m => !EsPropiaDeLaNube(m.Groups[1].Value)))
         {
             // Las columnas generadas (la búsqueda) las calcula la nube: no se suben.
             if (!agregada.Groups[3].Value.Contains("generated", StringComparison.OrdinalIgnoreCase))
@@ -51,6 +51,12 @@ public partial class TablaDeLaCopiaTests
         }
 
         return tablas.ToDictionary(t => t.Key, t => t.Value.Order().ToList());
+    }
+
+    /// <summary>Tablas que existen solo en la nube: Retail no las sube.</summary>
+    private static bool EsPropiaDeLaNube(string tabla)
+    {
+        return tabla.EndsWith("_pendientes", StringComparison.Ordinal) || tabla == "sincronizaciones";
     }
 
     private static string CarpetaDeMigraciones()
