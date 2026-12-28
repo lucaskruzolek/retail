@@ -25,3 +25,5 @@ Agregar acá, no en la memoria, cada corrección suya que valga para futuras cot
 * **Bolígrafo o birome:** dar preferencia a los BIC.
 * **Regla, escuadra y semicírculo (transportador) pedidos juntos:** dar preferencia al set de geometría que trae las tres
   piezas (`SET GEOMETRIA ... X3`) en lugar de cotizarlas sueltas.
+* **Etiquetas:** cada unidad (`ETIQUETAS / OJALILLOS / VARIOS (unidad)`) es una plancha de 12 etiquetas. Cotizar por plancha, no por
+  etiqueta: si se piden dos carpetas con etiqueta, alcanza con una unidad.
