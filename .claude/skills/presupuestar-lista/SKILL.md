@@ -22,3 +22,6 @@ Agregar acá, no en la memoria, cada corrección suya que valga para futuras cot
 * **Orden:** la cotización, el presupuesto y la lista (`renglones`) respetan el orden de la foto o del texto recibido.
 * **Carpeta N° 3, si se piden anillos:** un par de anillos de 50 (`AROS DE CARPETA 50MM`, cantidad 2: se venden por unidad).
 * **Carpeta N° 5:** un par de anillos de 40 (`AROS DE CARPETA 40MM`, cantidad 2).
+* **Bolígrafo o birome:** dar preferencia a los BIC.
+* **Regla, escuadra y semicírculo (transportador) pedidos juntos:** dar preferencia al set de geometría que trae las tres
+  piezas (`SET GEOMETRIA ... X3`) en lugar de cotizarlas sueltas.
