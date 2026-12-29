@@ -58,7 +58,7 @@ LQ-04 y LQ-05 las definió el comercio. El 2026-12-29 se aprobó el plan complet
 | LQ-02 | Las ventas originales no cambian precios, ítems ni total | Son documentos históricos: muestran qué se entregó y a qué precio |
 | LQ-03 | Se eligen **ventas completas**. Una venta se liquida una sola vez | "Las ventas que abona". Pagar media venta obligaría a repartir el importe entre renglones |
 | LQ-04 | **Actualizar los precios es opcional.** Se elige un modo para **toda** la liquidación: *Mantener los precios originales* o *Actualizar a los precios de hoy* | Decisión del comercio: depende de si conviene y de lo pactado con el cliente |
-| LQ-05 | Antes de elegir se muestran los **dos totales y su diferencia** | Permite ver si actualizar favorece al comercio |
+| LQ-05 | Antes de elegir se muestran los **dos totales** | Permite ver si actualizar favorece al comercio |
 | LQ-06 | Ningún modo viene elegido y no se puede confirmar sin elegir. Si los totales coinciden, no se pregunta y se registra como original | Un valor sugerido se acepta sin leer. Aquí el error es cobrar mal a un cliente |
 | LQ-07 | La liquidación guarda el modo y, en cada renglón, el precio original y el aplicado | Queda documentado qué se cobró, quién lo decidió (`IdUsuario`) y por cuánto |
 | LQ-08 | Cualquier operador puede liquidar y elegir el modo. El cobro exige ser dueño del turno abierto | Coincide con las cobranzas (MT-14) y los descuentos (DC-07) |
@@ -67,7 +67,7 @@ LQ-04 y LQ-05 las definió el comercio. El 2026-12-29 se aprobó el plan complet
 
 | ID | Decisión | Fundamento |
 | :--- | :--- | :--- |
-| LQ-09 | Se usa `Articulo.PrecioVenta` del momento, aunque sea menor que el original. Un artículo dado de baja conserva el original y se avisa | El modo se elige viendo el resultado (LQ-05). Un artículo de baja no tiene un precio vigente confiable |
+| LQ-09 | Se usa `Articulo.PrecioVenta` del momento, aunque sea menor que el original. Un artículo dado de baja conserva el original y su renglón lo indica | El modo se elige viendo el resultado (LQ-05). Un artículo de baja no tiene un precio vigente confiable |
 | LQ-10 | Los descuentos se conservan: el porcentual se recalcula y el fijo mantiene sus pesos, con el tope de DC-05 | Mismo criterio que un presupuesto vencido (DC-14) |
 | LQ-11 | El descuento general se calcula **venta por venta** y se prorratea en sus renglones. El residuo de redondeo va al renglón de mayor importe | Cada venta tiene su propio descuento. Prorratearlo sobre el conjunto alteraría el IVA de las otras |
 | LQ-12 | El servidor recalcula al confirmar. Si el total difiere del que vio el operador, no guarda y pide revisarlo | Otra terminal pudo cambiar un precio. Mismo criterio que D-11 |
@@ -265,7 +265,7 @@ En **Clientes**, la acción **Liquidar cuenta** abre un diálogo redimensionable
 │                                                                │
 │ ¿Qué precios se cobran?                                        │
 │ ( ) Mantener los originales         $ 15.000                   │
-│ ( ) Actualizar a los de hoy         $ 16.900   + $ 1.900       │
+│ ( ) Actualizar a los de hoy         $ 16.900                   │
 │                                                                │
 │ Pagado a cuenta  − $ 2.000          A cobrar   $ —             │
 │ Medio [Efectivo ▾]   ☑ Facturar   ☑ Imprimir                   │
@@ -273,7 +273,6 @@ En **Clientes**, la acción **Liquidar cuenta** abre un diálogo redimensionable
 └────────────────────────────────────────────────────────────────┘
 ```
 
-* La diferencia se muestra con signo y texto ("$ 1.900 más" o "menos"), no solo con color.
 * Cada venta se despliega para ver precio original y de hoy por artículo.
 * **Anteriores** permite reimprimir, descargar el PDF y facturar lo que quedó sin factura.
 * La acción de cobranza pasa a llamarse **Registrar pago a cuenta**.

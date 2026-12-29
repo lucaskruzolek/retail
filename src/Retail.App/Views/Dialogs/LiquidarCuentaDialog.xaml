@@ -195,36 +195,31 @@
 
                     <!-- Precios: ninguno viene marcado, para que la elección sea consciente (LQ-06) -->
                     <StackPanel>
-                        <TextBlock Text="¿Qué precios se cobran?" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackSm}" />
-                        <components:SelectorSegmentado Margin="{StaticResource StackSm}"
-                                                       Visibility="{Binding HayQueElegirPrecio, Converter={StaticResource BoolToVisConverter}}">
-                            <UniformGrid Columns="2">
-                                <RadioButton IsChecked="{Binding EsOriginal, Mode=TwoWay}"
-                                             AutomationProperties.Name="Mantener los precios originales"
-                                             Style="{StaticResource SegmentedRadioButtonStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="Mantener originales" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{Binding TotalOriginalTexto}" FontFamily="{StaticResource FontFamilyNumeric}" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" />
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton IsChecked="{Binding EsActualizado, Mode=TwoWay}"
-                                             AutomationProperties.Name="Actualizar a los precios de hoy"
-                                             Style="{StaticResource SegmentedRadioButtonStyle}">
-                                    <StackPanel>
-                                        <TextBlock Text="Actualizar a hoy" HorizontalAlignment="Center" />
-                                        <TextBlock Text="{Binding TotalActualizadoTexto}" FontFamily="{StaticResource FontFamilyNumeric}" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" />
-                                    </StackPanel>
-                                </RadioButton>
-                            </UniformGrid>
-                        </components:SelectorSegmentado>
-                        <TextBlock Text="{Binding DiferenciaTexto}" Style="{StaticResource TextBlockBodySecondary}" TextWrapping="Wrap" />
-                        <TextBlock Text="Los artículos dados de baja conservan su precio original."
-                                   Style="{StaticResource TextBlockCaptionSecondary}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"
-                                   Visibility="{Binding HayArticulosDeBaja, Converter={StaticResource BoolToVisConverter}}" />
+                        <StackPanel Margin="0,0,0,16" Visibility="{Binding HayQueElegirPrecio, Converter={StaticResource BoolToVisConverter}}">
+                            <TextBlock Text="Precios *" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
+                            <components:SelectorSegmentado>
+                                <UniformGrid Columns="2">
+                                    <RadioButton IsChecked="{Binding EsOriginal, Mode=TwoWay}"
+                                                 AutomationProperties.Name="Mantener los precios originales"
+                                                 Style="{StaticResource SegmentedRadioButtonStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="Originales" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding TotalOriginalTexto}" FontFamily="{StaticResource FontFamilyNumeric}" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton IsChecked="{Binding EsActualizado, Mode=TwoWay}"
+                                                 AutomationProperties.Name="Actualizar a los precios de hoy"
+                                                 Style="{StaticResource SegmentedRadioButtonStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="De hoy" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{Binding TotalActualizadoTexto}" FontFamily="{StaticResource FontFamilyNumeric}" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" />
+                                        </StackPanel>
+                                    </RadioButton>
+                                </UniformGrid>
+                            </components:SelectorSegmentado>
+                        </StackPanel>
 
-                        <TextBlock Text="A cobrar" Style="{StaticResource TextBlockBodySecondary}" Margin="0,16,0,0" />
+                        <TextBlock Text="A cobrar" Style="{StaticResource TextBlockBodySecondary}" />
                         <TextBlock Text="{Binding ACobrarTexto}" Style="{StaticResource TextBlockCurrencyLarge}" Foreground="{DynamicResource TextPrimaryBrush}" />
                         <TextBlock Text="{Binding ACuentaTexto}"
                                    Style="{StaticResource TextBlockCaptionSecondary}"

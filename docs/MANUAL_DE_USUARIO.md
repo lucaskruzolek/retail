@@ -275,7 +275,7 @@ En **Clientes** hay dos formas de cobrar:
 
 ### Liquidar cuenta
 1. Elija el cliente y presione **Liquidar cuenta**. Se listan sus ventas pendientes, todas marcadas. Desmarque las que no paga.
-2. Compare los totales y elija **Mantener originales** o **Actualizar a hoy**. La elección vale para todas las ventas marcadas. Si los totales coinciden, no se pregunta.
+2. Compare los totales y elija precios **Originales** o **De hoy**. La elección vale para todas las ventas marcadas. Si los totales coinciden, no se pregunta.
    * La flecha de cada venta muestra sus artículos, con el precio de entonces y el de hoy.
    * Un artículo dado de baja conserva su precio original.
 3. Revise **A cobrar**. Lo que el cliente ya pagó a cuenta está descontado.

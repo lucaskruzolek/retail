@@ -146,20 +146,6 @@ public partial class LiquidarCuentaViewModel : ObservableObject
 
     public string TotalActualizadoTexto => TotalActualizado.ToString("C2", CulturaArgentina);
 
-    public string DiferenciaTexto
-    {
-        get
-        {
-            decimal diferencia = TotalActualizado - TotalOriginal;
-            return diferencia switch
-            {
-                > 0m => $"Actualizar cobra {diferencia.ToString("C2", CulturaArgentina)} más.",
-                < 0m => $"Actualizar cobra {(-diferencia).ToString("C2", CulturaArgentina)} menos.",
-                _ => "Los precios de hoy dan el mismo total."
-            };
-        }
-    }
-
     private ModoPrecioLiquidacionEnum? ModoEfectivo => HayQueElegirPrecio ? ModoElegido : ModoPrecioLiquidacionEnum.Original;
 
     private decimal? Total => ModoEfectivo switch
@@ -176,13 +162,11 @@ public partial class LiquidarCuentaViewModel : ObservableObject
 
     public bool TieneACuenta => _cuenta is { ACuenta: > 0m };
 
-    public string ACuentaTexto => $"Ya pagó a cuenta: {(_cuenta?.ACuenta ?? 0m).ToString("C2", CulturaArgentina)}";
+    public string ACuentaTexto => $"Pagado a cuenta: {(_cuenta?.ACuenta ?? 0m).ToString("C2", CulturaArgentina)}";
 
-    public string ACobrarTexto => ACobrar?.ToString("C2", CulturaArgentina) ?? "Elija los precios";
+    public string ACobrarTexto => ACobrar?.ToString("C2", CulturaArgentina) ?? "—";
 
     public bool HayQueCobrar => ACobrar is > 0m;
-
-    public bool HayArticulosDeBaja => HayQueElegirPrecio && Elegidas.Any(v => v.TieneArticuloDeBaja);
 
     /// <summary>Selecciona o quita todas las ventas. Nulo: hay algunas elegidas.</summary>
     public bool? TodasElegidas

@@ -67,7 +67,8 @@ public class LiquidarCuentaViewModelTests
         _sut.EsOriginal.Should().BeFalse();
         _sut.EsActualizado.Should().BeFalse();
         _sut.ACobrar.Should().BeNull();
-        _sut.DiferenciaTexto.Should().Contain("2.400,00 más");
+        _sut.TotalOriginalTexto.Should().EndWith("43.500,00");
+        _sut.TotalActualizadoTexto.Should().EndWith("45.900,00");
         _sut.ConfirmarCommand.CanExecute(null).Should().BeFalse();
     }
 
