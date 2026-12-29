@@ -9,6 +9,7 @@ using Retail.App.ViewModels.Comun;
 using Retail.Application.DTOs.Sesiones;
 using Retail.Application.DTOs.Usuarios;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
@@ -584,8 +585,7 @@ public partial class UsuariosViewModel : ObservableObject, IDisposable
         {
             var texto = FiltroBusqueda.Trim();
             query = query.Where(u =>
-                u.NombreUsuario.Contains(texto, StringComparison.OrdinalIgnoreCase) ||
-                u.NombreCompleto.Contains(texto, StringComparison.OrdinalIgnoreCase));
+                ReglasBusqueda.Coincide(texto, u.NombreUsuario, u.NombreCompleto));
         }
 
         _cacheFiltrados = query

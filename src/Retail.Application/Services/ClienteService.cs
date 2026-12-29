@@ -61,9 +61,9 @@ public class ClienteService : IClienteService
         {
             var term = consulta.TerminoBusqueda.Trim();
             query = query.Where(c =>
-                c.RazonSocialONombre.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                (c.NumeroDocumento != null && c.NumeroDocumento.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
-                (c.Email != null && c.Email.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                ReglasBusqueda.Coincide(term, c.RazonSocialONombre) ||
+                ReglasBusqueda.Contiene(c.NumeroDocumento, term) ||
+                ReglasBusqueda.Contiene(c.Email, term));
         }
 
         if (consulta.CondicionIva.HasValue)
@@ -85,7 +85,10 @@ public class ClienteService : IClienteService
             query = query.Where(c => c.TieneCuentaCorriente == conCuentaCorriente);
         }
 
-        var filtrados = query.OrderBy(c => c.RazonSocialONombre).ToList();
+        var filtrados = query
+            .OrderBy(c => ReglasBusqueda.Relevancia(c.RazonSocialONombre, consulta.TerminoBusqueda))
+            .ThenBy(c => c.RazonSocialONombre)
+            .ToList();
         int tamano = Math.Max(1, consulta.TamanoPagina);
         int pagina = Math.Max(1, consulta.Pagina);
         var items = filtrados.Skip((pagina - 1) * tamano).Take(tamano).ToList();
@@ -122,10 +125,11 @@ public class ClienteService : IClienteService
         string termino = terminoBusqueda.Trim();
 
         return todos
-            .Where(c => c.RazonSocialONombre.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-                        (c.NumeroDocumento != null && c.NumeroDocumento.Contains(termino, StringComparison.OrdinalIgnoreCase)) ||
-                        (c.Email != null && c.Email.Contains(termino, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(c => c.RazonSocialONombre)
+            .Where(c => ReglasBusqueda.Coincide(termino, c.RazonSocialONombre) ||
+                        ReglasBusqueda.Contiene(c.NumeroDocumento, termino) ||
+                        ReglasBusqueda.Contiene(c.Email, termino))
+            .OrderBy(c => ReglasBusqueda.Relevancia(c.RazonSocialONombre, termino))
+            .ThenBy(c => c.RazonSocialONombre)
             .Select(MapToDto)
             .ToList();
     }

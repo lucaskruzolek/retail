@@ -216,9 +216,10 @@ public class PedidoQueryService : IPedidoQueryService
         {
             string termino = consulta.TerminoBusqueda.Trim();
             bool esNumero = int.TryParse(termino, out int numero);
-            query = query.Where(p =>
-                EF.Functions.Like(p.Proveedor!.RazonSocial, $"%{termino}%") ||
-                (esNumero && p.Id == numero));
+            query = query.Where(BusquedaSql
+                .Todas<Pedido>(ReglasBusqueda.Palabras(termino), palabra => p =>
+                    EF.Functions.Like(p.Proveedor!.RazonSocial, palabra, BusquedaSql.Escape))
+                .O(p => esNumero && p.Id == numero));
         }
 
         // Filtros de selección múltiple: cada lista se traduce a IN en SQL. Lista vacía = sin filtro.

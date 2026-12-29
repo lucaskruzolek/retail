@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Infrastructure.Persistence.Context;
@@ -54,11 +55,13 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
 
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
-            var term = consulta.TerminoBusqueda.Trim();
-            query = query.Where(c =>
-                EF.Functions.Like(c.CodigoProveedor, $"%{term}%") ||
-                EF.Functions.Like(c.DescripcionProveedor, $"%{term}%") ||
-                (c.CodigoBarras != null && EF.Functions.Like(c.CodigoBarras, $"%{term}%")));
+            var codigo = BusquedaSql.PatronContiene(consulta.TerminoBusqueda.Trim());
+            query = query.Where(BusquedaSql
+                .Todas<CatalogoProveedor>(ReglasBusqueda.Palabras(consulta.TerminoBusqueda), palabra => c =>
+                    EF.Functions.Like(c.DescripcionProveedor, palabra, BusquedaSql.Escape))
+                .O(c =>
+                    EF.Functions.Like(c.CodigoProveedor, codigo, BusquedaSql.Escape) ||
+                    (c.CodigoBarras != null && EF.Functions.Like(c.CodigoBarras, codigo, BusquedaSql.Escape))));
         }
 
         // La vinculación se resuelve en SQL con subconsultas correlacionadas (Ley 8): el costo depende de la página,
@@ -114,8 +117,12 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
         // y las columnas codigo_barras usan la intercalación por defecto de la base, insensible a mayúsculas. Con fuentes
         // múltiples coincide también un artículo que ya tiene fuentes: el ítem se le suma como adicional (Track 4.3, K4).
         // Una presentación derivada no cuenta, porque no puede tener fuentes (RF-21).
-        var dtos = await query
-            .OrderBy(c => c.DescripcionProveedor)
+        var ordenados = string.IsNullOrWhiteSpace(consulta.TerminoBusqueda)
+            ? query.OrderBy(c => c.DescripcionProveedor)
+            : query.OrdenarPorRelevancia(c => c.DescripcionProveedor, consulta.TerminoBusqueda)
+                .ThenBy(c => c.DescripcionProveedor);
+
+        var dtos = await ordenados
             .ThenBy(c => c.Id)
             .Skip((pagina - 1) * tamanoPagina)
             .Take(tamanoPagina)

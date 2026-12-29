@@ -31,8 +31,11 @@ public class ClasificacionQueryService : IClasificacionQueryService
 
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var patron = $"%{filtro.Trim()}%";
-            query = query.Where(r => EF.Functions.Like(r.NombreRubro, patron));
+            foreach (var palabra in ReglasBusqueda.Palabras(filtro))
+            {
+                var patron = BusquedaSql.PatronContiene(palabra);
+                query = query.Where(r => EF.Functions.Like(r.NombreRubro, patron, BusquedaSql.Escape));
+            }
         }
 
         // El filtro global de borrado lógico rige tanto para los rubros como para las categorías contadas, así que
@@ -60,8 +63,11 @@ public class ClasificacionQueryService : IClasificacionQueryService
 
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var patron = $"%{filtro.Trim()}%";
-            query = query.Where(c => EF.Functions.Like(c.NombreCategoria, patron));
+            foreach (var palabra in ReglasBusqueda.Palabras(filtro))
+            {
+                var patron = BusquedaSql.PatronContiene(palabra);
+                query = query.Where(c => EF.Functions.Like(c.NombreCategoria, patron, BusquedaSql.Escape));
+            }
         }
 
         // D-26: el filtro por rubro se compone sobre el IQueryable y se resuelve en SQL (Ley 8)
@@ -97,8 +103,11 @@ public class ClasificacionQueryService : IClasificacionQueryService
 
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var patron = $"%{filtro.Trim()}%";
-            query = query.Where(m => EF.Functions.Like(m.NombreMarca, patron));
+            foreach (var palabra in ReglasBusqueda.Palabras(filtro))
+            {
+                var patron = BusquedaSql.PatronContiene(palabra);
+                query = query.Where(m => EF.Functions.Like(m.NombreMarca, patron, BusquedaSql.Escape));
+            }
         }
 
         return await query
@@ -142,8 +151,11 @@ public class ClasificacionQueryService : IClasificacionQueryService
         // El término se guarda en forma de comparación: el filtro se lleva a la misma forma y la comparación es exacta.
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var patron = $"%{ReglasClasificacion.NormalizarTexto(filtro)}%";
-            query = query.Where(t => EF.Functions.Like(t.Termino, patron));
+            foreach (var palabra in ReglasBusqueda.Palabras(ReglasClasificacion.NormalizarTexto(filtro)))
+            {
+                var patron = BusquedaSql.PatronContiene(palabra);
+                query = query.Where(t => EF.Functions.Like(t.Termino, patron, BusquedaSql.Escape));
+            }
         }
 
         if (idCategoria.HasValue)
@@ -200,9 +212,13 @@ public class ClasificacionQueryService : IClasificacionQueryService
         // Término y segunda palabra se guardan en forma de comparación: el filtro se lleva a la misma forma.
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var patron = $"%{ReglasClasificacion.NormalizarTexto(filtro)}%";
-            query = query.Where(x =>
-                EF.Functions.Like(x.Termino, patron) || EF.Functions.Like(x.Par.SegundaPalabra, patron));
+            foreach (var palabra in ReglasBusqueda.Palabras(ReglasClasificacion.NormalizarTexto(filtro)))
+            {
+                var patron = BusquedaSql.PatronContiene(palabra);
+                query = query.Where(x =>
+                    EF.Functions.Like(x.Termino, patron, BusquedaSql.Escape) ||
+                    EF.Functions.Like(x.Par.SegundaPalabra, patron, BusquedaSql.Escape));
+            }
         }
 
         if (!incluirIgnorados)
@@ -281,9 +297,15 @@ public class ClasificacionQueryService : IClasificacionQueryService
 
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var patronAlias = $"%{ReglasClasificacion.NormalizarTexto(filtro)}%";
-            var patronNombre = $"%{filtro.Trim()}%";
-            query = query.Where(x => EF.Functions.Like(x.Alias, patronAlias) || EF.Functions.Like(x.NombreMarca, patronNombre));
+            // El alias se guarda en forma de comparación; el nombre de la marca, con su grafía.
+            foreach (var palabra in ReglasBusqueda.Palabras(filtro))
+            {
+                var patronAlias = BusquedaSql.PatronContiene(ReglasClasificacion.NormalizarTexto(palabra));
+                var patronNombre = BusquedaSql.PatronContiene(palabra);
+                query = query.Where(x =>
+                    EF.Functions.Like(x.Alias, patronAlias, BusquedaSql.Escape) ||
+                    EF.Functions.Like(x.NombreMarca, patronNombre, BusquedaSql.Escape));
+            }
         }
 
         if (idMarca.HasValue)
@@ -312,10 +334,11 @@ public class ClasificacionQueryService : IClasificacionQueryService
 
         if (!string.IsNullOrWhiteSpace(filtro))
         {
-            var texto = filtro.Trim();
-            var patronPrefijo = $"{texto}%";
-            var patronNombre = $"%{texto}%";
-            query = query.Where(x => EF.Functions.Like(x.Prefijo, patronPrefijo) || EF.Functions.Like(x.NombreMarca, patronNombre));
+            var patronPrefijo = BusquedaSql.PatronEmpiezaCon(filtro.Trim());
+            query = query.Where(BusquedaSql
+                .Todas<PrefijoListadoDto>(ReglasBusqueda.Palabras(filtro), palabra => x =>
+                    EF.Functions.Like(x.NombreMarca, palabra, BusquedaSql.Escape))
+                .O(x => EF.Functions.Like(x.Prefijo, patronPrefijo, BusquedaSql.Escape)));
         }
 
         if (idMarca.HasValue)

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.ValueObjects;
@@ -15,8 +16,6 @@ namespace Retail.Infrastructure.Persistence.Services;
 /// </summary>
 public class ListaQueryService : IListaQueryService
 {
-    private const string CaracterDeEscape = "\\";
-
     private readonly RetailDbContext _context;
 
     public ListaQueryService(RetailDbContext context)
@@ -34,10 +33,10 @@ public class ListaQueryService : IListaQueryService
 
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
-            var patron = $"%{EscaparParaLike(consulta.TerminoBusqueda.Trim())}%";
-
             // La columna nombre tiene collation insensible a acentos y mayúsculas: "musica" encuentra "Música".
-            query = query.Where(l => EF.Functions.Like(l.Nombre, patron, CaracterDeEscape));
+            query = query.Where(BusquedaSql.Todas<ListaArticulos>(
+                ReglasBusqueda.Palabras(consulta.TerminoBusqueda),
+                palabra => l => EF.Functions.Like(l.Nombre, palabra, BusquedaSql.Escape)));
         }
 
         var totalRegistros = await query.CountAsync(cancellationToken);
@@ -46,8 +45,11 @@ public class ListaQueryService : IListaQueryService
         var pagina = Math.Max(1, consulta.Pagina);
 
         // R-2: se pagina antes de proyectar, así los agregados (conteo, suma, ventas) se calculan solo para la página.
-        var filas = await query
-            .OrderBy(l => l.Nombre)
+        var ordenadas = string.IsNullOrWhiteSpace(consulta.TerminoBusqueda)
+            ? query.OrderBy(l => l.Nombre)
+            : query.OrdenarPorRelevancia(l => l.Nombre, consulta.TerminoBusqueda).ThenBy(l => l.Nombre);
+
+        var filas = await ordenadas
             .ThenBy(l => l.Id)
             .Skip((pagina - 1) * tamanoPagina)
             .Take(tamanoPagina)
@@ -180,15 +182,5 @@ public class ListaQueryService : IListaQueryService
             MontoDescuento = montoGeneral,
             TotalEstimado = subtotal - montoGeneral
         };
-    }
-
-    /// <summary>Escapa los comodines de LIKE (%, _, [) y el propio carácter de escape.</summary>
-    private static string EscaparParaLike(string texto)
-    {
-        return texto
-            .Replace(CaracterDeEscape, CaracterDeEscape + CaracterDeEscape, StringComparison.Ordinal)
-            .Replace("%", CaracterDeEscape + "%", StringComparison.Ordinal)
-            .Replace("_", CaracterDeEscape + "_", StringComparison.Ordinal)
-            .Replace("[", CaracterDeEscape + "[", StringComparison.Ordinal);
     }
 }

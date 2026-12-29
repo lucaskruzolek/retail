@@ -7,6 +7,7 @@ using Retail.App.Services;
 using Retail.App.ViewModels.Comun;
 using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Exceptions;
 
 namespace Retail.App.ViewModels.Proveedores;
@@ -296,9 +297,10 @@ public partial class ProveedoresViewModel : ObservableObject, IDisposable
         {
             var termino = TextoBusqueda.Trim();
             _filtrados = _cacheProveedores
-                .Where(p => p.RazonSocial.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-                            p.Cuit.Contains(termino, StringComparison.OrdinalIgnoreCase) ||
-                            (p.Email != null && p.Email.Contains(termino, StringComparison.OrdinalIgnoreCase)))
+                .Where(p => ReglasBusqueda.Coincide(termino, p.RazonSocial) ||
+                            ReglasBusqueda.Contiene(p.Cuit, termino) ||
+                            ReglasBusqueda.Contiene(p.Email, termino))
+                .OrderBy(p => ReglasBusqueda.Relevancia(p.RazonSocial, termino))
                 .ToList();
         }
 
