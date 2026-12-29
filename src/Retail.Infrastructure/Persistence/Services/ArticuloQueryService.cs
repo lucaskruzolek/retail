@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Compras;
@@ -186,7 +187,14 @@ public class ArticuloQueryService : IArticuloQueryService
             .Where(a => !a.EsServicio && a.IdArticuloOrigen == null)
             .Where(a => _context.CatalogosProveedores.Any(c => c.IdProveedor == idProveedor && c.IdArticulo == a.Id));
 
-        return await FiltrarPorTexto(comprables, termino)
+        // Además de la descripción propia, vale cómo llama el proveedor al producto (lo que dice su comprobante).
+        var porCatalogo = _context.CatalogosProveedores
+            .Where(c => c.IdProveedor == idProveedor)
+            .Where(CatalogoProveedorQueryService.CoincideCon(termino))
+            .Select(c => c.IdArticulo);
+
+        return await comprables
+            .Where(CoincideConTexto(termino).O(a => porCatalogo.Contains(a.Id)))
             .OrdenarPorRelevancia(a => a.Descripcion, termino)
             .ThenBy(a => a.Descripcion)
             .Take(Math.Max(1, limite))
@@ -206,15 +214,61 @@ public class ArticuloQueryService : IArticuloQueryService
     // ("cuaderno 48") no debe coincidir con cualquier código de barras que lo contenga.
     private static IQueryable<Articulo> FiltrarPorTexto(IQueryable<Articulo> query, string termino)
     {
+        return query.Where(CoincideConTexto(termino));
+    }
+
+    private static Expression<Func<Articulo, bool>> CoincideConTexto(string termino)
+    {
         var codigo = BusquedaSql.PatronContiene(termino.Trim());
 
-        return query.Where(BusquedaSql
+        return BusquedaSql
             .Todas<Articulo>(ReglasBusqueda.Palabras(termino), palabra => a =>
                 EF.Functions.Like(a.Descripcion, palabra, BusquedaSql.Escape) ||
                 (a.Marca != null && EF.Functions.Like(a.Marca.NombreMarca, palabra, BusquedaSql.Escape)))
             .O(a =>
                 (a.CodigoBarras != null && EF.Functions.Like(a.CodigoBarras, codigo, BusquedaSql.Escape)) ||
-                a.CodigosAdicionales.Any(c => EF.Functions.Like(c.Codigo, codigo, BusquedaSql.Escape))));
+                a.CodigosAdicionales.Any(c => EF.Functions.Like(c.Codigo, codigo, BusquedaSql.Escape)));
+    }
+
+    public async Task<IReadOnlyDictionary<string, ArticuloParaCompraDto>> ObtenerParaCompraPorCodigosAsync(
+        IReadOnlyCollection<string> codigos,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(codigos);
+
+        var encontrados = await _context.Articulos
+            .AsNoTracking()
+            .Where(a => !a.EsServicio && a.IdArticuloOrigen == null)
+            .Where(a => (a.CodigoBarras != null && codigos.Contains(a.CodigoBarras))
+                || a.CodigosAdicionales.Any(c => codigos.Contains(c.Codigo)))
+            .Select(a => new
+            {
+                Articulo = new ArticuloParaCompraDto
+                {
+                    IdArticulo = a.Id,
+                    CodigoBarras = a.CodigoBarras,
+                    Descripcion = a.Descripcion,
+                    CostoReposicion = a.CostoReposicion,
+                    PorcentajeGanancia = a.PorcentajeGanancia,
+                    PrecioVenta = a.PrecioVenta
+                },
+                Adicionales = a.CodigosAdicionales.Select(c => c.Codigo).ToList()
+            })
+            .ToListAsync(cancellationToken);
+
+        var porCodigo = new Dictionary<string, ArticuloParaCompraDto>(StringComparer.OrdinalIgnoreCase);
+        foreach (var encontrado in encontrados)
+        {
+            foreach (var codigo in encontrado.Adicionales.Append(encontrado.Articulo.CodigoBarras))
+            {
+                if (codigo is not null && codigos.Contains(codigo, StringComparer.OrdinalIgnoreCase))
+                {
+                    porCodigo.TryAdd(codigo, encontrado.Articulo);
+                }
+            }
+        }
+
+        return porCodigo;
     }
 
     public async Task<IReadOnlyList<DisponibilidadArticuloDto>> ObtenerDisponibilidadAsync(

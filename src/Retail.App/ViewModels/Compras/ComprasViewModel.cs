@@ -2,11 +2,13 @@ using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Retail.App.Helpers;
 using Retail.App.Services;
+using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Compras;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
@@ -21,7 +23,8 @@ namespace Retail.App.ViewModels.Compras;
 
 /// <summary>
 /// ViewModel de la pantalla de ingreso de compras a distribuidores (Módulo 4.2): carga una factura o remito, ya sea
-/// recibiendo un pedido emitido (Track 4.3, P2.4) o agregando artículos a mano con el buscador.
+/// recibiendo un pedido emitido (Track 4.3, P2.4) o agregando artículos a mano con el buscador, que recorre todo el
+/// catálogo del proveedor. Un producto que la tienda todavía no tiene se da de alta sin salir de la pantalla.
 /// Todo acceso a datos pasa por <see cref="CargaSerializada"/> (H-19, Ley 4).
 /// Las excepciones de dominio, de concurrencia y de unicidad se muestran como mensajes; solo los errores
 /// inesperados van al log.
@@ -41,6 +44,7 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
     private readonly ICompraDialogService _dialogService;
     private readonly ICurrentUserSession _currentUserSession;
     private readonly ILogger<ComprasViewModel> _logger;
+    private readonly IInventarioService _inventarioService;
 
     // Renglones cuyo PropertyChanged escuchamos para recalcular el total y la habilitación del registro.
     private readonly HashSet<DetalleCompraItemViewModel> _renglonesObservados = new();
@@ -62,12 +66,13 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
     public ObservableCollection<ProveedorDto> OpcionesProveedor { get; } = new();
 
     public ObservableCollection<DetalleCompraItemViewModel> DetalleCompraItems { get; } = new();
-    public ObservableCollection<ArticuloParaCompraDto> ResultadosBusqueda { get; } = new();
+    public ObservableCollection<ResultadoBusquedaCompraDto> ResultadosBusqueda { get; } = new();
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ImportarPedidoCommand))]
     [NotifyPropertyChangedFor(nameof(PuedeImportarPedido))]
     [NotifyPropertyChangedFor(nameof(TieneProveedor))]
+    [NotifyCanExecuteChangedFor(nameof(NuevoArticuloCommand))]
     [NotifyPropertyChangedFor(nameof(OpcionProveedor))]
     private ProveedorDto? _proveedorSeleccionado;
 
@@ -119,7 +124,7 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
     private string _textoBusqueda = string.Empty;
 
     [ObservableProperty]
-    private ArticuloParaCompraDto? _resultadoSeleccionado;
+    private ResultadoBusquedaCompraDto? _resultadoSeleccionado;
 
     [ObservableProperty]
     private bool _mostrarResultados;
@@ -179,8 +184,8 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
     public bool GrillaVacia => DetalleCompraItems.Count == 0;
 
     public string TextoGrillaVacia => ProveedorSeleccionado is null
-        ? "Reciba un pedido emitido o elija un proveedor para buscar sus artículos."
-        : "Reciba un pedido emitido o busque un artículo de este proveedor para agregarlo.";
+        ? "Reciba un pedido emitido o elija un proveedor para buscar en su catálogo."
+        : "Reciba un pedido emitido o busque un producto de este proveedor para agregarlo.";
 
     /// <summary>
     /// Lista de comprobación de lo necesario para registrar la compra. Las cantidades y los costos inválidos solo
@@ -244,6 +249,7 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
         ICompraDialogService dialogService,
         ICurrentUserSession currentUserSession,
         ILogger<ComprasViewModel> logger,
+        IInventarioService inventarioService,
         IConfiguracionComercialService? configuracionComercial = null)
     {
         _configuracionComercial = configuracionComercial;
@@ -253,6 +259,7 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
         _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
         _currentUserSession = currentUserSession ?? throw new ArgumentNullException(nameof(currentUserSession));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _inventarioService = inventarioService ?? throw new ArgumentNullException(nameof(inventarioService));
         _carga = new CargaSerializada(_logger);
 
         DetalleCompraItems.CollectionChanged += OnRenglonesChanged;
@@ -387,7 +394,7 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
         await _carga.EjecutarAsync(
             token => hayQueBuscar
                 ? Task.Run(() => _compraService.BuscarArticulosAsync(termino, idProveedor, cancellationToken: token), token)
-                : Task.FromResult<IReadOnlyList<ArticuloParaCompraDto>>([]),
+                : Task.FromResult<IReadOnlyList<ResultadoBusquedaCompraDto>>([]),
             resultados =>
             {
                 if (!hayQueBuscar)
@@ -443,10 +450,131 @@ public partial class ComprasViewModel : ObservableObject, IDisposable
         TextoBusqueda = string.Empty;
     }
 
+    /// <summary>Agrega el resultado elegido; si el producto es nuevo, primero abre su alta.</summary>
     [RelayCommand]
-    private void AgregarResultadoSeleccionado()
+    private async Task AgregarResultadoSeleccionadoAsync()
     {
-        AgregarArticulo(ResultadoSeleccionado);
+        var resultado = ResultadoSeleccionado;
+        if (resultado is null)
+        {
+            return;
+        }
+
+        if (resultado.Articulo is not null)
+        {
+            AgregarArticulo(resultado.Articulo);
+        }
+        else
+        {
+            await DarDeAltaYAgregarAsync(resultado.ItemCatalogo, descripcion: null, codigoBarras: null);
+        }
+    }
+
+    // ── Alta de un producto nuevo ────────────────────────────────────────────
+
+    /// <summary>
+    /// Alta de un producto que no figura en el catálogo del proveedor. Lo escrito en el buscador pasa al formulario:
+    /// solo dígitos es un código de barras; cualquier otra cosa, la descripción.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(TieneProveedor))]
+    private async Task NuevoArticuloAsync()
+    {
+        var texto = TextoBusqueda.Trim();
+        var esCodigo = ReglasCodigoBarras.EsCodigoDeArticuloValido(texto);
+
+        await DarDeAltaYAgregarAsync(
+            item: null,
+            descripcion: esCodigo || texto.Length == 0 ? null : texto,
+            codigoBarras: esCodigo ? texto : null);
+    }
+
+    private async Task DarDeAltaYAgregarAsync(CatalogoProveedorDto? item, string? descripcion, string? codigoBarras)
+    {
+        MostrarResultados = false;
+        MensajeError = null;
+        MensajeEstado = null;
+
+        SolicitudAltaArticulo? solicitud = null;
+        await _carga.EjecutarOperacionAsync(
+            token => Task.Run(
+                async () =>
+                {
+                    // Secuenciales: comparten el DbContext de la pantalla (H-19).
+                    var categorias = await _inventarioService.ListarCategoriasAsync(token);
+                    var marcas = await _inventarioService.ListarMarcasAsync(token);
+                    var porcentaje = _configuracionComercial is null
+                        ? ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica
+                        : await _configuracionComercial.ObtenerPorcentajeGananciaPredeterminadoAsync(token);
+
+                    return new SolicitudAltaArticulo
+                    {
+                        Categorias = categorias.ToList(),
+                        Marcas = marcas.ToList(),
+                        RedondeoPrecio = _redondeoPrecio,
+                        PorcentajeGananciaPredeterminado = porcentaje,
+                        ItemCatalogo = item,
+                        Descripcion = descripcion,
+                        CodigoBarras = codigoBarras,
+                        AvisoStockInicial = "Lo recibido se suma al registrar la compra: no lo cuente acá."
+                    };
+                },
+                token),
+            resultado => solicitud = resultado,
+            ex =>
+            {
+                _logger.LogError(ex, "Error al preparar el alta de un artículo desde la compra");
+                MensajeError = "No se pudo abrir el alta de artículo.";
+            });
+
+        if (solicitud is null)
+        {
+            return;
+        }
+
+        ArticuloDto? creado = null;
+        var guardado = _dialogService.MostrarAltaArticulo(
+            solicitud,
+            async dto => creado = await CrearArticuloAsync(dto));
+
+        if (!guardado || creado is null)
+        {
+            return;
+        }
+
+        if (creado.EsServicio)
+        {
+            MensajeError = $"\"{creado.Descripcion}\" se creó como servicio: no forma parte de una compra.";
+            return;
+        }
+
+        AgregarArticulo(new ArticuloParaCompraDto
+        {
+            IdArticulo = creado.IdArticulo,
+            CodigoBarras = creado.CodigoBarras,
+            Descripcion = creado.Descripcion,
+            CostoReposicion = creado.CostoReposicion,
+            PorcentajeGanancia = creado.PorcentajeGanancia,
+            PrecioVenta = creado.PrecioVenta
+        });
+        MensajeEstado = $"\"{creado.Descripcion}\" se incorporó al catálogo y se agregó a la compra.";
+    }
+
+    // El error vuelve al formulario, que lo muestra y queda abierto para corregir.
+    private async Task<ArticuloDto> CrearArticuloAsync(CrearArticuloDto dto)
+    {
+        ArticuloDto? creado = null;
+        Exception? error = null;
+        await _carga.EjecutarOperacionAsync(
+            token => Task.Run(() => _inventarioService.CrearArticuloAsync(dto, token), token),
+            resultado => creado = resultado,
+            ex => error = ex);
+
+        if (error is not null)
+        {
+            ExceptionDispatchInfo.Throw(error);
+        }
+
+        return creado ?? throw new OperationCanceledException("Se cerró la pantalla antes de crear el artículo.");
     }
 
     [RelayCommand]

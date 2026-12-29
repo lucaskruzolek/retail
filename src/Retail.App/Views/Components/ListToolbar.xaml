@@ -25,7 +25,7 @@
                     IsEnabled="{Binding BuscadorHabilitado, ElementName=Raiz}"
                     Text="{Binding Texto, ElementName=Raiz, UpdateSourceTrigger=PropertyChanged}"
                     PlaceholderText="{Binding PlaceholderText, ElementName=Raiz}"
-                    Width="390"
+                    Width="{Binding AnchoBuscador, ElementName=Raiz}"
                     Height="{StaticResource ControlHeight}"
                     FontSize="{StaticResource FontSizeMd}"
                     VerticalAlignment="Center">

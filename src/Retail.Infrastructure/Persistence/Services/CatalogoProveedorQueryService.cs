@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Proveedores;
@@ -42,6 +43,22 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
         _context = context ?? throw new ArgumentNullException(nameof(context));
     }
 
+    /// <summary>
+    /// Búsqueda de texto sobre un ítem del catálogo: todas las palabras en la descripción, o lo escrito completo en el
+    /// código del proveedor o el de barras.
+    /// </summary>
+    internal static Expression<Func<CatalogoProveedor, bool>> CoincideCon(string termino)
+    {
+        var codigo = BusquedaSql.PatronContiene(termino.Trim());
+
+        return BusquedaSql
+            .Todas<CatalogoProveedor>(ReglasBusqueda.Palabras(termino), palabra => c =>
+                EF.Functions.Like(c.DescripcionProveedor, palabra, BusquedaSql.Escape))
+            .O(c =>
+                EF.Functions.Like(c.CodigoProveedor, codigo, BusquedaSql.Escape) ||
+                (c.CodigoBarras != null && EF.Functions.Like(c.CodigoBarras, codigo, BusquedaSql.Escape)));
+    }
+
     public async Task<CatalogoPaginadoDto> ObtenerCatalogoPaginadoAsync(
         ConsultaCatalogoProveedorDto consulta,
         CancellationToken cancellationToken = default)
@@ -55,13 +72,7 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
 
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
-            var codigo = BusquedaSql.PatronContiene(consulta.TerminoBusqueda.Trim());
-            query = query.Where(BusquedaSql
-                .Todas<CatalogoProveedor>(ReglasBusqueda.Palabras(consulta.TerminoBusqueda), palabra => c =>
-                    EF.Functions.Like(c.DescripcionProveedor, palabra, BusquedaSql.Escape))
-                .O(c =>
-                    EF.Functions.Like(c.CodigoProveedor, codigo, BusquedaSql.Escape) ||
-                    (c.CodigoBarras != null && EF.Functions.Like(c.CodigoBarras, codigo, BusquedaSql.Escape))));
+            query = query.Where(CoincideCon(consulta.TerminoBusqueda));
         }
 
         // La vinculación se resuelve en SQL con subconsultas correlacionadas (Ley 8): el costo depende de la página,

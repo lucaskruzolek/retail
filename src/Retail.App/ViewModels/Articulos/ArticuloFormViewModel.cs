@@ -221,6 +221,15 @@ public partial class ArticuloFormViewModel : ObservableObject
     public string TextoAjusteStock =>
         $"Ajuste: {_stockActualOriginal} → {StockActual} ({DiferenciaStock.ToString("+#;-#;0", CultureInfo.InvariantCulture)})";
 
+    /// <summary>
+    /// Aclaración bajo el stock inicial cuando el alta se abre desde una compra; nulo en los demás casos.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TieneAvisoStockInicial))]
+    private string? _avisoStockInicial;
+
+    public bool TieneAvisoStockInicial => !string.IsNullOrEmpty(AvisoStockInicial);
+
     public string EtiquetaStockActual => EsAlta ? "Stock inicial" : "Stock actual";
 
     /// <summary>
@@ -467,6 +476,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         decimal porcentajeGananciaPredeterminado = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica)
     {
         EsModoEdicion = false;
+        AvisoStockInicial = null;
         _precioGuardado = null;
         IdArticulo = 0;
         CodigoBarras = null;
@@ -685,6 +695,17 @@ public partial class ArticuloFormViewModel : ObservableObject
         {
             return;
         }
+
+        AgregarFuente(item);
+    }
+
+    /// <summary>
+    /// Suma el ítem a las fuentes del formulario, con las mismas reglas que "Agregar fuente". La usa también el alta que
+    /// parte de un ítem de catálogo (Compras).
+    /// </summary>
+    public void AgregarFuente(CatalogoProveedorDto item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
 
         var fila = FuenteFormularioFila.DesdeItemDeCatalogo(item, _reloj);
         Fuentes.Insert(PosicionPorCosto(fila), fila);

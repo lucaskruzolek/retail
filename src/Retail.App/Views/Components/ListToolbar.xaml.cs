@@ -34,6 +34,9 @@ public partial class ListToolbar : UserControl
     public static readonly DependencyProperty BuscadorHabilitadoProperty =
         DependencyProperty.Register(nameof(BuscadorHabilitado), typeof(bool), typeof(ListToolbar), new PropertyMetadata(true));
 
+    public static readonly DependencyProperty AnchoBuscadorProperty =
+        DependencyProperty.Register(nameof(AnchoBuscador), typeof(double), typeof(ListToolbar), new PropertyMetadata(390d));
+
     public ListToolbar()
     {
         InitializeComponent();
@@ -44,6 +47,12 @@ public partial class ListToolbar : UserControl
     /// sus teclas (flechas, Enter y Esc).
     /// </summary>
     public TextBox Buscador => CuadroBusqueda;
+
+    public double AnchoBuscador
+    {
+        get => (double)GetValue(AnchoBuscadorProperty);
+        set => SetValue(AnchoBuscadorProperty, value);
+    }
 
     /// <summary>Un buscador deshabilitado no recibe texto: la página lo apaga mientras le falta un dato previo.</summary>
     public bool BuscadorHabilitado

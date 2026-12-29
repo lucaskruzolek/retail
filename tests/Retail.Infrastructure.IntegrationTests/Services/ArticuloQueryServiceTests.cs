@@ -312,6 +312,26 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task BuscarParaCompraAsync_ConElNombreOCodigoDelProveedor_EncuentraElArticuloVinculado()
+    {
+        // Arrange
+        var articulo = CrearArticulo("Resma A4", codigoBarras: "801");
+        _context.Articulos.Add(articulo);
+        await _context.SaveChangesAsync();
+        var proveedor = await SembrarProveedorAsync("Distribuidora Sur", "20111111112");
+        await VincularAsync(proveedor, "ZX-77", articulo);
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var porCodigoDelProveedor = await _sut.BuscarParaCompraAsync("ZX-77", proveedor.Id, limite: 10);
+        var porCodigoDeBarras = await _sut.ObtenerParaCompraPorCodigosAsync(["801", "999"]);
+
+        // Assert
+        porCodigoDelProveedor.Should().ContainSingle().Which.IdArticulo.Should().Be(articulo.Id);
+        porCodigoDeBarras.Should().ContainSingle().Which.Key.Should().Be("801");
+    }
+
+    [Fact]
     public async Task ObtenerParaVentaPorCodigoBarrasAsync_CodigoExacto_DevuelveSoloEseArticulo()
     {
         // Arrange

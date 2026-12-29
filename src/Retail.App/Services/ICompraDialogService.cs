@@ -1,3 +1,4 @@
+using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Pedidos;
 
 namespace Retail.App.Services;
@@ -25,5 +26,12 @@ public interface ICompraDialogService
     /// Devuelve el pedido seleccionado o null si el usuario canceló la selección.
     /// </summary>
     Task<PedidoEmitidoDto?> MostrarSeleccionarPedidoModalAsync(int? idProveedor, string? razonSocialProveedor);
+
+    /// <summary>
+    /// Abre el alta de artículo (el mismo formulario del catálogo) con los datos de <paramref name="solicitud"/> ya
+    /// cargados. Guardar ejecuta <paramref name="onGuardarAsync"/>; si falla, el formulario muestra el error y sigue
+    /// abierto. Devuelve falso si se canceló.
+    /// </summary>
+    bool MostrarAltaArticulo(SolicitudAltaArticulo solicitud, Func<CrearArticuloDto, Task> onGuardarAsync);
 }
 

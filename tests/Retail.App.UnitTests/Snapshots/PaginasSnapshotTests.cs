@@ -237,7 +237,8 @@ public class PaginasSnapshotTests
                 Substitute.For<IPedidoService>(),
                 Substitute.For<ICompraDialogService>(),
                 Substitute.For<ICurrentUserSession>(),
-                Substitute.For<ILogger<ComprasViewModel>>());
+                Substitute.For<ILogger<ComprasViewModel>>(),
+                Substitute.For<IInventarioService>());
 
             // El combo parte de "Todos los proveedores" y los proveedores reales: se cargan antes de armar la vista
             Task.Run(() => viewModel.CargarProveedoresCommand.ExecuteAsync(null)).GetAwaiter().GetResult();
