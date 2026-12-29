@@ -69,7 +69,7 @@ public partial class CobroModalViewModel : ObservableObject
 
     public decimal CreditoDisponible => Cliente == null
         ? 0m
-        : Math.Max(0m, Cliente.LimiteCredito - Cliente.SaldoCuentaCorriente);
+        : Cliente.CreditoDisponible;
 
     public decimal TotalImputado => PagosImputados.Sum(p => p.Monto);
 
@@ -105,7 +105,9 @@ public partial class CobroModalViewModel : ObservableObject
 
     public string VueltoFormateado => Vuelto.ToString("C2", CulturaArgentina);
 
-    public string CreditoDisponibleFormateado => CreditoDisponible.ToString("C2", CulturaArgentina);
+    public string CreditoDisponibleFormateado => Cliente is { SinLimiteCredito: true }
+        ? "Sin límite"
+        : CreditoDisponible.ToString("C2", CulturaArgentina);
 
     public IReadOnlyList<MedioPagoEnum> MediosPagoDisponibles { get; } =
     [

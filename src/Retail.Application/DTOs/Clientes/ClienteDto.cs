@@ -22,8 +22,11 @@ public record class ClienteDto : BaseDto
     public string? Email { get; init; }
     public required bool TieneCuentaCorriente { get; init; }
     public required decimal LimiteCredito { get; init; }
+    public bool SinLimiteCredito { get; init; }
     public required decimal SaldoCuentaCorriente { get; init; }
-    public decimal CreditoDisponible => TieneCuentaCorriente ? Math.Max(0, LimiteCredito - SaldoCuentaCorriente) : 0;
+    public decimal CreditoDisponible => !TieneCuentaCorriente ? 0m
+        : SinLimiteCredito ? decimal.MaxValue
+        : Math.Max(0m, LimiteCredito - SaldoCuentaCorriente);
     public bool TieneDeuda => SaldoCuentaCorriente > 0m;
 
     /// <summary>"DNI: 12345678", o "Sin documento" si el cliente se cargó sin él.</summary>

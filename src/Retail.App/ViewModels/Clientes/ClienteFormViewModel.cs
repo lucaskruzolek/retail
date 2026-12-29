@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FluentValidation;
@@ -15,6 +16,7 @@ namespace Retail.App.ViewModels.Clientes;
 /// </summary>
 public partial class ClienteFormViewModel : ObservableObject
 {
+    private static readonly CultureInfo CulturaArgentina = new("es-AR");
     private const string MensajeNoSePudoConsultar = "No se pudo consultar ARCA. Podés cargar los datos a mano.";
 
     private readonly IPadronService? _padronService;
@@ -57,10 +59,49 @@ public partial class ClienteFormViewModel : ObservableObject
     private string? _email;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeEditarLimite))]
     private bool _tieneCuentaCorriente;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeEditarLimite))]
+    private bool _sinLimiteCredito;
+
+    [ObservableProperty]
     private decimal _limiteCredito;
+
+    private string _limiteCreditoTexto = "0";
+
+    public bool PuedeEditarLimite => TieneCuentaCorriente && !SinLimiteCredito;
+
+    /// <summary>
+    /// Lo que se ve en el cuadro del límite, sin separador de miles. Es texto para que el binding no lo reformatee
+    /// mientras se escribe.
+    /// </summary>
+    public string LimiteCreditoTexto
+    {
+        get => _limiteCreditoTexto;
+        set
+        {
+            if (SetProperty(ref _limiteCreditoTexto, value ?? string.Empty))
+            {
+                LimiteCredito = LeerImporte(_limiteCreditoTexto);
+            }
+        }
+    }
+
+    partial void OnLimiteCreditoChanged(decimal value)
+    {
+        if (LeerImporte(LimiteCreditoTexto) != value)
+        {
+            _limiteCreditoTexto = value.ToString("0.##", CulturaArgentina);
+            OnPropertyChanged(nameof(LimiteCreditoTexto));
+        }
+    }
+
+    private static decimal LeerImporte(string texto)
+    {
+        return decimal.TryParse(texto, NumberStyles.AllowDecimalPoint, CulturaArgentina, out var importe) ? importe : 0m;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EsAlta))]
@@ -280,6 +321,7 @@ public partial class ClienteFormViewModel : ObservableObject
     {
         if (!value)
         {
+            SinLimiteCredito = false;
             LimiteCredito = 0m;
         }
         else if (LimiteCredito <= 0m)
@@ -300,6 +342,7 @@ public partial class ClienteFormViewModel : ObservableObject
         Telefono = null;
         Email = null;
         TieneCuentaCorriente = false;
+        SinLimiteCredito = false;
         LimiteCredito = 0m;
         MensajeError = null;
     }
@@ -320,6 +363,7 @@ public partial class ClienteFormViewModel : ObservableObject
         Email = cliente.Email;
         TieneCuentaCorriente = cliente.TieneCuentaCorriente;
         LimiteCredito = cliente.LimiteCredito;
+        SinLimiteCredito = cliente.SinLimiteCredito;
         MensajeError = null;
     }
 
@@ -347,7 +391,8 @@ public partial class ClienteFormViewModel : ObservableObject
         Telefono = string.IsNullOrWhiteSpace(Telefono) ? null : Telefono.Trim(),
         Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
         TieneCuentaCorriente = TieneCuentaCorriente,
-        LimiteCredito = TieneCuentaCorriente ? LimiteCredito : 0m
+        LimiteCredito = PuedeEditarLimite ? LimiteCredito : 0m,
+        SinLimiteCredito = PuedeEditarLimite ? false : TieneCuentaCorriente
     };
 
     public ActualizarClienteDto GenerarActualizarDto() => new()
@@ -361,6 +406,7 @@ public partial class ClienteFormViewModel : ObservableObject
         Telefono = string.IsNullOrWhiteSpace(Telefono) ? null : Telefono.Trim(),
         Email = string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
         TieneCuentaCorriente = TieneCuentaCorriente,
-        LimiteCredito = TieneCuentaCorriente ? LimiteCredito : 0m
+        LimiteCredito = PuedeEditarLimite ? LimiteCredito : 0m,
+        SinLimiteCredito = PuedeEditarLimite ? false : TieneCuentaCorriente
     };
 }

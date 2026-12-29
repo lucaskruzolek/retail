@@ -161,9 +161,11 @@ public partial class PosViewModel : ObservableObject, IDisposable
 
     public decimal ClienteCreditoDisponible => Cliente == null
         ? 0m
-        : Math.Max(0m, Cliente.LimiteCredito - Cliente.SaldoCuentaCorriente);
+        : Cliente.CreditoDisponible;
 
-    public string ClienteCreditoDisponibleFormateado => ClienteCreditoDisponible.ToString("C2", CulturaArgentina);
+    public string ClienteCreditoDisponibleFormateado => Cliente is { SinLimiteCredito: true }
+        ? "Sin límite"
+        : ClienteCreditoDisponible.ToString("C2", CulturaArgentina);
 
     public int CantidadTotalArticulos => Items.Sum(i => i.Cantidad);
 

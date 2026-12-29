@@ -97,8 +97,17 @@
                             <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <TextBlock Text="Saldo Deudor Pendiente:"
                                            Style="{StaticResource TextBlockBodySecondary}" />
-                                <TextBlock Style="{StaticResource TextBlockCaptionSecondary}">
-                                    Límite asignado: <Run Text="{Binding Cliente.LimiteCredito, StringFormat='{}{0:C}', ConverterCulture='es-AR'}" />
+                                <TextBlock>
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource TextBlockCaptionSecondary}">
+                                            <Setter Property="Text" Value="{Binding Cliente.LimiteCredito, StringFormat='Límite asignado: {0:C}', ConverterCulture='es-AR'}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Cliente.SinLimiteCredito}" Value="True">
+                                                    <Setter Property="Text" Value="Límite asignado: Sin límite" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
                                 </TextBlock>
                             </StackPanel>
 

@@ -169,7 +169,7 @@ public class ClienteService : IClienteService
 
         if (dto.TieneCuentaCorriente)
         {
-            cliente.HabilitarCuentaCorriente(dto.LimiteCredito);
+            cliente.HabilitarCuentaCorriente(dto.LimiteCredito, dto.SinLimiteCredito);
         }
 
         await _clienteRepository.AddAsync(cliente, cancellationToken);
@@ -224,11 +224,11 @@ public class ClienteService : IClienteService
             {
                 if (!cliente.TieneCuentaCorriente)
                 {
-                    cliente.HabilitarCuentaCorriente(dto.LimiteCredito);
+                    cliente.HabilitarCuentaCorriente(dto.LimiteCredito, dto.SinLimiteCredito);
                 }
                 else
                 {
-                    cliente.ModificarLimiteCredito(dto.LimiteCredito);
+                    cliente.ModificarLimiteCredito(dto.LimiteCredito, dto.SinLimiteCredito);
                 }
             }
             else if (cliente.TieneCuentaCorriente)
@@ -404,6 +404,7 @@ public class ClienteService : IClienteService
         Email = c.Email,
         TieneCuentaCorriente = c.TieneCuentaCorriente,
         LimiteCredito = c.LimiteCredito,
+        SinLimiteCredito = c.SinLimiteCredito,
         SaldoCuentaCorriente = c.SaldoCuentaCorriente
     };
 }

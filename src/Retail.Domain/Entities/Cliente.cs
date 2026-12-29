@@ -43,6 +43,9 @@ public class Cliente : BaseEntity, IAggregateRoot
 
     public decimal LimiteCredito { get; set; }
 
+    /// <summary>Cuenta corriente sin tope: <see cref="LimiteCredito"/> queda en cero y no se evalúa.</summary>
+    public bool SinLimiteCredito { get; set; }
+
     public decimal SaldoCuentaCorriente { get; set; }
 
     public ICollection<Venta> Ventas { get; set; } = new List<Venta>();
@@ -51,7 +54,10 @@ public class Cliente : BaseEntity, IAggregateRoot
 
     public ICollection<CobranzaCliente> Cobranzas { get; set; } = new List<CobranzaCliente>();
 
-    public decimal CreditoDisponible => TieneCuentaCorriente ? Math.Max(0m, LimiteCredito - SaldoCuentaCorriente) : 0m;
+    /// <summary>Sin límite de crédito vale <see cref="decimal.MaxValue"/>.</summary>
+    public decimal CreditoDisponible => !TieneCuentaCorriente ? 0m
+        : SinLimiteCredito ? decimal.MaxValue
+        : Math.Max(0m, LimiteCredito - SaldoCuentaCorriente);
 
     /// <summary>
     /// Método de creación del agregado: es la única forma de dar de alta un cliente. La cuenta corriente se
@@ -141,7 +147,7 @@ public class Cliente : BaseEntity, IAggregateRoot
         Email = emailNormalizado;
     }
 
-    public void HabilitarCuentaCorriente(decimal limiteCredito)
+    public void HabilitarCuentaCorriente(decimal limiteCredito, bool sinLimite = false)
     {
         if (limiteCredito < 0m)
         {
@@ -149,7 +155,8 @@ public class Cliente : BaseEntity, IAggregateRoot
         }
 
         TieneCuentaCorriente = true;
-        LimiteCredito = limiteCredito;
+        SinLimiteCredito = sinLimite;
+        LimiteCredito = sinLimite ? 0m : limiteCredito;
     }
 
     public void DeshabilitarCuentaCorriente()
@@ -160,14 +167,22 @@ public class Cliente : BaseEntity, IAggregateRoot
         }
 
         TieneCuentaCorriente = false;
+        SinLimiteCredito = false;
         LimiteCredito = 0m;
     }
 
-    public void ModificarLimiteCredito(decimal nuevoLimite)
+    public void ModificarLimiteCredito(decimal nuevoLimite, bool sinLimite = false)
     {
         if (!TieneCuentaCorriente)
         {
             throw new Exceptions.CuentaCorrienteNoHabilitadaException(Id);
+        }
+
+        if (sinLimite)
+        {
+            SinLimiteCredito = true;
+            LimiteCredito = 0m;
+            return;
         }
 
         if (nuevoLimite < 0m)
@@ -180,6 +195,7 @@ public class Cliente : BaseEntity, IAggregateRoot
             throw new InvalidOperationException($"El nuevo límite ({nuevoLimite:C}) no puede ser inferior a la deuda actual del cliente ({SaldoCuentaCorriente:C}).");
         }
 
+        SinLimiteCredito = false;
         LimiteCredito = nuevoLimite;
     }
 
@@ -195,7 +211,7 @@ public class Cliente : BaseEntity, IAggregateRoot
             throw new ArgumentOutOfRangeException(nameof(monto), "El monto a debitar debe ser mayor a cero.");
         }
 
-        if (SaldoCuentaCorriente + monto > LimiteCredito)
+        if (!SinLimiteCredito && SaldoCuentaCorriente + monto > LimiteCredito)
         {
             throw new Exceptions.LimiteCreditoExcedidoException(Id, SaldoCuentaCorriente, LimiteCredito, monto);
         }
