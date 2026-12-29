@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Retail.App.ViewModels.Compras;
 using Retail.App.Views.Dialogs;
+using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.Interfaces.Services;
 
@@ -41,6 +42,12 @@ public class CompraDialogService : ICompraDialogService
         {
             MessageBox.Show(mensaje, titulo, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    public bool MostrarAltaArticulo(SolicitudAltaArticulo solicitud, Func<CrearArticuloDto, Task> onGuardarAsync)
+    {
+        return _serviceProvider.GetRequiredService<IArticuloDialogService>()
+            .MostrarDialogoCrearPrecargado(solicitud, onGuardarAsync);
     }
 
     public Task<PedidoEmitidoDto?> MostrarSeleccionarPedidoModalAsync(int? idProveedor, string? razonSocialProveedor)

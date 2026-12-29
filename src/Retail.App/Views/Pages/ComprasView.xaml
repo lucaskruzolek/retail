@@ -191,10 +191,24 @@
         <Grid Grid.Row="2" Margin="0,0,0,12">
             <components:ListToolbar x:Name="BarraBusqueda"
                                     Texto="{Binding TextoBusqueda, UpdateSourceTrigger=PropertyChanged}"
-                                    PlaceholderText="Buscar artículo por nombre o código de barras…"
+                                    PlaceholderText="Buscar en el catálogo del proveedor por nombre, código o código de barras…"
+                                    AnchoBuscador="640"
                                     BuscadorHabilitado="{Binding TieneProveedor}">
                 <components:ListToolbar.AccionesDeSeleccion>
                     <StackPanel Orientation="Horizontal">
+                        <!-- Producto que no está en el catálogo del proveedor -->
+                        <Button Command="{Binding NuevoArticuloCommand}"
+                                Style="{StaticResource KeycapButtonStyle}"
+                                Height="{StaticResource ControlHeight}"
+                                Margin="{StaticResource InlineSm}"
+                                ToolTip="Dar de alta un producto nuevo y agregarlo a la compra"
+                                ToolTipService.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconBoxIcons Kind="RegularPlus" Width="14" Height="14" Margin="{StaticResource InlineSm}" VerticalAlignment="Center" />
+                                <TextBlock Text="Nuevo artículo" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
                         <!-- Sin pedido: la acción para recibir uno. Se deshabilita solo si el proveedor elegido no es válido -->
                         <Button Command="{Binding ImportarPedidoCommand}"
                                 Style="{StaticResource KeycapButtonStyle}"
@@ -257,7 +271,7 @@
                         Padding="0,4"
                         Margin="8,4,8,12"
                         Width="{Binding Buscador.ActualWidth, ElementName=BarraBusqueda}"
-                        MaxHeight="300">
+                        MaxHeight="380">
                     <Border.Effect>
                         <DropShadowEffect Color="{StaticResource ElevationShadowColor}"
                                           Opacity="0.18"
@@ -266,7 +280,7 @@
                                           Direction="270" />
                     </Border.Effect>
                     <Grid>
-                        <TextBlock Text="Ningún artículo comprable coincide con la búsqueda."
+                        <TextBlock Text="Nada en el catálogo de este proveedor coincide. Si el producto es nuevo, use «Nuevo artículo»."
                                    Style="{StaticResource TextBlockBodySecondary}"
                                    Margin="12,8"
                                    TextWrapping="Wrap"
@@ -289,11 +303,11 @@
                                 <DataTemplate>
                                     <DockPanel LastChildFill="True">
                                         <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding CostoReposicion, StringFormat=C2}"
+                                            <TextBlock Text="{Binding Costo, StringFormat=C2}"
                                                        Language="es-AR"
                                                        Style="{StaticResource SearchResultAmountTextStyle}"
                                                        HorizontalAlignment="Right" />
-                                            <TextBlock Text="Costo actual"
+                                            <TextBlock Text="{Binding EtiquetaCosto}"
                                                        Style="{StaticResource SearchResultMetaTextStyle}"
                                                        HorizontalAlignment="Right" />
                                         </StackPanel>
@@ -301,9 +315,19 @@
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Descripcion, Converter={StaticResource AMayusculasConverter}}"
                                                        Style="{StaticResource SearchResultTitleTextStyle}" />
-                                            <TextBlock Text="{Binding CodigoBarras, FallbackValue='(Sin código)', TargetNullValue='(Sin código)'}"
-                                                       Style="{StaticResource SearchResultMetaTextStyle}"
-                                                       FontFamily="{StaticResource FontFamilyMonospace}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Style="{StaticResource BadgeSuccessStyle}"
+                                                        Margin="{StaticResource InlineSm}"
+                                                        Visibility="{Binding EsNuevo, Converter={StaticResource BoolToVisConverter}}">
+                                                    <TextBlock Text="Nuevo"
+                                                               FontSize="{StaticResource FontSizeXs}"
+                                                               Foreground="{DynamicResource SuccessForegroundBrush}" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Codigo, FallbackValue='(Sin código)', TargetNullValue='(Sin código)'}"
+                                                           Style="{StaticResource SearchResultMetaTextStyle}"
+                                                           FontFamily="{StaticResource FontFamilyMonospace}"
+                                                           VerticalAlignment="Center" />
+                                            </StackPanel>
                                         </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>

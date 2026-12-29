@@ -276,6 +276,11 @@
                                                     FontFamily="{StaticResource FontFamilyNumeric}"
                                                     Typography.NumeralAlignment="Tabular"
                                                     PlaceholderText="0" />
+                                        <TextBlock Text="{Binding AvisoStockInicial}"
+                                                   Style="{StaticResource TextBlockCaptionSecondary}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,4,0,0"
+                                                   Visibility="{Binding TieneAvisoStockInicial, Converter={StaticResource BoolToVisConverter}}" />
                                         <StackPanel Orientation="Horizontal"
                                                     Margin="0,6,0,0"
                                                     Visibility="{Binding MostrarAccionesAjusteStock, Converter={StaticResource BoolToVisConverter}}">

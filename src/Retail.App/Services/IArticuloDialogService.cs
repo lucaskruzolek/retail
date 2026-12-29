@@ -32,6 +32,11 @@ public interface IArticuloDialogService
         decimal porcentajeGananciaPredeterminado = Domain.Entities.ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica);
 
     /// <summary>
+    /// Alta con datos ya cargados (ver <see cref="SolicitudAltaArticulo"/>). Devuelve falso si se canceló.
+    /// </summary>
+    bool MostrarDialogoCrearPrecargado(SolicitudAltaArticulo solicitud, Func<CrearArticuloDto, Task> onGuardarAsync);
+
+    /// <summary>
     /// Edición del artículo con sus fuentes de la base (Track 4.3, A-19, M5). Devuelve los datos guardados o null si
     /// se canceló.
     /// </summary>

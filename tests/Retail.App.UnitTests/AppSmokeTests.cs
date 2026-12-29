@@ -2683,7 +2683,8 @@ public class AppSmokeTests
             Substitute.For<IPedidoService>(),
             dialogos ?? Substitute.For<ICompraDialogService>(),
             Substitute.For<ICurrentUserSession>(),
-            Substitute.For<ILogger<ComprasViewModel>>());
+            Substitute.For<ILogger<ComprasViewModel>>(),
+            Substitute.For<IInventarioService>());
     }
 
     private static T? FindVisualChild<T>(System.Windows.DependencyObject padre)
