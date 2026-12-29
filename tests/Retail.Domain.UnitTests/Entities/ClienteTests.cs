@@ -198,6 +198,21 @@ public class ClienteTests
     }
 
     [Fact]
+    public void DebitarCuentaCorriente_SinLimite_AdmiteCualquierMontoHastaQueSeVuelveALimitar()
+    {
+        var cliente = ClientesDePrueba.Crear(tieneCuentaCorriente: false, limiteCredito: 0m);
+        cliente.HabilitarCuentaCorriente(500m, sinLimite: true);
+
+        cliente.DebitarCuentaCorriente(25_000_000m);
+
+        cliente.LimiteCredito.Should().Be(0m);
+        cliente.CreditoDisponible.Should().Be(decimal.MaxValue);
+        var limitarPorDebajoDeLaDeuda = () => cliente.ModificarLimiteCredito(1000m);
+        limitarPorDebajoDeLaDeuda.Should().Throw<InvalidOperationException>();
+        cliente.SinLimiteCredito.Should().BeTrue();
+    }
+
+    [Fact]
     public void ModificarLimiteCredito_SinCuentaCorriente_LanzaCuentaCorrienteNoHabilitadaException()
     {
         // Arrange

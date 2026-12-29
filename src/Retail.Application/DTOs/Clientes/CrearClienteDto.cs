@@ -18,4 +18,5 @@ public record class CrearClienteDto
     public string? Email { get; init; }
     public bool TieneCuentaCorriente { get; init; }
     public decimal LimiteCredito { get; init; }
+    public bool SinLimiteCredito { get; init; }
 }

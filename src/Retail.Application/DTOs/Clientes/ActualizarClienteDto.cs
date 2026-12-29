@@ -19,4 +19,5 @@ public record class ActualizarClienteDto
     public string? Email { get; init; }
     public required bool TieneCuentaCorriente { get; init; }
     public required decimal LimiteCredito { get; init; }
+    public bool SinLimiteCredito { get; init; }
 }

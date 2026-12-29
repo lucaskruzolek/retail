@@ -223,13 +223,18 @@
                         <TextBlock Text="Límite de Crédito Autorizado ($) *"
                                    Style="{StaticResource TextBlockBodySecondary}"
                                    Margin="{StaticResource StackXs}" />
-                        <ui:TextBox Text="{Binding LimiteCredito, UpdateSourceTrigger=PropertyChanged, StringFormat='{}{0:N2}'}"
+                        <ui:TextBox Text="{Binding LimiteCreditoTexto, UpdateSourceTrigger=PropertyChanged}"
+                                    Language="es-AR"
                                     helpers:EntradaTextoHelper.Tipo="NumeroDecimal"
-                                    IsEnabled="{Binding TieneCuentaCorriente}"
+                                    IsEnabled="{Binding PuedeEditarLimite}"
                                     FontFamily="{StaticResource FontFamilyNumeric}"
                                     Typography.NumeralAlignment="Tabular"
-                                    PlaceholderText="0.00" />
-                        
+                                    PlaceholderText="0,00"
+                                    Margin="{StaticResource StackXs}" />
+
+                        <CheckBox IsChecked="{Binding SinLimiteCredito, Mode=TwoWay}"
+                                  Content="Sin límite"
+                                  IsEnabled="{Binding TieneCuentaCorriente}" />
                     </StackPanel>
                 </Border>
             </StackPanel>

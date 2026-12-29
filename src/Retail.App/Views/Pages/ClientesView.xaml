@@ -169,11 +169,27 @@
                         </DataGridTemplateColumn>
 
                         <!-- Límite de Crédito -->
-                        <DataGridTextColumn Header="Límite Crédito"
-                                            HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
-                                            Binding="{Binding LimiteCredito, StringFormat={}{0:C0}}"
-                                            Width="124"
-                                            ElementStyle="{StaticResource TextBlockCurrencyCell}" />
+                        <DataGridTemplateColumn Header="Límite Crédito"
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                SortMemberPath="LimiteCredito"
+                                                Width="124">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource TextBlockCurrencyCell}">
+                                                <Setter Property="Text" Value="{Binding LimiteCredito, StringFormat={}{0:C0}}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SinLimiteCredito}" Value="True">
+                                                        <Setter Property="Text" Value="Sin límite" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
                         <!-- Saldo Deudor: su cabecera lleva el filtro con deuda / sin deuda -->
                         <DataGridTemplateColumn Width="136"
@@ -200,11 +216,27 @@
                         </DataGridTemplateColumn>
 
                         <!-- Crédito Disponible -->
-                        <DataGridTextColumn Header="Crédito Disp."
-                                            HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
-                                            Binding="{Binding CreditoDisponible, StringFormat={}{0:C0}}"
-                                            Width="124"
-                                            ElementStyle="{StaticResource TextBlockCurrencyCell}" />
+                        <DataGridTemplateColumn Header="Crédito Disp."
+                                                HeaderStyle="{StaticResource DataGridColumnHeaderRightListadoStyle}"
+                                                SortMemberPath="CreditoDisponible"
+                                                Width="124">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource TextBlockCurrencyCell}">
+                                                <Setter Property="Text" Value="{Binding CreditoDisponible, StringFormat={}{0:C0}}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SinLimiteCredito}" Value="True">
+                                                        <Setter Property="Text" Value="Sin límite" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
 
                         <!-- Acciones de la fila: solo íconos (R4), sin título; 3 x 36 + 8 de ancho -->
                         <DataGridTemplateColumn Header=""

@@ -119,6 +119,30 @@ public class ClienteFormViewModelTests
         _sut.LimiteCredito.Should().Be(10000m);
     }
 
+    [Fact]
+    public void LimiteCreditoTexto_ImporteGrande_SeLeeSinReformatearLoEscrito()
+    {
+        _sut.TieneCuentaCorriente = true;
+
+        _sut.LimiteCreditoTexto = "2500000,";
+
+        _sut.LimiteCredito.Should().Be(2500000m);
+        _sut.LimiteCreditoTexto.Should().Be("2500000,");
+    }
+
+    [Fact]
+    public void GenerarCrearDto_SinLimite_EnviaLaMarcaYLimiteCero()
+    {
+        _sut.TieneCuentaCorriente = true;
+        _sut.SinLimiteCredito = true;
+
+        var dto = _sut.GenerarCrearDto();
+
+        dto.SinLimiteCredito.Should().BeTrue();
+        dto.LimiteCredito.Should().Be(0m);
+        _sut.PuedeEditarLimite.Should().BeFalse();
+    }
+
     // Las reglas de formato (nombre según tipo de documento, DNI/CUIT, email, teléfono) se prueban en
     // ClienteValidatorTests: el ViewModel ya no las replica.
 

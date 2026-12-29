@@ -93,6 +93,7 @@ public class ClienteQueryService : IClienteQueryService
             Email = c.Email,
             TieneCuentaCorriente = c.TieneCuentaCorriente,
             LimiteCredito = c.LimiteCredito,
+            SinLimiteCredito = c.SinLimiteCredito,
             SaldoCuentaCorriente = c.SaldoCuentaCorriente
         }).ToList();
 
@@ -136,6 +137,7 @@ public class ClienteQueryService : IClienteQueryService
             Email = c.Email,
             TieneCuentaCorriente = c.TieneCuentaCorriente,
             LimiteCredito = c.LimiteCredito,
+            SinLimiteCredito = c.SinLimiteCredito,
             SaldoCuentaCorriente = c.SaldoCuentaCorriente
         }).ToList();
     }

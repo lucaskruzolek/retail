@@ -68,6 +68,11 @@ public class ClienteConfiguration : IEntityTypeConfiguration<Cliente>
             .HasPrecision(18, 2)
             .IsRequired();
 
+        builder.Property(c => c.SinLimiteCredito)
+            .HasColumnName("sin_limite_credito")
+            .HasDefaultValue(false)
+            .IsRequired();
+
         builder.Property(c => c.SaldoCuentaCorriente)
             .HasColumnName("saldo_cuenta_corriente")
             .HasPrecision(18, 2)

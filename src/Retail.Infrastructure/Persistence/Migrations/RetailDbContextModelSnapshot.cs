@@ -468,6 +468,12 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,2)")
                         .HasColumnName("saldo_cuenta_corriente");
 
+                    b.Property<bool>("SinLimiteCredito")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("sin_limite_credito");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)")
