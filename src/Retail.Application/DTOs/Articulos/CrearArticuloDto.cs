@@ -36,9 +36,9 @@ public record class CrearArticuloDto
     public required bool EsServicio { get; init; }
 
     /// <summary>
-    /// Precio de venta manual de un servicio: su costo no es calculable (tinta, electricidad, desgaste), así que se
-    /// carga directo. Es obligatorio y mayor a cero si <see cref="EsServicio"/>; en un producto debe ser nulo, porque
-    /// su precio se calcula desde el costo y el markup.
+    /// Precio de venta cargado a mano, mayor a cero. Es obligatorio si <see cref="EsServicio"/>, porque su costo no es
+    /// calculable (tinta, electricidad, desgaste). En un producto es opcional: con valor se guarda tal cual, sin la
+    /// política de redondeo; nulo, el precio surge del costo y el markup.
     /// </summary>
     public decimal? PrecioVenta { get; init; }
 

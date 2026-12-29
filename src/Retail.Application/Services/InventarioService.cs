@@ -222,7 +222,7 @@ public class InventarioService : IInventarioService
             stockMinimo: dto.StockMinimo,
             esServicio: dto.EsServicio,
             redondeo: redondeo,
-            precioVenta: dto.PrecioVenta);
+            precioVenta: dto.EsServicio ? dto.PrecioVenta : null);
 
         articulo.CambiarAvisoStockBajo(dto.AvisaStockBajo);
 
@@ -233,6 +233,7 @@ public class InventarioService : IInventarioService
         try
         {
             await AplicarFuentesDelFormularioAsync(articulo, dto.IdsFuentes, dto.IdCatalogoProveedor, redondeo, cancellationToken);
+            FijarPrecioDeProducto(articulo, dto.PrecioVenta);
         }
         catch (DomainException)
         {
@@ -307,12 +308,13 @@ public class InventarioService : IInventarioService
                 stockMinimo: dto.StockMinimo,
                 esServicio: dto.EsServicio,
                 redondeo: redondeo,
-                precioVenta: dto.PrecioVenta);
+                precioVenta: dto.EsServicio ? dto.PrecioVenta : null);
             articulo.CambiarAvisoStockBajo(dto.AvisaStockBajo);
             articulo.ReemplazarCodigosAdicionales(dto.CodigosAdicionales);
 
             // Va después de los datos: si cambia la principal, su costo reemplaza al del formulario (A-2).
             await AplicarFuentesDelFormularioAsync(articulo, dto.IdsFuentes, dto.IdCatalogoProveedor, redondeo, cancellationToken);
+            FijarPrecioDeProducto(articulo, dto.PrecioVenta);
         }
         catch (DomainException)
         {
@@ -819,6 +821,18 @@ public class InventarioService : IInventarioService
         // El validador garantiza que la principal está entre las fuentes deseadas, y ya son todas fuentes del artículo.
         var principal = actuales.Concat(nuevas).First(f => f.Id == id);
         articulo.MarcarFuentePrincipal(principal, redondeo);
+    }
+
+    /// <summary>
+    /// Un precio cargado a mano en un producto manda sobre el calculado: se guarda tal cual, sin la política de
+    /// redondeo. Va después de aplicar las fuentes porque el costo definitivo lo fija la principal.
+    /// </summary>
+    private static void FijarPrecioDeProducto(Articulo articulo, decimal? precioManual)
+    {
+        if (!articulo.EsServicio && precioManual is decimal precio)
+        {
+            articulo.FijarPrecioVenta(precio);
+        }
     }
 
     private static ArticuloDto MapToDto(

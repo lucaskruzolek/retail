@@ -478,10 +478,12 @@ public class ArticuloValidatorTests
         result.Errors.Should().Contain(e => e.PropertyName == nameof(CrearArticuloDto.PrecioVenta));
     }
 
-    [Fact]
-    public void CrearArticuloValidator_ProductoConPrecioManual_DebeFallar()
+    [Theory]
+    [InlineData(140, true)]
+    [InlineData(0, false)]
+    public void CrearArticuloValidator_ProductoConPrecioManual_ExigeQueSeaPositivo(int precio, bool esValido)
     {
-        // Arrange: el precio de un producto se calcula desde el costo y el markup
+        // Arrange: el precio manual de un producto es opcional y manda sobre el calculado
         var dto = new CrearArticuloDto
         {
             Descripcion = "Cuaderno",
@@ -490,15 +492,14 @@ public class ArticuloValidatorTests
             StockActual = 1,
             StockMinimo = 0,
             EsServicio = false,
-            PrecioVenta = 140m
+            PrecioVenta = precio
         };
 
         // Act
         var result = _crearValidator.Validate(dto);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == nameof(CrearArticuloDto.PrecioVenta));
+        result.IsValid.Should().Be(esValido);
     }
 
     [Theory]

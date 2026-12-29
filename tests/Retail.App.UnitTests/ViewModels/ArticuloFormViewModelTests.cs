@@ -75,6 +75,87 @@ public class ArticuloFormViewModelTests
     }
 
     [Fact]
+    public void PrecioVentaIngresado_FueraDeLaPolitica_QuedaTalCualYSeEnvia()
+    {
+        // Arrange
+        _sut.RedondeoPrecio = RedondeoPrecioEnum.MultiploDe100Superior;
+        _sut.PorcentajeGanancia = 40m;
+        _sut.CostoReposicion = 50m;
+
+        // Act
+        _sut.PrecioVentaIngresado = 20m;
+
+        // Assert
+        _sut.PrecioVentaIngresado.Should().Be(20m);
+        _sut.CostoReposicion.Should().Be(14.29m);
+        _sut.ObtenerCrearDto().PrecioVenta.Should().Be(20m);
+        _sut.ObtenerActualizarDto().PrecioVenta.Should().Be(20m);
+    }
+
+    [Fact]
+    public void PrecioVentaIngresado_YLuegoOtroMargen_VuelveAlPrecioCalculado()
+    {
+        // Arrange
+        _sut.RedondeoPrecio = RedondeoPrecioEnum.MultiploDe100Superior;
+        _sut.PorcentajeGanancia = 40m;
+        _sut.PrecioVentaIngresado = 20m;
+
+        // Act
+        _sut.PorcentajeGanancia = 50m;
+
+        // Assert
+        _sut.PrecioVentaIngresado.Should().Be(100m);
+        _sut.ObtenerActualizarDto().PrecioVenta.Should().BeNull();
+    }
+
+    [Fact]
+    public void PrecioVentaIngresado_ConFuentePrincipal_AjustaElMargenSinTocarElCosto()
+    {
+        // Arrange
+        _sut.RedondeoPrecio = RedondeoPrecioEnum.MultiploDe100Superior;
+        _sut.ConfigurarEdicion(ArticuloConCosto(1250m), DosFuentes(), _categorias, _marcas);
+
+        // Act
+        _sut.PrecioVentaIngresado = 1520m;
+
+        // Assert
+        _sut.CostoReposicion.Should().Be(1250m);
+        _sut.PorcentajeGanancia.Should().Be(21.6m);
+        _sut.PrecioVentaIngresado.Should().Be(1520m);
+        _sut.ObtenerActualizarDto().PrecioVenta.Should().Be(1520m);
+        _sut.Validar().Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validar_PrecioIngresadoMenorQueElCostoDeLaPrincipal_RetornaFalseYExplicaPorQue()
+    {
+        // Arrange
+        _sut.ConfigurarEdicion(ArticuloConCosto(1250m), DosFuentes(), _categorias, _marcas);
+        _sut.PrecioVentaIngresado = 1000m;
+
+        // Act
+        var esValido = _sut.Validar();
+
+        // Assert
+        esValido.Should().BeFalse();
+        _sut.MensajeError.Should().Contain("menor que el costo");
+    }
+
+    [Fact]
+    public void ConfigurarEdicion_ConPrecioGuardadoFueraDeLaPolitica_LoMuestraTalCual()
+    {
+        // Arrange
+        _sut.RedondeoPrecio = RedondeoPrecioEnum.MultiploDe100Superior;
+        var articulo = ArticuloConCosto(12m) with { PorcentajeGanancia = 66.6667m, PrecioVenta = 20m };
+
+        // Act
+        _sut.ConfigurarEdicion(articulo, [], _categorias, _marcas);
+
+        // Assert
+        _sut.PrecioVentaIngresado.Should().Be(20m);
+    }
+
+    [Fact]
     public void PrecioVentaIngresado_SinCambio_NoMueveElCosto()
     {
         // Arrange
