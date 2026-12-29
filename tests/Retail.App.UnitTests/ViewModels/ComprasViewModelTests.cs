@@ -755,11 +755,11 @@ public sealed class ComprasViewModelTests : IDisposable
     [Fact]
     public void TextoGrillaVacia_SegunHayaProveedor_UsaTonoDeUsted()
     {
-        _sut.TextoGrillaVacia.Should().Be("Reciba un pedido emitido o elija un proveedor para buscar sus artículos.");
+        _sut.TextoGrillaVacia.Should().Be("Reciba un pedido emitido o elija un proveedor para buscar en su catálogo.");
 
         _sut.ProveedorSeleccionado = Proveedor;
 
-        _sut.TextoGrillaVacia.Should().Be("Reciba un pedido emitido o busque un artículo de este proveedor para agregarlo.");
+        _sut.TextoGrillaVacia.Should().Be("Reciba un pedido emitido o busque un producto de este proveedor para agregarlo.");
     }
 
     [Fact]
