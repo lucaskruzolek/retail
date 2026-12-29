@@ -494,6 +494,42 @@ public class ArticuloTests
     }
 
     [Fact]
+    public void ActualizarCostoYRecalcularPrecio_MismoCosto_ConservaElPrecioFijadoAMano()
+    {
+        var articulo = new Articulo { CostoReposicion = 12m, PorcentajeGanancia = 40m, PrecioVenta = 100m };
+        articulo.FijarPrecioVenta(20m);
+
+        articulo.ActualizarCostoYRecalcularPrecio(12m, RedondeoPrecioEnum.MultiploDe100Superior);
+
+        articulo.PrecioVenta.Should().Be(20m);
+    }
+
+    [Fact]
+    public void ActualizarCostoYRecalcularPrecio_OtroCosto_VuelveAAplicarLaPolitica()
+    {
+        var articulo = new Articulo { CostoReposicion = 12m, PorcentajeGanancia = 40m, PrecioVenta = 100m };
+        articulo.FijarPrecioVenta(20m);
+
+        articulo.ActualizarCostoYRecalcularPrecio(13m, RedondeoPrecioEnum.MultiploDe100Superior);
+
+        articulo.PrecioVenta.Should().Be(100m);
+    }
+
+    [Theory]
+    [InlineData(66.6667, 20)]  // El markup vuelve de la base con 4 decimales: es el mismo dato
+    [InlineData(70, 100)]
+    public void ActualizarDatos_ProductoConPrecioFijadoAMano_SoloRecalculaSiCambiaElMarkup(decimal markup, decimal esperado)
+    {
+        var articulo = new Articulo { CostoReposicion = 12m, PorcentajeGanancia = 40m, PrecioVenta = 100m };
+        articulo.FijarPrecioVenta(20m);
+
+        articulo.ActualizarDatos(
+            "Caramelo", null, null, null, 12m, markup, 1, 0, false, RedondeoPrecioEnum.MultiploDe100Superior);
+
+        articulo.PrecioVenta.Should().Be(esperado);
+    }
+
+    [Fact]
     public void FijarPrecioVenta_PrecioMenorQueElCosto_LanzaDomainExceptionSinCambiar()
     {
         var articulo = new Articulo { CostoReposicion = 1000m, PorcentajeGanancia = 40m, PrecioVenta = 1400m };

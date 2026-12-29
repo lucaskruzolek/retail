@@ -308,6 +308,69 @@ public class InventarioServiceTests
     }
 
     [Fact]
+    public async Task ActualizarArticuloAsync_ProductoConPrecioManual_LoGuardaSinLaPoliticaDeRedondeo()
+    {
+        // Arrange: la política lleva a múltiplos de 100, pero este artículo se vende a $20
+        var articulo = ArticuloDeDoceConRedondeoACien();
+
+        // Act
+        var resultado = await _sut.ActualizarArticuloAsync(DtoDeArticuloDeDoce(precioVenta: 20m));
+
+        // Assert
+        resultado.PrecioVenta.Should().Be(20m);
+        articulo.PrecioVenta.Should().Be(20m);
+        articulo.CostoReposicion.Should().Be(12m);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ActualizarArticuloAsync_PrecioManualMenorQueElCosto_RechazaYDescartaLosCambios()
+    {
+        // Arrange
+        ArticuloDeDoceConRedondeoACien();
+
+        // Act
+        var act = () => _sut.ActualizarArticuloAsync(DtoDeArticuloDeDoce(precioVenta: 10m));
+
+        // Assert
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*menor que el costo*");
+        _unitOfWork.Received(1).DescartarCambios();
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    private Articulo ArticuloDeDoceConRedondeoACien()
+    {
+        var articulo = new Articulo
+        {
+            Id = 1,
+            Descripcion = "Caramelo",
+            CostoReposicion = 12m,
+            PorcentajeGanancia = 40m,
+            PrecioVenta = 100m
+        };
+        _configuracionComercial.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>())
+            .Returns(RedondeoPrecioEnum.MultiploDe100Superior);
+        _articuloRepository.GetByIdWithIncludesAsync(1, Arg.Any<CancellationToken>(), Arg.Any<Expression<Func<Articulo, object>>[]>())
+            .Returns(articulo);
+        _articuloRepository.FindAsync(Arg.Any<Expression<Func<Articulo, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+        return articulo;
+    }
+
+    private static ActualizarArticuloDto DtoDeArticuloDeDoce(decimal? precioVenta) => new()
+    {
+        IdArticulo = 1,
+        Descripcion = "Caramelo",
+        CostoReposicion = 12m,
+        PorcentajeGanancia = 40m,
+        StockActual = 0,
+        StockMinimo = 0,
+        AvisaStockBajo = true,
+        EsServicio = false,
+        PrecioVenta = precioVenta
+    };
+
+    [Fact]
     public async Task BajaArticuloAsync_ArticuloExistente_DebeMarcarComoEliminadoYPersistir()
     {
         // Arrange

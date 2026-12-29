@@ -192,8 +192,8 @@ public class Articulo : BaseEntity, IAggregateRoot
 
     /// <summary>
     /// Fija el precio de venta que eligió una persona y deriva el markup que lo explica. El precio queda tal cual: es un
-    /// dato explícito, no un resultado calculado, así que la política de redondeo no lo toca. Un recálculo posterior
-    /// (cambio de costo) vuelve a aplicar el markup derivado y, ahí sí, la política.
+    /// dato explícito, no un resultado calculado, así que la política de redondeo no lo toca. Se conserva hasta que
+    /// cambie el costo o el markup: ese recálculo aplica el markup derivado y, ahí sí, la política.
     /// </summary>
     /// <exception cref="DomainException">El costo no es mayor que cero o el precio es menor que el costo.</exception>
     public void FijarPrecioVenta(decimal precioVenta)
@@ -233,8 +233,27 @@ public class Articulo : BaseEntity, IAggregateRoot
         return RedondearMoneda(costoOrigen / unidadesPorOrigen);
     }
 
+    /// <summary>
+    /// Indica si dos pares de costo y markup son el mismo dato con la precisión que guarda la base (2 y 4 decimales).
+    /// Mientras lo sean no hay nada que recalcular, y el artículo conserva su precio (que pudo fijar una persona).
+    /// </summary>
+    public static bool TienenMismoCostoYMarkup(decimal costo, decimal markup, decimal otroCosto, decimal otroMarkup)
+    {
+        return RedondearMoneda(costo) == RedondearMoneda(otroCosto)
+            && Math.Round(markup, 4, MidpointRounding.AwayFromZero) == Math.Round(otroMarkup, 4, MidpointRounding.AwayFromZero);
+    }
+
+    /// <summary>
+    /// Toma el nuevo costo y recalcula el precio con el markup y la política de redondeo. Con el mismo costo no cambia
+    /// nada: un precio fijado a mano (<see cref="FijarPrecioVenta"/>) solo se pierde si el costo cambia de verdad.
+    /// </summary>
     public void ActualizarCostoYRecalcularPrecio(decimal nuevoCosto, RedondeoPrecioEnum redondeo)
     {
+        if (nuevoCosto == CostoReposicion)
+        {
+            return;
+        }
+
         // Se calcula antes de asignar: si el cálculo falla, el artículo no queda con un costo nuevo y un precio viejo (H-08).
         var nuevoPrecio = CalcularPrecioVenta(nuevoCosto, PorcentajeGanancia, redondeo);
 
@@ -289,9 +308,14 @@ public class Articulo : BaseEntity, IAggregateRoot
 
         var costo = precioVenta.HasValue ? 0m : costoReposicion;
         var ganancia = precioVenta.HasValue ? 0m : porcentajeGanancia;
+
+        // Editar otros datos no recalcula el precio: con el mismo costo y markup se conserva el vigente, que pudo
+        // fijar una persona por fuera de la política de redondeo.
+        var conservaPrecio = !EsServicio
+            && TienenMismoCostoYMarkup(costo, ganancia, CostoReposicion, PorcentajeGanancia);
         var precioFinal = precioVenta.HasValue
             ? RedondearMoneda(precioVenta.Value)
-            : CalcularPrecioVenta(costoReposicion, porcentajeGanancia, redondeo);
+            : conservaPrecio ? PrecioVenta : CalcularPrecioVenta(costo, ganancia, redondeo);
 
         Descripcion = descripcion.Trim();
         IdCategoria = idCategoria;

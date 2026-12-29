@@ -84,21 +84,47 @@ public partial class ArticuloFormViewModel : ObservableObject
     private decimal _precioVentaCalculado;
 
     /// <summary>
-    /// Precio de venta de un producto tal como se edita: cambiarlo recalcula el costo de reposición y deja el margen
-    /// fijo. Con fuente principal no se edita, porque el costo lo fija ella.
+    /// Precio que tipeó la persona cuando la política de redondeo daría otro: se guarda tal cual. Nulo si el precio es
+    /// el calculado. Se descarta al cambiar después el costo o el margen, que vuelven a calcular el precio.
+    /// </summary>
+    private decimal? _precioFijado;
+
+    /// <summary>Costo, margen y precio guardados del producto que se edita; nulo en el alta o si era un servicio.</summary>
+    private (decimal Costo, decimal Markup, decimal Precio)? _precioGuardado;
+
+    /// <summary>
+    /// Precio de venta de un producto tal como se edita. El valor tipeado manda sobre la política de redondeo. Sin
+    /// fuente principal, cambiarlo recalcula el costo y deja el margen fijo; con ella el costo no se toca y se ajusta
+    /// el margen.
     /// </summary>
     public decimal PrecioVentaIngresado
     {
         get => PrecioVentaCalculado;
         set
         {
-            // Sin cambio no se despeja el costo: reingresar el mismo precio no debe moverlo ni un centavo.
-            if (CostoEditable && !EsServicio && value != PrecioVentaCalculado && value >= 0m && PorcentajeGanancia >= 0m)
+            var precio = ReglasMonetarias.Redondear(value);
+
+            // Sin cambio no se despeja nada: reingresar el mismo precio no debe mover el costo ni un centavo.
+            if (!EsServicio && precio != PrecioVentaCalculado && precio >= 0m && PorcentajeGanancia >= 0m)
             {
-                CostoReposicion = Articulo.CalcularCostoDesdePrecio(value, PorcentajeGanancia, RedondeoPrecio);
+                if (CostoEditable)
+                {
+                    CostoReposicion = Articulo.CalcularCostoDesdePrecio(precio, PorcentajeGanancia, RedondeoPrecio);
+                }
+                else if (CostoReposicion > 0m && precio >= CostoReposicion)
+                {
+                    PorcentajeGanancia = Articulo.CalcularPorcentajeGanancia(CostoReposicion, precio);
+                }
+
+                // Un precio menor que el costo también queda a la vista: lo rechaza Validar, con su explicación.
+                if (precio != PrecioVentaCalculado)
+                {
+                    _precioFijado = precio;
+                    PrecioVentaCalculado = precio;
+                }
             }
 
-            // Siempre se avisa: la política de redondeo puede dejar el precio distinto del tipeado.
+            // Siempre se avisa: un valor inválido se descarta y el campo vuelve a mostrar el precio vigente.
             OnPropertyChanged();
         }
     }
@@ -411,6 +437,8 @@ public partial class ArticuloFormViewModel : ObservableObject
 
     public void RecalcularPrecioVenta()
     {
+        _precioFijado = null;
+
         if (EsServicio)
         {
             PrecioVentaCalculado = PrecioManual;
@@ -423,7 +451,11 @@ public partial class ArticuloFormViewModel : ObservableObject
             return;
         }
 
-        PrecioVentaCalculado = Articulo.CalcularPrecioVenta(CostoReposicion, PorcentajeGanancia, RedondeoPrecio);
+        // Igual que el dominio al guardar: con el mismo costo y margen, el artículo conserva su precio.
+        PrecioVentaCalculado = _precioGuardado is { } guardado
+            && Articulo.TienenMismoCostoYMarkup(CostoReposicion, PorcentajeGanancia, guardado.Costo, guardado.Markup)
+                ? guardado.Precio
+                : Articulo.CalcularPrecioVenta(CostoReposicion, PorcentajeGanancia, RedondeoPrecio);
     }
 
     /// <param name="categorias">Categorías disponibles.</param>
@@ -435,6 +467,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         decimal porcentajeGananciaPredeterminado = ConfiguracionComercial.PorcentajeGananciaPredeterminadoDeFabrica)
     {
         EsModoEdicion = false;
+        _precioGuardado = null;
         IdArticulo = 0;
         CodigoBarras = null;
         CargarCodigos([]);
@@ -476,6 +509,9 @@ public partial class ArticuloFormViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(fuentes);
 
         EsModoEdicion = true;
+        _precioGuardado = articulo.EsServicio
+            ? null
+            : (articulo.CostoReposicion, articulo.PorcentajeGanancia, articulo.PrecioVenta);
         IdArticulo = articulo.IdArticulo;
         CodigoBarras = articulo.CodigoBarras;
         CargarCodigos(articulo.CodigosAdicionales);
@@ -585,6 +621,21 @@ public partial class ArticuloFormViewModel : ObservableObject
         {
             MensajeError = "El porcentaje de ganancia no puede ser negativo.";
             return false;
+        }
+
+        if (_precioFijado is decimal precioFijado)
+        {
+            if (CostoReposicion <= 0m)
+            {
+                MensajeError = "Para cargar un precio de venta a mano, el artículo necesita un costo mayor a cero.";
+                return false;
+            }
+
+            if (precioFijado < CostoReposicion)
+            {
+                MensajeError = "El precio de venta no puede ser menor que el costo de reposición.";
+                return false;
+            }
         }
 
         if (!EsServicio)
@@ -744,7 +795,7 @@ public partial class ArticuloFormViewModel : ObservableObject
         StockMinimo = EsServicio ? 0 : StockMinimo,
         AvisaStockBajo = AvisaStockBajo,
         EsServicio = EsServicio,
-        PrecioVenta = EsServicio ? PrecioManual : null,
+        PrecioVenta = EsServicio ? PrecioManual : _precioFijado,
         TratamientoIva = TratamientoIva
     };
 
@@ -764,6 +815,6 @@ public partial class ArticuloFormViewModel : ObservableObject
         StockMinimo = EsServicio ? 0 : StockMinimo,
         AvisaStockBajo = AvisaStockBajo,
         EsServicio = EsServicio,
-        PrecioVenta = EsServicio ? PrecioManual : null
+        PrecioVenta = EsServicio ? PrecioManual : _precioFijado
     };
 }
