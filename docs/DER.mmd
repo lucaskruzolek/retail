@@ -14,6 +14,15 @@ erDiagram
     CLIENTES |o--o{ VENTAS : "se_factura_a"
     CLIENTES ||--o{ PRESUPUESTOS : "se_cotiza_a"
     CLIENTES ||--o{ COBRANZAS_CLIENTES : "abona_deuda"
+    CLIENTES ||--o{ LIQUIDACIONES_CC : "liquida_su_cuenta"
+    USUARIOS ||--o{ LIQUIDACIONES_CC : "registra"
+    TURNOS_CAJA ||--o{ LIQUIDACIONES_CC : "cobra_en"
+    COBRANZAS_CLIENTES |o--o| LIQUIDACIONES_CC : "paga"
+    LIQUIDACIONES_CC ||--|{ LIQUIDACIONES_CC_VENTAS : "cancela"
+    LIQUIDACIONES_CC ||--o{ LIQUIDACIONES_CC_RENGLONES : "detalla"
+    VENTAS ||--o| LIQUIDACIONES_CC_VENTAS : "se_liquida_en"
+    ARTICULOS ||--o{ LIQUIDACIONES_CC_RENGLONES : "se_liquida"
+    LIQUIDACIONES_CC |o--o| COMPROBANTES_FISCALES : "genera"
 
     TURNOS_CAJA ||--o{ MOVIMIENTOS_CAJA : "contiene"
     TURNOS_CAJA ||--o{ VENTAS : "recauda"
@@ -42,7 +51,7 @@ erDiagram
 
     VENTAS ||--|{ DETALLE_VENTAS : "posee"
     VENTAS ||--o{ PAGOS_VENTA : "se_cancela_con"
-    VENTAS ||--o| COMPROBANTES_FISCALES : "genera"
+    VENTAS |o--o| COMPROBANTES_FISCALES : "genera"
     ARTICULOS ||--o{ DETALLE_VENTAS : "es_vendido"
 
     PRESUPUESTOS ||--|{ DETALLE_PRESUPUESTOS : "contiene"
@@ -308,6 +317,7 @@ erDiagram
         decimal valor_descuento "nullable"
         decimal descuento_items "suma de los descuentos de linea"
         decimal total
+        datetime cuenta_corriente_cancelada_en "nullable; cuando se liquido (RF-39)"
         datetime deleted_at
     }
 
@@ -368,9 +378,53 @@ erDiagram
         decimal subtotal_item "neto del descuento"
     }
 
+    LIQUIDACIONES_CC {
+        int id_liquidacion PK
+        int id_cliente FK
+        int id_turno FK
+        int id_usuario FK
+        int id_cobranza FK "nullable: lo pagado a cuenta cubrio todo"
+        datetime fecha_hora
+        string modo_precio "Original o Actualizado"
+        decimal total_original
+        decimal total "la diferencia con total_original es el ajuste"
+        decimal total_facturable
+        decimal a_cuenta_aplicado
+        datetime created_at
+        datetime deleted_at
+    }
+
+    LIQUIDACIONES_CC_VENTAS {
+        int id_venta_liquidada PK
+        int id_liquidacion FK
+        int id_venta FK "UK: una venta se liquida una sola vez (LQ-03)"
+        bool solo_cobro "ya facturada o con pago mixto (LQ-18)"
+        decimal importe_original
+        decimal importe_liquidado
+        datetime created_at
+        datetime deleted_at
+    }
+
+    LIQUIDACIONES_CC_RENGLONES {
+        int id_renglon_liquidacion PK
+        int id_liquidacion FK
+        int id_venta FK
+        int id_articulo FK
+        string descripcion
+        int cantidad
+        decimal precio_original
+        decimal precio_aplicado
+        decimal bonificacion
+        decimal importe
+        int tratamiento_iva "foto de la venta (FE-07)"
+        datetime created_at
+        datetime deleted_at
+    }
+
     COMPROBANTES_FISCALES {
         int id_comprobante PK
-        int id_venta FK "UK: un comprobante por venta (FE-16)"
+        int id_venta FK "nullable; UK (filtered): un comprobante por venta (FE-16)"
+        int id_liquidacion FK "nullable; UK (filtered); CHECK: venta o liquidacion, nunca ambas (LQ-17)"
         string tipo_comprobante "FacturaA | FacturaB | FacturaC"
         int punto_venta
         int numero_comprobante "nullable; UK (punto_venta, tipo, numero) filtrado (FE-12)"

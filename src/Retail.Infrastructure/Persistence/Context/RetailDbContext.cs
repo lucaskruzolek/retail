@@ -52,6 +52,12 @@ public class RetailDbContext : DbContext, IRetailDbContext
 
     public DbSet<ComprobanteFiscal> ComprobantesFiscales => Set<ComprobanteFiscal>();
 
+    public DbSet<LiquidacionCuentaCorriente> LiquidacionesCuentaCorriente => Set<LiquidacionCuentaCorriente>();
+
+    public DbSet<VentaLiquidada> VentasLiquidadas => Set<VentaLiquidada>();
+
+    public DbSet<RenglonLiquidacion> RenglonesLiquidacion => Set<RenglonLiquidacion>();
+
     public DbSet<Presupuesto> Presupuestos => Set<Presupuesto>();
 
     public DbSet<DetallePresupuesto> DetallesPresupuesto => Set<DetallePresupuesto>();

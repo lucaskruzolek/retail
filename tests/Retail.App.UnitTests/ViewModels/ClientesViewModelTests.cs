@@ -4,6 +4,7 @@ using Retail.App.Services;
 using Retail.App.ViewModels.Clientes;
 using Retail.App.ViewModels.Comun;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Liquidaciones;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Enums;
 using Xunit;
@@ -551,6 +552,67 @@ public class ClientesViewModelTests : IDisposable
         // Assert
         _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
         await _dialogService.DidNotReceive().MostrarCobranzaModalAsync(Arg.Any<ClienteDto>());
+    }
+
+    [Fact]
+    public async Task LiquidarCuentaAsync_LiquidacionRegistrada_RecargaElClienteYAvisa()
+    {
+        // Arrange
+        await _sut.CargarClientesCommand.ExecuteAsync(null);
+        _sut.ClienteSeleccionado = _sut.Clientes.First(c => c.IdCliente == 1);
+        _dialogService.MostrarLiquidarCuenta(Arg.Is<ClienteDto>(c => c.IdCliente == 1)).Returns(LiquidacionRegistrada());
+        int idx = _clientesLista.FindIndex(c => c.IdCliente == 1);
+        _clientesLista[idx] = _clientesLista[idx] with { SaldoCuentaCorriente = 0m };
+
+        // Act
+        await _sut.LiquidarCuentaCommand.ExecuteAsync(null);
+
+        // Assert
+        _sut.ClienteSeleccionado!.SaldoCuentaCorriente.Should().Be(0m);
+        _sut.PuedeLiquidar.Should().BeTrue("la cuenta sigue habilitada y tiene historial");
+        _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Exito, Arg.Any<TimeSpan?>());
+    }
+
+    [Fact]
+    public async Task LiquidarCuentaAsync_ClienteSinCuentaCorriente_AvisaSinAbrirElDialogo()
+    {
+        // Act
+        await _sut.LiquidarCuentaCommand.ExecuteAsync(new ClienteDto
+        {
+            IdCliente = 20,
+            RazonSocialONombre = "Cliente de contado",
+            TipoDocumento = TipoDocumentoEnum.Dni,
+            NumeroDocumento = "11223344",
+            CondicionIva = CondicionIvaEnum.ConsumidorFinal,
+            TieneCuentaCorriente = false,
+            LimiteCredito = 0m,
+            SaldoCuentaCorriente = 0m
+        });
+
+        // Assert
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarLiquidarCuenta(default!);
+        _dialogService.Received(1).MostrarAviso(Arg.Any<string>(), TipoAvisoFlotanteEnum.Advertencia, Arg.Any<TimeSpan?>());
+    }
+
+    private static LiquidacionDto LiquidacionRegistrada()
+    {
+        return new LiquidacionDto
+        {
+            IdLiquidacion = 9,
+            IdCliente = 1,
+            ClienteNombre = "Librería San Martín",
+            FechaHora = DateTime.UtcNow,
+            IdTurno = 1,
+            IdUsuario = 1,
+            ModoPrecio = ModoPrecioLiquidacionEnum.Original,
+            Ventas = [new VentaLiquidadaDto { IdVenta = 3, SoloCobro = false, ImporteLiquidado = 15000m }],
+            Renglones = [],
+            TotalOriginal = 15000m,
+            Total = 15000m,
+            TotalFacturable = 15000m,
+            ACuentaAplicado = 0m,
+            Cobrado = 15000m
+        };
     }
 
     [Fact]

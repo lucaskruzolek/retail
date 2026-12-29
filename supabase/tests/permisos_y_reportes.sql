@@ -50,9 +50,16 @@ insert into pagos_venta (id_pago, created_at, id_venta, medio_pago, monto) value
 insert into gastos (id_gasto, categoria, created_at, descripcion, fecha_emision, id_usuario, monto, numero_comprobante, tipo_comprobante)
     values (9001, 'Otros', now(), 'Gasto', '2020-03-31', 1, 9, '', 'Otro');
 
+-- Liquidación con precios actualizados: suma 50 al resultado. La segunda está dada de baja.
+insert into liquidaciones_cc (id_liquidacion, a_cuenta_aplicado, created_at, deleted_at, fecha_hora, id_cliente, id_turno, id_usuario,
+    modo_precio, total, total_facturable, total_original) values
+    (9001, 0, now(), null, '2020-03-20 15:00Z', 9001, 1, 1, 'Actualizado', 239, 239, 189),
+    (9002, 0, now(), now(), '2020-03-20 15:00Z', 9001, 1, 1, 'Actualizado', 900, 900, 100);
+
 -- 1. Lo que cada rol NO puede hacer (42501: permiso denegado).
 select pruebas.debe_fallar('agente', x, '42501') from unnest(array[
-    'update public.articulos set precio_venta = 1', 'delete from public.ventas', 'insert into public.marcas values (1, now(), null, ''x'')',
+    'update public.articulos set precio_venta = 1', 'delete from public.ventas', 'delete from public.liquidaciones_cc',
+    'update public.liquidaciones_cc_ventas set importe_liquidado = 1', 'update public.liquidaciones_cc_renglones set importe = 1', 'insert into public.marcas values (1, now(), null, ''x'')',
     'insert into public.listas_pendientes (nombre) values (''x'')', 'update public.presupuestos_pendientes set total = 1',
     'update public.detalle_presupuestos_pendientes set precio_unitario = 1', 'truncate public.articulos', 'create table public.x (a int)',
     'select numero_documento from public.clientes', 'select telefono from public.clientes', 'select * from public.clientes',
@@ -62,7 +69,8 @@ select pruebas.debe_fallar('retail_sync', x, '42501') from unnest(array[
     'update public.presupuestos_pendientes set total = 1', 'delete from public.listas_pendientes',
     'update public.detalle_presupuestos_pendientes set precio_unitario = 1', 'select public.crear_lista(''x'', ''[]'')']) x;
 select pruebas.debe_fallar(r, x, '42501') from unnest(array['anon', 'authenticated']) r, unnest(array[
-    'select 1 from public.articulos', 'select 1 from public.ventas', 'select 1 from public.items_vendidos', 'select public.consultar(''select 1'')',
+    'select 1 from public.articulos', 'select 1 from public.ventas', 'select 1 from public.liquidaciones_cc',
+    'select 1 from public.liquidaciones_cc_ventas', 'select 1 from public.liquidaciones_cc_renglones', 'select * from public.reporte_resumen(''2020-03-01'', ''2020-03-31'')', 'select 1 from public.items_vendidos', 'select public.consultar(''select 1'')',
     'select public.crear_lista(''x'', ''[]'')', 'select * from public.reporte_inventario()', 'select 1 from public.listas_pendientes']) x;
 select pruebas.debe_fallar('agente', x, '22023') from unnest(array[
     'select public.consultar(''delete from articulos'')', 'select * from public.buscar_catalogo_proveedores()',
@@ -111,8 +119,8 @@ select pruebas.verificar(not public.descartar_pendiente((select id from public.p
 select pruebas.verificar(public.descartar_pendiente((select id from public.listas_pendientes where nombre = 'Lista zz')), 'descartar un pendiente');
 
 -- 4. Reportes: zona horaria, bajas lógicas, descuento prorrateado y servicios sin costo.
-select pruebas.verificar((select (cantidad_ventas, total_vendido, descuentos, ingreso_productos, costo_productos, margen_bruto, margen_porcentual, ingreso_servicios, gastos, resultado)
-    = (1, 189.00, 21.00, 180.00, 120.00, 60.00, 33.33, 9.00, 9.00, 60.00) from public.reporte_resumen('2020-03-01', '2020-03-31')), 'resumen');
+select pruebas.verificar((select (cantidad_ventas, total_vendido, descuentos, ingreso_productos, costo_productos, margen_bruto, margen_porcentual, ingreso_servicios, gastos, resultado, ajustes_cuenta_corriente)
+    = (1, 189.00, 21.00, 180.00, 120.00, 60.00, 33.33, 9.00, 9.00, 110.00, 50.00) from public.reporte_resumen('2020-03-01', '2020-03-31')), 'resumen');
 select pruebas.verificar((select count(*) = 31 and sum(total_vendido) = 189 and max(total_vendido) filter (where inicio_periodo = '2020-03-01') = 189
     and sum(efectivo) = 100 and sum(transferencia_qr) = 89 from public.reporte_ventas_por_periodo('2020-03-01', '2020-03-31')), 'ventas por día');
 select pruebas.verificar((select min(inicio_periodo) = '2020-02-24' and max(total_vendido) filter (where inicio_periodo = '2020-02-24') = 189

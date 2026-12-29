@@ -488,6 +488,11 @@
                                     <TextBlock Text="{Binding ResultadoTexto}" Style="{StaticResource TextBlockCurrencyLarge}" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 </Viewbox>
                                 <ContentControl Content="{Binding ResultadoVariacion}" ContentTemplate="{StaticResource VariacionTemplate}" />
+                                <!-- RF-39: diferencia cobrada al liquidar cuentas corrientes a precio actualizado -->
+                                <TextBlock Text="{Binding AjustesCuentaCorrienteTexto}"
+                                           Style="{StaticResource TextBlockCaptionSecondary}"
+                                           TextWrapping="Wrap"
+                                           Visibility="{Binding HayAjustesCuentaCorriente, Converter={StaticResource BoolToVisConverter}}" />
                             </StackPanel>
                         </Border>
 

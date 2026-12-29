@@ -234,6 +234,23 @@ public class Cliente : BaseEntity, IAggregateRoot
         SaldoCuentaCorriente -= monto;
     }
 
+    /// <summary>
+    /// Lleva la deuda al importe liquidado (LQ-13). No controla el límite de crédito: no es crédito nuevo, se paga en la
+    /// misma operación.
+    /// </summary>
+    /// <param name="ajuste">Diferencia entre el importe liquidado y el original; puede ser negativa.</param>
+    /// <exception cref="Exceptions.DomainException">El saldo quedaría a favor del cliente.</exception>
+    public void AplicarAjusteLiquidacion(decimal ajuste)
+    {
+        if (SaldoCuentaCorriente + ajuste < 0m)
+        {
+            throw new Exceptions.DomainException(
+                "Con los precios de hoy, lo que el cliente ya pagó a cuenta supera su deuda. Mantenga los precios originales.");
+        }
+
+        SaldoCuentaCorriente += ajuste;
+    }
+
     public CobranzaCliente RegistrarCobranza(
         int idTurno,
         int idUsuario,

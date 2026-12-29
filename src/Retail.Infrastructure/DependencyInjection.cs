@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<IPedidoQueryService, Retail.Infrastructure.Persistence.Services.PedidoQueryService>();
         services.AddScoped<IPresupuestoQueryService, Retail.Infrastructure.Persistence.Services.PresupuestoQueryService>();
         services.AddScoped<IComprobanteFiscalQueryService, Retail.Infrastructure.Persistence.Services.ComprobanteFiscalQueryService>();
+        services.AddScoped<ILiquidacionQueryService, Retail.Infrastructure.Persistence.Services.LiquidacionQueryService>();
         services.AddScoped<IVentaQueryService, Retail.Infrastructure.Persistence.Services.VentaQueryService>();
         services.AddScoped<IListaQueryService, Retail.Infrastructure.Persistence.Services.ListaQueryService>();
         services.AddScoped<ITurnoQueryService, Retail.Infrastructure.Persistence.Services.TurnoQueryService>();
@@ -117,6 +118,9 @@ public static class DependencyInjection
 
         // Regla "siempre queda un Gerente" (write skew entre terminales): bloqueo de aplicación por base.
         services.AddScoped<IBloqueoGerentes, SqlServerBloqueoGerentes>();
+
+        // Factura única frente a factura suelta (Módulo 5.10): bloqueo por cuenta corriente.
+        services.AddScoped<IBloqueoCuentaCorriente, SqlServerBloqueoCuentaCorriente>();
         services.AddScoped<IRestauradorBaseDatos, SqlServerRestauradorBaseDatos>();
         services.AddSingleton(serviceProvider =>
         {

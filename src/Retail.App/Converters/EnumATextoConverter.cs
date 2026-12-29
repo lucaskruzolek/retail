@@ -37,6 +37,8 @@ public class EnumATextoConverter : IValueConverter
             MedioPagoEnum.TarjetaCredito => "Tarjeta de crédito",
             MedioPagoEnum.TransferenciaQr => "Transferencia / QR",
             MedioPagoEnum.CuentaCorriente => "Cuenta corriente",
+            ModoPrecioLiquidacionEnum.Original => "Originales",
+            ModoPrecioLiquidacionEnum.Actualizado => "Actualizados",
             TipoDocumentoEnum.Dni => "DNI",
             TipoDocumentoEnum.Cuit => "CUIT",
             TipoDocumentoEnum.Cuil => "CUIL",

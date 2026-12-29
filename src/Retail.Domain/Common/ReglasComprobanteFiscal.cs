@@ -105,7 +105,8 @@ public static class ReglasComprobanteFiscal
     /// <summary>
     /// Sugerencia del check <i>Facturar</i> del cobro (Módulo 5.5, VF-03). Con <c>SiempreFacturar</c>, siempre. Con
     /// <c>SegunMedioDePago</c>, se sugiere facturar si algún pago no es en efectivo ni por transferencia o QR; así los
-    /// pagos con tarjeta, los mixtos con tarjeta y la cuenta corriente quedan marcados. Un receptor Responsable
+    /// pagos con tarjeta y los mixtos quedan marcados. Una venta cargada entera en cuenta corriente nunca se sugiere: se
+    /// factura al liquidarla (LQ-20). Un receptor Responsable
     /// Inscripto siempre se factura, porque necesita el comprobante para su crédito fiscal. Sin pagos todavía, la
     /// sugerencia es conservadora: facturar. Con <c>Manual</c>, nunca se sugiere: decide el cajero.
     /// </summary>
@@ -121,13 +122,19 @@ public static class ReglasComprobanteFiscal
             return false;
         }
 
+        var lista = medios.ToList();
+
+        // LQ-20: lo cargado entero en la cuenta corriente se factura junto al liquidarla (RF-39).
+        if (lista.Count > 0 && lista.All(m => m == MedioPagoEnum.CuentaCorriente))
+        {
+            return false;
+        }
+
         if (politica == PoliticaFacturacionEnum.SiempreFacturar
             || condicionReceptor == CondicionIvaEnum.ResponsableInscripto)
         {
             return true;
         }
-
-        var lista = medios.ToList();
 
         return lista.Count == 0
             || lista.Any(m => m is not (MedioPagoEnum.Efectivo or MedioPagoEnum.TransferenciaQr));

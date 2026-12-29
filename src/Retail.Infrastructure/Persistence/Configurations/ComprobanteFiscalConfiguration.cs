@@ -19,6 +19,11 @@ public class ComprobanteFiscalConfiguration : IEntityTypeConfiguration<Comproban
             t.HasCheckConstraint(
                 "CK_COMPROBANTES_FISCALES_Numeracion",
                 "[punto_venta] BETWEEN 1 AND 99999 AND ([numero_comprobante] IS NULL OR [numero_comprobante] >= 1)");
+
+            // LQ-17: documenta una venta o una liquidación, nunca ambas ni ninguna.
+            t.HasCheckConstraint(
+                "CK_COMPROBANTES_FISCALES_Origen",
+                "([id_venta] IS NULL AND [id_liquidacion] IS NOT NULL) OR ([id_venta] IS NOT NULL AND [id_liquidacion] IS NULL)");
         });
 
         builder.HasKey(cf => cf.Id);
@@ -27,8 +32,10 @@ public class ComprobanteFiscalConfiguration : IEntityTypeConfiguration<Comproban
             .HasColumnName("id_comprobante");
 
         builder.Property(cf => cf.IdVenta)
-            .HasColumnName("id_venta")
-            .IsRequired();
+            .HasColumnName("id_venta");
+
+        builder.Property(cf => cf.IdLiquidacion)
+            .HasColumnName("id_liquidacion");
 
         builder.Property(cf => cf.TipoComprobante)
             .HasColumnName("tipo_comprobante")
@@ -122,7 +129,14 @@ public class ComprobanteFiscalConfiguration : IEntityTypeConfiguration<Comproban
         // Un comprobante por venta (FE-16): último cinturón si dos terminales emiten la misma venta a la vez.
         builder.HasIndex(cf => cf.IdVenta)
             .IsUnique()
+            .HasFilter("[id_venta] IS NOT NULL")
             .HasDatabaseName("UX_COMPROBANTES_FISCALES_id_venta");
+
+        // Una factura por liquidación (LQ-17).
+        builder.HasIndex(cf => cf.IdLiquidacion)
+            .IsUnique()
+            .HasFilter("[id_liquidacion] IS NOT NULL")
+            .HasDatabaseName("UX_COMPROBANTES_FISCALES_id_liquidacion");
 
         // El talonario (FE-12): ningún par de comprobantes comparte (punto de venta, tipo, número). Quién tiene el
         // número N lo responde la base; los que aún no reservaron número (NULL) no compiten por el índice.
@@ -139,6 +153,11 @@ public class ComprobanteFiscalConfiguration : IEntityTypeConfiguration<Comproban
         builder.HasOne<Venta>()
             .WithOne()
             .HasForeignKey<ComprobanteFiscal>(cf => cf.IdVenta)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<LiquidacionCuentaCorriente>()
+            .WithOne()
+            .HasForeignKey<ComprobanteFiscal>(cf => cf.IdLiquidacion)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

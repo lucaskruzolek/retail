@@ -346,6 +346,12 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private VariacionIndicador _resultadoVariacion = FormatoReporte.Variacion(null);
 
+    /// <summary>Aclaración del resultado cuando incluye ajustes de cuenta corriente (RF-39), o <c>null</c> si no hubo.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HayAjustesCuentaCorriente))]
+    private string? _ajustesCuentaCorrienteTexto;
+
+    public bool HayAjustesCuentaCorriente => AjustesCuentaCorrienteTexto is not null;
 
     [ObservableProperty]
     private string _valorizacionTexto = string.Empty;
@@ -1148,6 +1154,9 @@ public partial class DashboardViewModel : ObservableObject, IDisposable
         GastosVariacion = FormatoReporte.Variacion(tablero.Gastos.VariacionPorcentual);
 
         ResultadoTexto = FormatoReporte.MonedaSinCentavos(tablero.ResultadoDelPeriodo.Valor);
+        AjustesCuentaCorrienteTexto = tablero.AjustesCuentaCorriente.Valor == 0m
+            ? null
+            : $"Incluye {FormatoReporte.MonedaSinCentavos(tablero.AjustesCuentaCorriente.Valor)} de ajustes de cta. cte.";
         ResultadoVariacion = FormatoReporte.Variacion(tablero.ResultadoDelPeriodo.VariacionPorcentual);
 
         var desdeAnterior = tablero.DesdeAnterior.ToString("dd/MM/yyyy", FormatoReporte.Cultura);

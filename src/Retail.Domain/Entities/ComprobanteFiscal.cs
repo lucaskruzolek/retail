@@ -6,7 +6,7 @@ using Retail.Domain.ValueObjects;
 namespace Retail.Domain.Entities;
 
 /// <summary>
-/// Comprobante fiscal electrónico de una venta (Módulo 5.2). Es una raíz de agregado propia (FE-16): referencia a la
+/// Comprobante fiscal electrónico de una venta o de una liquidación de cuenta corriente (Módulos 5.2 y 5.10). Es una raíz de agregado propia (FE-16): referencia a la
 /// venta solo por identidad, sin navegación, porque su ciclo de vida (reintentos, conciliación con ARCA) es
 /// independiente del de la venta. Máquina de estados:
 /// <c>PendienteDeEmision → Incierto → Autorizado | Rechazado | PendienteDeEmision</c>. Primero se persiste la
@@ -23,7 +23,11 @@ public class ComprobanteFiscal : BaseEntity, IAggregateRoot
     {
     }
 
-    public int IdVenta { get; private set; }
+    /// <summary>Venta que documenta, o <c>null</c> si documenta una liquidación (LQ-17).</summary>
+    public int? IdVenta { get; private set; }
+
+    /// <summary>Liquidación de cuenta corriente que documenta, o <c>null</c> si documenta una venta (LQ-17).</summary>
+    public int? IdLiquidacion { get; private set; }
 
     public TipoComprobanteFiscalEnum TipoComprobante { get; private set; }
 
@@ -73,6 +77,36 @@ public class ComprobanteFiscal : BaseEntity, IAggregateRoot
             throw new DomainException("El comprobante debe pertenecer a una venta.");
         }
 
+        var comprobante = Crear(tipo, puntoVenta, receptor, importeTotal);
+        comprobante.IdVenta = idVenta;
+        return comprobante;
+    }
+
+    /// <summary>Crea en <c>PendienteDeEmision</c> la factura única de una liquidación de cuenta corriente (RF-39).</summary>
+    /// <exception cref="DomainException">Algún dato no es válido o el tipo no es coherente con el receptor.</exception>
+    public static ComprobanteFiscal CrearParaLiquidacion(
+        int idLiquidacion,
+        TipoComprobanteFiscalEnum tipo,
+        int puntoVenta,
+        ReceptorFiscal receptor,
+        decimal importeTotal)
+    {
+        if (idLiquidacion <= 0)
+        {
+            throw new DomainException("El comprobante debe pertenecer a una liquidación.");
+        }
+
+        var comprobante = Crear(tipo, puntoVenta, receptor, importeTotal);
+        comprobante.IdLiquidacion = idLiquidacion;
+        return comprobante;
+    }
+
+    private static ComprobanteFiscal Crear(
+        TipoComprobanteFiscalEnum tipo,
+        int puntoVenta,
+        ReceptorFiscal receptor,
+        decimal importeTotal)
+    {
         ReglasComprobanteFiscal.ExigirPuntoVenta(puntoVenta);
         ValidarTipoYReceptor(tipo, receptor);
 
@@ -83,7 +117,6 @@ public class ComprobanteFiscal : BaseEntity, IAggregateRoot
 
         return new ComprobanteFiscal
         {
-            IdVenta = idVenta,
             TipoComprobante = tipo,
             PuntoVenta = puntoVenta,
             Receptor = receptor,

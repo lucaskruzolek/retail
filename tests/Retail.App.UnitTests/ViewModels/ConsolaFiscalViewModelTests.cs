@@ -21,6 +21,7 @@ public class ConsolaFiscalViewModelTests : IDisposable
 
     private readonly IFiscalService _fiscal = Substitute.For<IFiscalService>();
     private readonly IVentaService _ventas = Substitute.For<IVentaService>();
+    private readonly ILiquidacionService _liquidaciones = Substitute.For<ILiquidacionService>();
     private readonly IConfiguracionComercialService _configuracion = Substitute.For<IConfiguracionComercialService>();
     private readonly ICurrentUserSession _sesion = Substitute.For<ICurrentUserSession>();
     private readonly ConsolaFiscalViewModel _sut;
@@ -32,7 +33,23 @@ public class ConsolaFiscalViewModelTests : IDisposable
         _configuracion.ObtenerDatosFiscalesAsync(Arg.Any<CancellationToken>()).Returns(DatosFiscales(cuit: "20123456786"));
         PrepararListado(Pendiente(1), Incierto(2), Rechazado(3));
 
-        _sut = new ConsolaFiscalViewModel(_fiscal, _ventas, _configuracion, _sesion, NullLogger<ConsolaFiscalViewModel>.Instance);
+        _sut = new ConsolaFiscalViewModel(_fiscal, _ventas, _liquidaciones, _configuracion, _sesion, NullLogger<ConsolaFiscalViewModel>.Instance);
+    }
+
+    [Fact]
+    public async Task ReimprimirCommand_FacturaDeUnaLiquidacion_ReimprimeLaLiquidacionYNoUnaVenta()
+    {
+        // Arrange
+        var fila = new ComprobanteFiscalFila(
+            Comprobante(5, EstadoComprobanteFiscalEnum.Autorizado, 12, "Marcela Benítez") with { IdVenta = null, IdLiquidacion = 33 });
+
+        // Act
+        await _sut.ReimprimirCommand.ExecuteAsync(fila);
+
+        // Assert
+        fila.VentaTexto.Should().Be("Liq. 33");
+        await _liquidaciones.Received(1).ReimprimirAsync(33, Arg.Any<CancellationToken>());
+        await _ventas.DidNotReceiveWithAnyArgs().ReimprimirTicketAsync(default, default);
     }
 
     public void Dispose()
@@ -458,7 +475,7 @@ public class ConsolaFiscalViewModelTests : IDisposable
         navegacion
             .When(n => n.NavigateTo(Arg.Any<Action<VentasView>>()))
             .Do(llamada => configurar = llamada.Arg<Action<VentasView>>());
-        using var consola = new ConsolaFiscalViewModel(_fiscal, _ventas, _configuracion, _sesion, NullLogger<ConsolaFiscalViewModel>.Instance, navegacion);
+        using var consola = new ConsolaFiscalViewModel(_fiscal, _ventas, _liquidaciones, _configuracion, _sesion, NullLogger<ConsolaFiscalViewModel>.Instance, navegacion);
         PrepararListado(Comprobante(5, EstadoComprobanteFiscalEnum.Rechazado, null, "Marcela Benítez"));
         await consola.InicializarAsync();
 

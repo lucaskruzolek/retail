@@ -1174,6 +1174,7 @@ public class VistaSnapshotTests
         return new ConsolaFiscalViewModel(
             fiscal,
             Substitute.For<IVentaService>(),
+            Substitute.For<ILiquidacionService>(),
             configuracion,
             sesion,
             Substitute.For<ILogger<ConsolaFiscalViewModel>>());

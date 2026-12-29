@@ -6,6 +6,7 @@ using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Liquidaciones;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -53,6 +54,60 @@ public class FileDebugTicketPrinterServiceTests : IDisposable
         }
 
         GC.SuppressFinalize(this);
+    }
+
+    [Fact]
+    public async Task ImprimirLiquidacionAsync_SinFactura_DetallaVentasCobroYAclaraQueNoEsFactura()
+    {
+        // Arrange: la venta 11 ya tenía su factura, así que se cobra aparte
+        var liquidacion = new LiquidacionDto
+        {
+            IdLiquidacion = 15,
+            IdCliente = 5,
+            ClienteNombre = "Escuela N.º 12",
+            FechaHora = new DateTime(2026, 12, 29, 15, 0, 0, DateTimeKind.Utc),
+            IdTurno = 1,
+            IdUsuario = 3,
+            ModoPrecio = ModoPrecioLiquidacionEnum.Actualizado,
+            Ventas =
+            [
+                new() { IdVenta = 10, SoloCobro = false, ImporteLiquidado = 2500m },
+                new() { IdVenta = 11, SoloCobro = true, ImporteLiquidado = 700m }
+            ],
+            Renglones =
+            [
+                new()
+                {
+                    Descripcion = "Cuaderno Espiral A4",
+                    Cantidad = 2,
+                    Precio = 1300m,
+                    Bonificacion = 100m,
+                    Importe = 2500m,
+                    TratamientoIva = TratamientoIvaEnum.Gravado21
+                }
+            ],
+            TotalOriginal = 2700m,
+            Total = 3200m,
+            TotalFacturable = 2500m,
+            ACuentaAplicado = 200m,
+            Cobrado = 3000m,
+            MedioPago = MedioPagoEnum.Efectivo
+        };
+
+        // Act
+        await _sut.ImprimirLiquidacionAsync(liquidacion);
+
+        // Assert
+        var archivo = Directory.GetFiles(_testDirectory, "liquidacion_15_*.txt").Should().ContainSingle().Subject;
+        var lineas = await File.ReadAllLinesAsync(archivo);
+        lineas.Should().Contain(l => l.Contains("LIQUIDACIÓN DE CUENTA CORRIENTE"));
+        lineas.Should().Contain(l => l.Contains("SUBTOTAL:") && l.Contains("2.500,00"));
+        lineas.Should().Contain(l => l.Contains("#00000011 (fuera de fact.)") && l.Contains("700,00"));
+        lineas.Should().Contain(l => l.Contains("TOTAL LIQUIDADO:") && l.Contains("3.200,00"));
+        lineas.Should().Contain(l => l.Contains("PAGADO A CUENTA:") && l.Contains("200,00"));
+        lineas.Should().Contain(l => l.Contains("COBRADO (Efectivo):") && l.Contains("3.000,00"));
+        lineas.Should().Contain(l => l.Contains("NO VÁLIDO COMO FACTURA"));
+        lineas.Should().OnlyContain(l => l.Length <= 42);
     }
 
     [Fact]

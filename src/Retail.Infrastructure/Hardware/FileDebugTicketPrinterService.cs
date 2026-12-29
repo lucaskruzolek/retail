@@ -6,6 +6,7 @@ using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Liquidaciones;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -97,12 +98,7 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         // gravado, el IVA y el exento ya calculados por Aplicación con DesgloseIva.
         if (esFactura && fiscal!.Comprobante.TipoComprobante == TipoComprobanteFiscalEnum.FacturaA)
         {
-            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("NETO GRAVADO:", FormatearMoneda(fiscal.ImporteNetoGravado), ancho)}");
-            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("IVA:", FormatearMoneda(fiscal.IvaContenido), ancho)}");
-            if (fiscal.ImporteExento > 0m)
-            {
-                sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("EXENTO:", FormatearMoneda(fiscal.ImporteExento), ancho)}");
-            }
+            AgregarDesgloseFacturaA(sb, ancho, fiscal);
         }
 
         sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("TOTAL:", FormatearMoneda(venta.Total), ancho)}");
@@ -181,6 +177,108 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
 
         string nombreArchivo = $"recibo_cobranza_{cobranza.IdCobranza}_{DateTime.Now:yyyyMMdd_HHmmssfff}.txt";
+        await GuardarYEmitirAsync(nombreArchivo, sb.ToString(), cancellationToken);
+    }
+
+    public async Task ImprimirLiquidacionAsync(LiquidacionDto liquidacion, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(liquidacion);
+
+        var sb = new StringBuilder();
+        int ancho = _options.AnchoCaracteres;
+        var fiscal = liquidacion.DatosFiscales;
+        bool esFactura = fiscal is { Comprobante.Estado: EstadoComprobanteFiscalEnum.Autorizado };
+
+        if (esFactura)
+        {
+            AgregarEncabezadoFiscal(sb, ancho, fiscal!);
+        }
+        else
+        {
+            AgregarEncabezadoComercio(sb, ancho);
+            sb.AppendLine(CulturaArgentina, $"{CentrarTexto("LIQUIDACIÓN DE CUENTA CORRIENTE", ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+        }
+
+        var fechaLocal = DateTime.SpecifyKind(liquidacion.FechaHora, DateTimeKind.Utc).ToLocalTime();
+        sb.AppendLine(CulturaArgentina, $"Liquidación: #{liquidacion.IdLiquidacion:D8}");
+        sb.AppendLine(CulturaArgentina, $"Fecha/Hora:  {fechaLocal:dd/MM/yyyy HH:mm:ss}");
+        sb.AppendLine(CulturaArgentina, $"Turno Caja:  #{liquidacion.IdTurno} | Cajero: #{liquidacion.IdUsuario}");
+        sb.AppendLine(CulturaArgentina, $"Cliente:     {liquidacion.ClienteNombre}");
+
+        if (esFactura)
+        {
+            AgregarDatosReceptor(sb, fiscal!);
+        }
+
+        if (liquidacion.Renglones.Count > 0)
+        {
+            sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{AlinearTresColumnas("CANT", "DESCRIPCIÓN", "SUBTOTAL", ancho)}");
+            sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+
+            foreach (var renglon in liquidacion.Renglones)
+            {
+                string detalle = $"  {renglon.Cantidad} x {FormatearMoneda(renglon.Precio)}";
+                sb.AppendLine(CulturaArgentina, $"{TruncarTexto(renglon.Descripcion, ancho)}");
+                sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos(detalle, FormatearMoneda(renglon.Cantidad * renglon.Precio), ancho)}");
+                if (renglon.Bonificacion > 0m)
+                {
+                    sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("  Descuento", $"-{FormatearMoneda(renglon.Bonificacion)}", ancho)}");
+                }
+            }
+
+            sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+            if (esFactura && fiscal!.Comprobante.TipoComprobante == TipoComprobanteFiscalEnum.FacturaA)
+            {
+                AgregarDesgloseFacturaA(sb, ancho, fiscal);
+            }
+
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos(esFactura ? "TOTAL:" : "SUBTOTAL:", FormatearMoneda(liquidacion.TotalFacturable), ancho)}");
+        }
+
+        if (esFactura)
+        {
+            sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+            AgregarPieFiscal(sb, ancho, fiscal!);
+        }
+
+        // Lo que sigue es el detalle interno del cobro: qué ventas se cancelan y cómo se pagó.
+        sb.AppendLine(CulturaArgentina, $"VENTAS CANCELADAS:");
+        foreach (var venta in liquidacion.Ventas)
+        {
+            string aclaracion = venta.SoloCobro ? " (fuera de fact.)" : string.Empty;
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($" #{venta.IdVenta:D8}{aclaracion}", FormatearMoneda(venta.ImporteLiquidado), ancho)}");
+        }
+
+        sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("TOTAL LIQUIDADO:", FormatearMoneda(liquidacion.Total), ancho)}");
+        if (liquidacion.ACuentaAplicado > 0m)
+        {
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("PAGADO A CUENTA:", $"-{FormatearMoneda(liquidacion.ACuentaAplicado)}", ancho)}");
+        }
+
+        string medio = liquidacion.MedioPago is MedioPagoEnum medioPago ? $" ({medioPago})" : string.Empty;
+        sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos($"COBRADO{medio}:", FormatearMoneda(liquidacion.Cobrado), ancho)}");
+        if (!string.IsNullOrWhiteSpace(liquidacion.Referencia))
+        {
+            sb.AppendLine(CulturaArgentina, $"Referencia:  {liquidacion.Referencia}");
+        }
+
+        sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+
+        if (!esFactura)
+        {
+            sb.AppendLine(CulturaArgentina, $"{CentrarTexto("* COMPROBANTE NO VÁLIDO COMO FACTURA *", ancho)}");
+            if (fiscal is not null)
+            {
+                AgregarCentrado(sb, "La factura se emitirá cuando se restablezca el servicio fiscal", ancho);
+            }
+
+            sb.AppendLine(CulturaArgentina, $"{Separador('=', ancho)}");
+        }
+
+        string nombreArchivo = $"liquidacion_{liquidacion.IdLiquidacion}_{DateTime.Now:yyyyMMdd_HHmmssfff}.txt";
         await GuardarYEmitirAsync(nombreArchivo, sb.ToString(), cancellationToken);
     }
 
@@ -363,6 +461,16 @@ public partial class FileDebugTicketPrinterService : ITicketPrinterService
         sb.AppendLine(CulturaArgentina, $"N.º {comprobante.NumeroFormateado}");
         sb.AppendLine(CulturaArgentina, $"Fecha:       {comprobante.FechaComprobante:dd/MM/yyyy}");
         sb.AppendLine(CulturaArgentina, $"{Separador('-', ancho)}");
+    }
+
+    private static void AgregarDesgloseFacturaA(StringBuilder sb, int ancho, DatosFiscalesTicketDto fiscal)
+    {
+        sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("NETO GRAVADO:", FormatearMoneda(fiscal.ImporteNetoGravado), ancho)}");
+        sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("IVA:", FormatearMoneda(fiscal.IvaContenido), ancho)}");
+        if (fiscal.ImporteExento > 0m)
+        {
+            sb.AppendLine(CulturaArgentina, $"{AlinearDosExtremos("EXENTO:", FormatearMoneda(fiscal.ImporteExento), ancho)}");
+        }
     }
 
     /// <summary>

@@ -749,7 +749,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("fecha_vto_cae");
 
-                    b.Property<int>("IdVenta")
+                    b.Property<int?>("IdLiquidacion")
+                        .HasColumnType("int")
+                        .HasColumnName("id_liquidacion");
+
+                    b.Property<int?>("IdVenta")
                         .HasColumnType("int")
                         .HasColumnName("id_venta");
 
@@ -788,9 +792,15 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.HasIndex("Estado")
                         .HasDatabaseName("IX_COMPROBANTES_FISCALES_estado");
 
+                    b.HasIndex("IdLiquidacion")
+                        .IsUnique()
+                        .HasDatabaseName("UX_COMPROBANTES_FISCALES_id_liquidacion")
+                        .HasFilter("[id_liquidacion] IS NOT NULL");
+
                     b.HasIndex("IdVenta")
                         .IsUnique()
-                        .HasDatabaseName("UX_COMPROBANTES_FISCALES_id_venta");
+                        .HasDatabaseName("UX_COMPROBANTES_FISCALES_id_venta")
+                        .HasFilter("[id_venta] IS NOT NULL");
 
                     b.HasIndex("PuntoVenta", "TipoComprobante", "NumeroComprobante")
                         .IsUnique()
@@ -800,6 +810,8 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.ToTable("COMPROBANTES_FISCALES", null, t =>
                         {
                             t.HasCheckConstraint("CK_COMPROBANTES_FISCALES_Numeracion", "[punto_venta] BETWEEN 1 AND 99999 AND ([numero_comprobante] IS NULL OR [numero_comprobante] >= 1)");
+
+                            t.HasCheckConstraint("CK_COMPROBANTES_FISCALES_Origen", "([id_venta] IS NULL AND [id_liquidacion] IS NOT NULL) OR ([id_venta] IS NOT NULL AND [id_liquidacion] IS NULL)");
                         });
                 });
 
@@ -1379,6 +1391,92 @@ namespace Retail.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_GASTOS_Monto", "[monto] > 0");
 
                             t.HasCheckConstraint("CK_GASTOS_TipoComprobante", "[tipo_comprobante] IN ('FACTURA', 'REMITO')");
+                        });
+                });
+
+            modelBuilder.Entity("Retail.Domain.Entities.LiquidacionCuentaCorriente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id_liquidacion");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("ACuentaAplicado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("a_cuenta_aplicado");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<DateTime>("FechaHora")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("fecha_hora");
+
+                    b.Property<int>("IdCliente")
+                        .HasColumnType("int")
+                        .HasColumnName("id_cliente");
+
+                    b.Property<int?>("IdCobranza")
+                        .HasColumnType("int")
+                        .HasColumnName("id_cobranza");
+
+                    b.Property<int>("IdTurno")
+                        .HasColumnType("int")
+                        .HasColumnName("id_turno");
+
+                    b.Property<int>("IdUsuario")
+                        .HasColumnType("int")
+                        .HasColumnName("id_usuario");
+
+                    b.Property<string>("ModoPrecio")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("modo_precio");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("total");
+
+                    b.Property<decimal>("TotalFacturable")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("total_facturable");
+
+                    b.Property<decimal>("TotalOriginal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("total_original");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaHora")
+                        .HasDatabaseName("IX_LIQUIDACIONES_CC_fecha_hora");
+
+                    b.HasIndex("IdCliente");
+
+                    b.HasIndex("IdCobranza")
+                        .IsUnique()
+                        .HasFilter("[id_cobranza] IS NOT NULL");
+
+                    b.HasIndex("IdTurno");
+
+                    b.HasIndex("IdUsuario");
+
+                    b.ToTable("LIQUIDACIONES_CC", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LIQUIDACIONES_CC_Importes", "[total_original] >= 0 AND [total] >= 0 AND [total_facturable] BETWEEN 0 AND [total] AND [a_cuenta_aplicado] BETWEEN 0 AND [total]");
+
+                            t.HasCheckConstraint("CK_LIQUIDACIONES_CC_ModoPrecio", "[modo_precio] <> 'Original' OR [total] = [total_original]");
                         });
                 });
 
@@ -2207,6 +2305,85 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.RenglonLiquidacion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id_renglon_liquidacion");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Bonificacion")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("bonificacion");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int")
+                        .HasColumnName("cantidad");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("descripcion");
+
+                    b.Property<int>("IdArticulo")
+                        .HasColumnType("int")
+                        .HasColumnName("id_articulo");
+
+                    b.Property<int>("IdLiquidacion")
+                        .HasColumnType("int")
+                        .HasColumnName("id_liquidacion");
+
+                    b.Property<int>("IdVenta")
+                        .HasColumnType("int")
+                        .HasColumnName("id_venta");
+
+                    b.Property<decimal>("Importe")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("importe");
+
+                    b.Property<decimal>("PrecioAplicado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("precio_aplicado");
+
+                    b.Property<decimal>("PrecioOriginal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("precio_original");
+
+                    b.Property<string>("TratamientoIva")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("tratamiento_iva");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdArticulo");
+
+                    b.HasIndex("IdLiquidacion");
+
+                    b.HasIndex("IdVenta");
+
+                    b.ToTable("LIQUIDACIONES_CC_RENGLONES", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LIQUIDACIONES_CC_RENGLONES_Valores", "[cantidad] > 0 AND [precio_original] >= 0 AND [precio_aplicado] >= 0 AND [bonificacion] >= 0 AND [importe] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.RenglonLista", b =>
                 {
                     b.Property<int>("Id")
@@ -2618,6 +2795,10 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("CuentaCorrienteCanceladaEn")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("cuenta_corriente_cancelada_en");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2")
                         .HasColumnName("deleted_at");
@@ -2707,6 +2888,59 @@ namespace Retail.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_VENTAS_ImporteDescuento", "[descuento_items] >= 0");
 
                             t.HasCheckConstraint("CK_VENTAS_Totales", "[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Retail.Domain.Entities.VentaLiquidada", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id_venta_liquidada");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int>("IdLiquidacion")
+                        .HasColumnType("int")
+                        .HasColumnName("id_liquidacion");
+
+                    b.Property<int>("IdVenta")
+                        .HasColumnType("int")
+                        .HasColumnName("id_venta");
+
+                    b.Property<decimal>("ImporteLiquidado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("importe_liquidado");
+
+                    b.Property<decimal>("ImporteOriginal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("importe_original");
+
+                    b.Property<bool>("SoloCobro")
+                        .HasColumnType("bit")
+                        .HasColumnName("solo_cobro");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdLiquidacion");
+
+                    b.HasIndex("IdVenta")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LIQUIDACIONES_CC_VENTAS_id_venta");
+
+                    b.ToTable("LIQUIDACIONES_CC_VENTAS", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LIQUIDACIONES_CC_VENTAS_Importes", "[importe_original] >= 0 AND [importe_liquidado] >= 0");
                         });
                 });
 
@@ -2864,11 +3098,15 @@ namespace Retail.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Retail.Domain.Entities.ComprobanteFiscal", b =>
                 {
+                    b.HasOne("Retail.Domain.Entities.LiquidacionCuentaCorriente", null)
+                        .WithOne()
+                        .HasForeignKey("Retail.Domain.Entities.ComprobanteFiscal", "IdLiquidacion")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Retail.Domain.Entities.Venta", null)
                         .WithOne()
                         .HasForeignKey("Retail.Domain.Entities.ComprobanteFiscal", "IdVenta")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.OwnsOne("Retail.Domain.ValueObjects.ReceptorFiscal", "Receptor", b1 =>
                         {
@@ -3024,6 +3262,34 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Navigation("Proveedor");
 
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Retail.Domain.Entities.LiquidacionCuentaCorriente", b =>
+                {
+                    b.HasOne("Retail.Domain.Entities.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("IdCliente")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Retail.Domain.Entities.CobranzaCliente", "Cobranza")
+                        .WithOne()
+                        .HasForeignKey("Retail.Domain.Entities.LiquidacionCuentaCorriente", "IdCobranza")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Retail.Domain.Entities.TurnoCaja", null)
+                        .WithMany()
+                        .HasForeignKey("IdTurno")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Retail.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("IdUsuario")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cobranza");
                 });
 
             modelBuilder.Entity("Retail.Domain.Entities.ListaArticulos", b =>
@@ -3188,6 +3454,27 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Navigation("FormatoPlanilla");
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.RenglonLiquidacion", b =>
+                {
+                    b.HasOne("Retail.Domain.Entities.Articulo", null)
+                        .WithMany()
+                        .HasForeignKey("IdArticulo")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Retail.Domain.Entities.LiquidacionCuentaCorriente", null)
+                        .WithMany("Renglones")
+                        .HasForeignKey("IdLiquidacion")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Retail.Domain.Entities.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("IdVenta")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.RenglonLista", b =>
                 {
                     b.HasOne("Retail.Domain.Entities.Articulo", "Articulo")
@@ -3285,6 +3572,21 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Navigation("Usuario");
                 });
 
+            modelBuilder.Entity("Retail.Domain.Entities.VentaLiquidada", b =>
+                {
+                    b.HasOne("Retail.Domain.Entities.LiquidacionCuentaCorriente", null)
+                        .WithMany("Ventas")
+                        .HasForeignKey("IdLiquidacion")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Retail.Domain.Entities.Venta", null)
+                        .WithMany()
+                        .HasForeignKey("IdVenta")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Retail.Domain.Entities.Articulo", b =>
                 {
                     b.Navigation("CodigosAdicionales");
@@ -3325,6 +3627,13 @@ namespace Retail.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Retail.Domain.Entities.EscalaMonotributo", b =>
                 {
                     b.Navigation("Categorias");
+                });
+
+            modelBuilder.Entity("Retail.Domain.Entities.LiquidacionCuentaCorriente", b =>
+                {
+                    b.Navigation("Renglones");
+
+                    b.Navigation("Ventas");
                 });
 
             modelBuilder.Entity("Retail.Domain.Entities.ListaArticulos", b =>

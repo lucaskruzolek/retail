@@ -502,4 +502,27 @@ public class ClienteTests
 
         cliente.CondicionIva.Should().Be(condicion);
     }
+
+    [Theory]
+    [InlineData(200, 1200)]
+    [InlineData(-300, 700)]
+    public void AplicarAjusteLiquidacion_ConDiferencia_MueveElSaldoSinMirarElLimite(decimal ajuste, decimal esperado)
+    {
+        var cliente = ClientesDePrueba.Crear(tieneCuentaCorriente: true, limiteCredito: 1000m, saldoCuentaCorriente: 1000m);
+
+        cliente.AplicarAjusteLiquidacion(ajuste);
+
+        cliente.SaldoCuentaCorriente.Should().Be(esperado);
+    }
+
+    [Fact]
+    public void AplicarAjusteLiquidacion_DejaSaldoAFavor_RechazaYNoCambiaElSaldo()
+    {
+        var cliente = ClientesDePrueba.Crear(tieneCuentaCorriente: true, saldoCuentaCorriente: 100m);
+
+        var accion = () => cliente.AplicarAjusteLiquidacion(-101m);
+
+        accion.Should().Throw<DomainException>().WithMessage("*precios originales*");
+        cliente.SaldoCuentaCorriente.Should().Be(100m);
+    }
 }

@@ -7,9 +7,9 @@ using Retail.Infrastructure.Persistence.Context;
 namespace Retail.Infrastructure.Persistence.Services;
 
 /// <summary>
-/// Consulta de la Consola Fiscal (IU-07, RF-18): comprobantes no autorizados con la fecha de su venta y el nombre del
-/// cliente. El comprobante referencia a la venta solo por identidad (FE-16), así que el vínculo se resuelve con un
-/// <c>JOIN</c> explícito. Filtro, orden y paginado se evalúan en SQL Server y se proyectan a DTO sin Change Tracker
+/// Consulta de la Consola Fiscal (IU-07, RF-18): comprobantes no autorizados con la fecha del cobro y el nombre del
+/// cliente. El comprobante referencia a su venta o a su liquidación solo por identidad (FE-16, LQ-17), así que el vínculo
+/// se resuelve con un <c>LEFT JOIN</c> a cada una. Filtro, orden y paginado se evalúan en SQL Server y se proyectan a DTO sin Change Tracker
 /// (Ley 8).
 /// </summary>
 public class ComprobanteFiscalQueryService : IComprobanteFiscalQueryService
@@ -39,10 +39,21 @@ public class ComprobanteFiscalQueryService : IComprobanteFiscalQueryService
         var query =
             from comprobante in _context.ComprobantesFiscales.AsNoTracking()
             where estados.Contains(comprobante.Estado)
-            join venta in _context.Ventas.AsNoTracking() on comprobante.IdVenta equals venta.Id
-            join cliente in _context.Clientes.AsNoTracking() on venta.IdCliente equals cliente.Id into clientes
+            join venta in _context.Ventas.AsNoTracking() on comprobante.IdVenta equals (int?)venta.Id into ventas
+            from venta in ventas.DefaultIfEmpty()
+            join liquidacion in _context.LiquidacionesCuentaCorriente.AsNoTracking()
+                on comprobante.IdLiquidacion equals (int?)liquidacion.Id into liquidaciones
+            from liquidacion in liquidaciones.DefaultIfEmpty()
+            where venta != null || liquidacion != null
+            join cliente in _context.Clientes.AsNoTracking()
+                on (liquidacion != null ? (int?)liquidacion.IdCliente : venta.IdCliente) equals (int?)cliente.Id into clientes
             from cliente in clientes.DefaultIfEmpty()
-            select new { comprobante, venta, cliente };
+            select new
+            {
+                comprobante,
+                Fecha = liquidacion != null ? liquidacion.FechaHora : venta.FechaHora,
+                cliente
+            };
 
         var totalRegistros = await query.CountAsync(cancellationToken);
 
@@ -50,7 +61,7 @@ public class ComprobanteFiscalQueryService : IComprobanteFiscalQueryService
         var pagina = Math.Max(1, consulta.Pagina);
 
         var items = await query
-            .OrderByDescending(x => x.venta.FechaHora)
+            .OrderByDescending(x => x.Fecha)
             .ThenByDescending(x => x.comprobante.Id)
             .Skip((pagina - 1) * tamanoPagina)
             .Take(tamanoPagina)
@@ -58,6 +69,7 @@ public class ComprobanteFiscalQueryService : IComprobanteFiscalQueryService
             {
                 IdComprobante = x.comprobante.Id,
                 IdVenta = x.comprobante.IdVenta,
+                IdLiquidacion = x.comprobante.IdLiquidacion,
                 TipoComprobante = x.comprobante.TipoComprobante,
                 PuntoVenta = x.comprobante.PuntoVenta,
                 NumeroComprobante = x.comprobante.NumeroComprobante,
@@ -69,7 +81,7 @@ public class ComprobanteFiscalQueryService : IComprobanteFiscalQueryService
                 MotivoUltimoError = x.comprobante.MotivoUltimoError,
                 CantidadIntentos = x.comprobante.CantidadIntentos,
                 FechaUltimoIntento = x.comprobante.FechaUltimoIntento,
-                FechaVenta = x.venta.FechaHora,
+                FechaVenta = x.Fecha,
                 ClienteNombre = x.cliente != null ? x.cliente.RazonSocialONombre : ConsumidorFinal
             })
             .ToListAsync(cancellationToken);

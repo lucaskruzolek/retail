@@ -6,6 +6,7 @@ using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 using Retail.Infrastructure.Persistence.Context;
+using Retail.Infrastructure.Persistence.Migrations;
 
 namespace Retail.Infrastructure.Persistence.Initialization;
 
@@ -90,6 +91,10 @@ public static class SemilleroHistorialDemo
             clientes.IdsMorosos,
             redondeo);
         var resultado = await simulacion.EjecutarAsync(clientes.Cantidad, cancellationToken);
+
+        // La simulación cobra pagos a cuenta, sin decir qué ventas cancelan: se aplica la misma regla que usó la migración
+        // para los datos reales, así la cuenta de cada cliente queda lista para liquidar.
+        await context.Database.ExecuteSqlRawAsync(LiquidacionCuentaCorrienteFacturaUnica.CancelarVentasCubiertas, cancellationToken);
 
         await transaccion.CommitAsync(cancellationToken);
         return resultado;

@@ -84,13 +84,13 @@ public class CobroModalViewModelFacturacionTests
     }
 
     [Fact]
-    public void Facturar_SegunMedioDePagoYCuentaCorriente_QuedaMarcado()
+    public void Facturar_TodoEnCuentaCorriente_QuedaDesmarcadoPorqueSeFacturaAlLiquidar()
     {
         var viewModel = new CobroModalViewModel(10000m, CrearCliente(CondicionIvaEnum.ConsumidorFinal, cuentaCorriente: true), SegunMedioDePago);
 
         viewModel.MedioPagoSeleccionado = MedioPagoEnum.CuentaCorriente;
 
-        viewModel.Facturar.Should().BeTrue();
+        viewModel.Facturar.Should().BeFalse();
     }
 
     [Fact]

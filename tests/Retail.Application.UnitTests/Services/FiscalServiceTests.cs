@@ -38,6 +38,7 @@ public class FiscalServiceTests
 
     private readonly RepositorioEnMemoria<ComprobanteFiscal> _comprobantes = new();
     private readonly RepositorioEnMemoria<Venta> _ventas = new();
+    private readonly RepositorioEnMemoria<LiquidacionCuentaCorriente> _liquidaciones = new();
     private readonly RepositorioEnMemoria<Articulo> _articulos = new();
     private readonly RepositorioEnMemoria<Cliente> _clientes = new();
     private readonly RepositorioEnMemoria<ConfiguracionComercial> _configuraciones = new();
@@ -47,6 +48,7 @@ public class FiscalServiceTests
     private readonly ITerminalLocal _terminalLocal = Substitute.For<ITerminalLocal>();
     private readonly IComprobanteFiscalQueryService _consultas = Substitute.For<IComprobanteFiscalQueryService>();
     private readonly IArcaClient _arca = Substitute.For<IArcaClient>();
+    private readonly IBloqueoCuentaCorriente _bloqueo = Substitute.For<IBloqueoCuentaCorriente>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly List<string> _registro = [];
     private readonly List<SolicitudCaeDto> _solicitudes = [];
@@ -101,6 +103,7 @@ public class FiscalServiceTests
         _sut = new FiscalService(
             _comprobantes,
             _ventas,
+            _liquidaciones,
             _articulos,
             _clientes,
             _configuraciones,
@@ -110,6 +113,7 @@ public class FiscalServiceTests
             _turnos,
             _terminalLocal,
             _arca,
+            _bloqueo,
             _unitOfWork,
             new PresupuestoEmisionFiscal(TimeSpan.FromSeconds(12)),
             RelojDePrueba.EnQuinceDeOctubre());
@@ -974,6 +978,7 @@ public class FiscalServiceTests
         return new FiscalService(
             _comprobantes,
             _ventas,
+            _liquidaciones,
             _articulos,
             _clientes,
             configuraciones,
@@ -983,6 +988,7 @@ public class FiscalServiceTests
             _turnos,
             _terminalLocal,
             _arca,
+            _bloqueo,
             _unitOfWork,
             new PresupuestoEmisionFiscal(TimeSpan.FromSeconds(12)),
             RelojDePrueba.EnQuinceDeOctubre());
@@ -1747,6 +1753,144 @@ public class FiscalServiceTests
         // Assert
         factura.Receptor.Nombre.Should().Be("Distribuidora Norte S.A.");
         factura.Receptor.NumeroDocumento.Should().Be(cliente.NumeroDocumento);
+    }
+
+    // ---------- Factura única de una liquidación de cuenta corriente (RF-39) ----------
+
+    private const int IdLiquidacion = 8;
+
+    [Fact]
+    public async Task FacturarLiquidacionAsync_VariasVentas_EmiteUnaSolaFacturaConFechaDeHoyYElTotalLiquidado()
+    {
+        // Arrange
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Actualizado, Pendiente(1, 1000m, 1210m), Pendiente(2, 500m, 605m));
+
+        // Act
+        var resultado = await _sut.FacturarLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        // Assert
+        resultado.Estado.Should().Be(EstadoComprobanteFiscalEnum.Autorizado);
+        resultado.IdLiquidacion.Should().Be(IdLiquidacion);
+        resultado.IdVenta.Should().BeNull();
+        var solicitud = _solicitudes.Should().ContainSingle().Subject;
+        solicitud.FechaComprobante.Should().Be(Hoy);
+        solicitud.Desglose.ImporteTotal.Should().Be(1815m);
+        solicitud.Desglose.ImporteNetoGravado.Should().Be(1500m);
+        solicitud.Desglose.ImporteIva.Should().Be(315m);
+        _comprobantes.Entidades.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task FacturarLiquidacionAsync_VentaSoloCobro_QuedaFueraDelImporteFacturado()
+    {
+        // Arrange
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Original, Pendiente(1, 1210m, 1500m), Pendiente(2, 700m, 900m, tieneComprobante: true));
+
+        // Act
+        await _sut.FacturarLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        // Assert
+        _solicitudes.Should().ContainSingle().Which.Desglose.ImporteTotal.Should().Be(1210m);
+    }
+
+    [Fact]
+    public async Task FacturarLiquidacionAsync_TodasSoloCobro_LanzaDomainException()
+    {
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Original, Pendiente(1, 700m, 900m, tieneComprobante: true));
+
+        var accion = async () => await _sut.FacturarLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        await accion.Should().ThrowAsync<DomainException>().WithMessage("*no tiene ventas para facturar*");
+    }
+
+    [Fact]
+    public async Task FacturarLiquidacionAsync_YaFacturada_LanzaDomainExceptionSinLlamarAArca()
+    {
+        // Arrange
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Original, Pendiente(1, 1000m, 1000m));
+        await _sut.FacturarLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        // Act
+        var accion = async () => await _sut.FacturarLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        // Assert
+        await accion.Should().ThrowAsync<DomainException>().WithMessage("*ya tiene comprobante fiscal*");
+        _solicitudes.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ReintentarAsync_FacturaDeLiquidacionPendiente_RearmaElPedidoConSusRenglones()
+    {
+        // Arrange: la primera vez ARCA no contesta
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Actualizado, Pendiente(1, 1000m, 1210m), Pendiente(2, 100m, 200m, iva: TratamientoIvaEnum.Exento));
+        var comprobante = ComprobanteFiscal.CrearParaLiquidacion(
+            IdLiquidacion, TipoComprobanteFiscalEnum.FacturaA, PuntoVenta, ReceptorFiscal.Desde(_clientes.Entidades[0]), 1410m);
+        comprobante.Id = 70;
+        _comprobantes.Con(comprobante);
+
+        // Act
+        await _sut.ReintentarLoteAsync(IdGerente, [70]);
+
+        // Assert
+        comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.Autorizado);
+        var solicitud = _solicitudes.Should().ContainSingle().Subject;
+        solicitud.Desglose.ImporteNetoGravado.Should().Be(1000m);
+        solicitud.Desglose.ImporteIva.Should().Be(210m);
+        solicitud.Desglose.ImporteExento.Should().Be(200m);
+    }
+
+    [Fact]
+    public async Task ObtenerFacturaPdfDeLiquidacionAsync_FacturaA_LlevaLosRenglonesDeTodasLasVentas()
+    {
+        // Arrange: el mismo artículo al mismo precio en dos ventas sale en un renglón
+        CompletarDatosDelEmisor();
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Actualizado, Pendiente(1, 1000m, 1210m), Pendiente(2, 900m, 1210m));
+        await _sut.FacturarLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        // Act
+        var factura = await _sut.ObtenerFacturaPdfDeLiquidacionAsync(IdGerente, IdLiquidacion);
+
+        // Assert
+        factura.CondicionVenta.Should().Be(CondicionVentaFacturaEnum.CuentaCorriente);
+        factura.Total.Should().Be(2420m);
+        factura.ImporteNetoGravado.Should().Be(2000m);
+        factura.ImporteIva.Should().Be(420m);
+        var renglon = factura.Renglones.Should().ContainSingle().Subject;
+        renglon.Descripcion.Should().Be("Artículo liquidado");
+        renglon.Cantidad.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FacturarVentaAsync_VentaIncluidaEnUnaLiquidacion_LoRechazaTomandoElBloqueoDeLaCuenta()
+    {
+        // Arrange
+        AgregarLiquidacion(ModoPrecioLiquidacionEnum.Original, Pendiente(IdVentaPosterior, 2000m, 2000m));
+        AgregarVentaSinComprobante(idCliente: IdClienteLiquidado, medio: MedioPagoEnum.CuentaCorriente);
+
+        // Act
+        var accion = async () => await _sut.FacturarVentaAsync(IdGerente, IdVentaPosterior, null);
+
+        // Assert
+        await accion.Should().ThrowAsync<DomainException>().WithMessage("*liquidación*");
+        await _bloqueo.Received(1).AdquirirAsync(IdClienteLiquidado, Arg.Any<CancellationToken>());
+        _comprobantes.Entidades.Should().BeEmpty();
+    }
+
+    private const int IdClienteLiquidado = 20;
+
+    private static VentaALiquidar Pendiente(
+        int idVenta, decimal original, decimal hoy, bool tieneComprobante = false, TratamientoIvaEnum iva = TratamientoIvaEnum.Gravado21)
+    {
+        var articulo = new ArticuloALiquidar(IdArticulo, "Artículo liquidado", 1, original, null, original, hoy, iva);
+        return new VentaALiquidar(idVenta, AhoraUtc(), original, original, null, 0m, tieneComprobante, [articulo]);
+    }
+
+    private void AgregarLiquidacion(ModoPrecioLiquidacionEnum modo, params VentaALiquidar[] ventas)
+    {
+        AgregarCliente(IdClienteLiquidado, "Distribuidora Norte S.A.");
+        var liquidacion = LiquidacionCuentaCorriente.Registrar(IdClienteLiquidado, IdTurnoDeLaVenta, 2, modo, ventas, 0m, AhoraUtc());
+        liquidacion.Id = IdLiquidacion;
+        _liquidaciones.Con(liquidacion);
     }
 
     // ---------- Ayudas de la facturación posterior ----------

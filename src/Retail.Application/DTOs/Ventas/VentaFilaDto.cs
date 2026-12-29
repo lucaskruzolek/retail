@@ -7,6 +7,9 @@ public record class VentaFilaDto
 {
     public required int IdVenta { get; init; }
 
+    /// <summary>Liquidación con la que se factura la venta (RF-39), o <c>null</c> si se factura sola.</summary>
+    public int? IdLiquidacion { get; init; }
+
     public required DateTime Fecha { get; init; }
 
     /// <summary>Nombre del cliente de la venta, o «Consumidor Final».</summary>

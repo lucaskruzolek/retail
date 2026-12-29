@@ -111,9 +111,12 @@ public class ReporteService : IReporteService
         var productosAnterior = totalAnterior - serviciosAnterior;
         var margenActual = productosActual - ReglasMonetarias.Redondear(actual.CostoTotal);
         var margenAnterior = productosAnterior - ReglasMonetarias.Redondear(anterior.CostoTotal);
-        // G-9: resultado = margen de productos + servicios - gastos. Las compras no se restan (ya están en el costo vendido).
-        var resultadoActual = margenActual + serviciosActual - gastosActual;
-        var resultadoAnterior = margenAnterior + serviciosAnterior - gastosAnterior;
+        var ajustesActual = ReglasMonetarias.Redondear(actual.AjustesCuentaCorriente);
+        var ajustesAnterior = ReglasMonetarias.Redondear(anterior.AjustesCuentaCorriente);
+
+        // G-9: resultado = margen de productos + servicios + ajustes de cuenta corriente - gastos. Las compras no se restan (ya están en el costo vendido).
+        var resultadoActual = margenActual + serviciosActual + ajustesActual - gastosActual;
+        var resultadoAnterior = margenAnterior + serviciosAnterior + ajustesAnterior - gastosAnterior;
         var porcentajeActual = CalcularPorcentaje(margenActual, productosActual);
         var porcentajeAnterior = CalcularPorcentaje(margenAnterior, productosAnterior);
 
@@ -127,6 +130,7 @@ public class ReporteService : IReporteService
             CantidadVentas = CrearIndicador(actual.CantidadVentas, anterior.CantidadVentas),
             MargenBruto = CrearIndicador(margenActual, margenAnterior),
             IngresosServicios = CrearIndicador(serviciosActual, serviciosAnterior),
+            AjustesCuentaCorriente = CrearIndicador(ajustesActual, ajustesAnterior),
             Gastos = CrearIndicador(gastosActual, gastosAnterior),
             ResultadoDelPeriodo = CrearIndicador(resultadoActual, resultadoAnterior),
             MargenPorcentual = porcentajeActual,

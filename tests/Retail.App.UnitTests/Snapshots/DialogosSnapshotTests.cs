@@ -563,6 +563,54 @@ public class DialogosSnapshotTests
         VerificarCaptura(ruta, error);
     }
 
+    [Theory]
+    [InlineData(TemaPrueba.Claro, "SinElegir")]
+    [InlineData(TemaPrueba.Oscuro, "SinElegir")]
+    [InlineData(TemaPrueba.Claro, "Actualizado")]
+    [InlineData(TemaPrueba.Oscuro, "Actualizado")]
+    [InlineData(TemaPrueba.Claro, "Anteriores")]
+    [InlineData(TemaPrueba.Oscuro, "Anteriores")]
+    public void LiquidarCuentaDialog_PorTema_GeneraCaptura(TemaPrueba tema, string variante)
+    {
+        var (ruta, error) = Capturar(tema, carpeta =>
+        {
+            var viewModel = DatosDeMuestra.ViewModelLiquidarCuenta();
+            var dialogo = new LiquidarCuentaDialog(viewModel);
+            var preparado = false;
+
+            return SnapshotRenderer.Guardar(
+                dialogo,
+                760,
+                704,
+                carpeta + "/LiquidarCuentaDialog_" + variante,
+                () =>
+                {
+                    if (viewModel.Ventas.Count == 0 || viewModel.EstaProcesando)
+                    {
+                        return false;
+                    }
+
+                    if (preparado)
+                    {
+                        return true;
+                    }
+
+                    preparado = true;
+                    if (variante == "Actualizado")
+                    {
+                        viewModel.EsActualizado = true;
+                        viewModel.EfectivoRecibido = 45000m;
+                        viewModel.Ventas[1].Desplegada = true;
+                    }
+
+                    viewModel.VerAnteriores = variante == "Anteriores";
+                    return false;
+                });
+        });
+
+        VerificarCaptura(ruta, error);
+    }
+
     // ---------- Terminales ----------
 
     [Theory]

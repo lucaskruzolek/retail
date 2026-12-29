@@ -89,11 +89,15 @@ public class MonotributoQueryService : IMonotributoQueryService
         DateTime desde = rango.DesdeUtc;
         DateTime hasta = rango.HastaExclusivoUtc;
 
-        // Anti-semi-join (NOT EXISTS): la venta cuenta mientras no tenga un comprobante autorizado.
+        // Anti-semi-join (NOT EXISTS): la venta cuenta mientras no tenga un comprobante autorizado, propio o de la
+        // liquidación que la incluye (RF-39).
         return await _context.Ventas
             .AsNoTracking()
             .Where(v => v.FechaHora >= desde && v.FechaHora < hasta
-                && !_context.ComprobantesFiscales.Any(c => c.IdVenta == v.Id && c.Estado == EstadoComprobanteFiscalEnum.Autorizado))
+                && !_context.ComprobantesFiscales.Any(c => c.IdVenta == v.Id && c.Estado == EstadoComprobanteFiscalEnum.Autorizado)
+                && !_context.VentasLiquidadas.Any(l => l.IdVenta == v.Id && !l.SoloCobro
+                    && _context.ComprobantesFiscales.Any(c =>
+                        c.IdLiquidacion == l.IdLiquidacion && c.Estado == EstadoComprobanteFiscalEnum.Autorizado)))
             .SumAsync(v => (decimal?)v.Total, cancellationToken) ?? 0m;
     }
 

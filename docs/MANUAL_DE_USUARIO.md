@@ -17,7 +17,7 @@
 6. [Capítulo 6: Selector y Búsqueda Rápida de Clientes](#capítulo-6-selector-y-búsqueda-rápida-de-clientes)
 7. [Capítulo 7: Padrón y Gestión de Clientes](#capítulo-7-padrón-y-gestión-de-clientes)
 8. [Capítulo 8: Formulario de Alta y Edición de Clientes](#capítulo-8-formulario-de-alta-y-edición-de-clientes)
-9. [Capítulo 9: Cobranza de Cuenta Corriente](#capítulo-9-cobranza-de-cuenta-corriente)
+9. [Capítulo 9: Cobro de Cuentas Corrientes](#capítulo-9-cobro-de-cuentas-corrientes)
 10. [Capítulo 10: Control de Caja y Gestión de Turnos](#capítulo-10-control-de-caja-y-gestión-de-turnos)
 11. [Capítulo 11: Apertura y Movimientos Manuales de Caja](#capítulo-11-apertura-y-movimientos-manuales-de-caja)
 12. [Capítulo 12: Arqueo Ciego y Cierre de Turno](#capítulo-12-arqueo-ciego-y-cierre-de-turno)
@@ -264,18 +264,38 @@ Presione **`[Enter]`** para guardar o **`[Esc]`** para cancelar sin guardar camb
 
 ---
 
-## Capítulo 9: Cobranza de Cuenta Corriente
+## Capítulo 9: Cobro de Cuentas Corrientes
 
-Modal `CobranzaModalDialog` para asentar pagos totales o parciales sobre el saldo deudor de un cliente.
+En **Clientes** hay dos formas de cobrar:
 
-### Operatoria
+| Acción | Cuándo usarla |
+| :--- | :--- |
+| **Liquidar cuenta** | El cliente paga ventas concretas y se emite una sola factura por todas |
+| **Pago a cuenta** (`[F4]`) | El cliente entrega dinero sin indicar qué ventas paga |
+
+### Liquidar cuenta
+1. Elija el cliente y presione **Liquidar cuenta**. Se listan sus ventas pendientes, todas marcadas. Desmarque las que no paga.
+2. Compare los totales y elija **Mantener originales** o **Actualizar a hoy**. La elección vale para todas las ventas marcadas. Si los totales coinciden, no se pregunta.
+   * La flecha de cada venta muestra sus artículos, con el precio de entonces y el de hoy.
+   * Un artículo dado de baja conserva su precio original.
+3. Revise **A cobrar**. Lo que el cliente ya pagó a cuenta está descontado.
+4. Elija el medio de pago y si se factura y se imprime el comprobante.
+5. Presione **Cobrar y facturar**. La factura lleva la fecha de ese día.
+
+> Las ventas *Ya facturada* o *Pago mixto* se cobran a su importe original y no entran en la factura única.
+
+Si ARCA no responde, el cobro queda registrado y la factura se resuelve desde la **Consola fiscal**. En la pestaña **Anteriores** puede reimprimir, guardar el PDF o facturar una liquidación cobrada sin factura. Una liquidación no se puede anular: revise los importes antes de confirmar.
+
+Al vender todo en cuenta corriente, la casilla **Facturar** aparece desmarcada, porque la venta se factura al liquidarla.
+
+### Pago a cuenta
 1. La cabecera muestra el **Saldo Actual Deudor** del cliente en tipografía tabular destacada.
 2. **Monto a Imputar:**
    * Escriba el monto específico que el cliente abona.
    * O haga clic en **"Pagar Totalidad"** para completar automáticamente el total del saldo pendiente.
 3. **Medio de Cobro:** Seleccione Efectivo, Débito, Transferencia bancaria o Cheque.
 4. Si paga en efectivo con un billete de mayor valor, el visor calcula el vuelto en tiempo real.
-5. Presione **"Confirmar Cobranza"**: se genera el recibo de cobranza, se descuenta la deuda en la ficha del cliente y se imputa el ingreso en la caja activa del cajero.
+5. Presione **"Registrar pago"**: se genera el recibo de cobranza, se descuenta la deuda en la ficha del cliente y se imputa el ingreso en la caja activa del cajero.
 
 ---
 

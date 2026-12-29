@@ -1,4 +1,5 @@
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Liquidaciones;
 
 namespace Retail.App.Services;
 
@@ -25,4 +26,7 @@ public interface IClienteDialogService
     ActualizarClienteDto? MostrarDialogoModificar(ClienteDto cliente, Func<ActualizarClienteDto, Task>? onGuardarAsync = null);
 
     Task<CobranzaResultadoDto?> MostrarCobranzaModalAsync(ClienteDto cliente);
+
+    /// <summary>Abre «Liquidar cuenta» (RF-39). Devuelve la liquidación registrada, o <c>null</c> si no se confirmó ninguna.</summary>
+    LiquidacionDto? MostrarLiquidarCuenta(ClienteDto cliente);
 }
