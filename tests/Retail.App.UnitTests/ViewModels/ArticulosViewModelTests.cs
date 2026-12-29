@@ -589,6 +589,48 @@ public class ArticulosViewModelTests : IDisposable
         _sut.IsBusy.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task NuevoArticuloAsync_ConCargaEnCurso_EsperaQueTermineAntesDeConsultar()
+    {
+        // Arrange: la primera carga de la pantalla sigue consultando las categorías
+        var respuestaCategorias = new TaskCompletionSource<IReadOnlyList<CategoriaDto>>();
+        _inventarioService.ListarCategoriasAsync(Arg.Any<CancellationToken>()).Returns(respuestaCategorias.Task);
+        var carga = _sut.CargarArticulosAsync();
+
+        // Act: antes el alta consultaba a la vez sobre el mismo DbContext y mostraba "Error Inesperado" (H-19)
+        var alta = _sut.NuevoArticuloAsync();
+
+        // Assert
+        await _inventarioService.Received(1).ListarCategoriasAsync(Arg.Any<CancellationToken>());
+        alta.IsCompleted.Should().BeFalse();
+
+        respuestaCategorias.SetResult(_categoriasEjemplo);
+        await Task.WhenAll(carga, alta).WaitAsync(TimeSpan.FromSeconds(5));
+
+        _sut.Articulos.Should().HaveCount(3);
+        _dialogService.ReceivedWithAnyArgs(1).MostrarDialogoCrear(default!, default!, default!);
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarError(default!, default!);
+    }
+
+    [Fact]
+    public async Task NuevoArticuloAsync_PantallaCerradaMientrasEspera_NoAbreElFormularioNiMuestraError()
+    {
+        // Arrange
+        var respuestaCategorias = new TaskCompletionSource<IReadOnlyList<CategoriaDto>>();
+        _inventarioService.ListarCategoriasAsync(Arg.Any<CancellationToken>()).Returns(respuestaCategorias.Task);
+        var carga = _sut.CargarArticulosAsync();
+        var alta = _sut.NuevoArticuloAsync();
+
+        // Act
+        _sut.Dispose();
+        respuestaCategorias.SetResult(_categoriasEjemplo);
+        await Task.WhenAll(carga, alta).WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Assert
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarDialogoCrear(default!, default!, default!);
+        _dialogService.DidNotReceiveWithAnyArgs().MostrarError(default!, default!);
+    }
+
     // ---------- Presentaciones y fraccionamiento (RF-21) ----------
 
     [Fact]
