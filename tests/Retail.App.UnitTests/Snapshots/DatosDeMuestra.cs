@@ -324,6 +324,7 @@ internal static class DatosDeMuestra
             ClienteNombre = "Escuela N.º 12 Domingo F. Sarmiento",
             Titulo = "Lista escolar 3.º grado — Escuela N.º 12",
             IdPresupuestoReemplazado = 116,
+            Observaciones = "Retira la mamá el viernes.\nForrar los cuadernos.",
             FechaEmision = new DateTime(2026, 11, 14, 13, 20, 0, DateTimeKind.Utc),
             FechaVencimiento = new DateOnly(2026, 11, 29),
             Subtotal = 193800m,
@@ -408,6 +409,7 @@ internal static class DatosDeMuestra
             Titulo = "Lista escolar 3.º grado — Escuela N.º 12",
             IdCliente = null,
             ClienteNombre = null,
+            Observaciones = "Retira la mamá el viernes.\nForrar los cuadernos.",
             EstaVigente = vigente,
             FechaVencimiento = new DateOnly(2026, 11, 29),
             Descuento = new DescuentoDto(TipoDescuentoEnum.Monto, 500m),
@@ -486,6 +488,7 @@ internal static class DatosDeMuestra
         {
             IdLista = 12,
             Nombre = "3.º grado — Colegio San Martín",
+            Observaciones = "Retira la mamá el viernes.\nForrar los cuadernos.",
             FechaModificacion = new DateTime(2026, 11, 18, 13, 20, 0, DateTimeKind.Utc),
             Renglones =
             [

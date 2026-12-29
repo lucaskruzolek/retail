@@ -1412,6 +1412,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                         .HasColumnName("nombre")
                         .UseCollation("Modern_Spanish_CI_AI");
 
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("observaciones");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1791,6 +1796,11 @@ namespace Retail.Infrastructure.Persistence.Migrations
                     b.Property<int>("IdUsuario")
                         .HasColumnType("int")
                         .HasColumnName("id_usuario");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("observaciones");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()

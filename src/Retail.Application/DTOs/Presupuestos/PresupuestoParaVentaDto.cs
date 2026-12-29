@@ -14,6 +14,9 @@ public record class PresupuestoParaVentaDto
     /// <summary>Nota interna para la etiqueta del POS (PS-20).</summary>
     public string? Titulo { get; init; }
 
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; init; }
+
     public int? IdCliente { get; init; }
 
     public string? ClienteNombre { get; init; }

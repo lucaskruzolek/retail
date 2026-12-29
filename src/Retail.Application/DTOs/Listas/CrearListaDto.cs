@@ -11,6 +11,9 @@ public record class CrearListaDto
 
     public required string Nombre { get; init; }
 
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; init; }
+
     /// <summary>Descuento general de la lista, o <c>null</c> (DC-10).</summary>
     public DescuentoDto? Descuento { get; init; }
 

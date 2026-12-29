@@ -618,7 +618,7 @@ public class VistaSnapshotTests
                 Substitute.For<IVentaDialogService>());
 
             var dialogo = new ListaFormDialog(viewModel);
-            return SnapshotRenderer.Guardar(dialogo, 800, 700, carpeta + "/ListaFormDialog", () => viewModel.Editor.Renglones.Count > 0);
+            return SnapshotRenderer.Guardar(dialogo, 800, 800, carpeta + "/ListaFormDialog", () => viewModel.Editor.Renglones.Count > 0);
         });
 
         VerificarCaptura(ruta, error);
@@ -832,7 +832,7 @@ public class VistaSnapshotTests
             viewModel.DescuentoGeneral = new DescuentoDto(TipoDescuentoEnum.Monto, 1500m);
 
             var dialogo = new PresupuestoFormDialog(viewModel);
-            return SnapshotRenderer.Guardar(dialogo, 960, 760, carpeta + "/PresupuestoFormDialog_Nuevo", () => viewModel.Editor.Renglones.Count == 3);
+            return SnapshotRenderer.Guardar(dialogo, 960, 860, carpeta + "/PresupuestoFormDialog_Nuevo", () => viewModel.Editor.Renglones.Count == 3);
         });
 
         VerificarCaptura(ruta, error);
@@ -851,7 +851,7 @@ public class VistaSnapshotTests
             var viewModel = CrearFormularioPresupuesto(DatosDeMuestra.PresupuestoParaVenta(vigente: true, conNovedades: true), acceso);
 
             var dialogo = new PresupuestoFormDialog(viewModel);
-            return SnapshotRenderer.Guardar(dialogo, 960, 760, carpeta + "/PresupuestoFormDialog_Correccion", () => viewModel.Editor.Renglones.Count > 0);
+            return SnapshotRenderer.Guardar(dialogo, 960, 860, carpeta + "/PresupuestoFormDialog_Correccion", () => viewModel.Editor.Renglones.Count > 0);
         });
 
         VerificarCaptura(ruta, error);

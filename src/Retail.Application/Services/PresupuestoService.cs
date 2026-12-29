@@ -235,6 +235,7 @@ public class PresupuestoService : IPresupuestoService
         {
             IdPresupuesto = presupuesto.IdPresupuesto,
             Titulo = presupuesto.Titulo,
+            Observaciones = presupuesto.Observaciones,
             IdCliente = presupuesto.IdCliente,
             ClienteNombre = presupuesto.ClienteNombre,
             EstaVigente = presupuesto.EstaVigente,
@@ -342,7 +343,8 @@ public class PresupuestoService : IPresupuestoService
             dto.Descuento?.ADominio(),
             dto.VigenciaDias,
             hoy,
-            idPresupuestoReemplazado);
+            idPresupuestoReemplazado,
+            dto.Observaciones);
     }
 
     private async Task<PresupuestoDto> ObtenerExistenteAsync(int idPresupuesto, CancellationToken cancellationToken)

@@ -67,6 +67,13 @@ public partial class DetallePresupuestoViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TieneReemplazo))]
     private string _textoReemplazo = string.Empty;
 
+    /// <summary>Observaciones internas, de solo lectura: se cambian al corregir el presupuesto.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TieneObservaciones))]
+    private string _observaciones = string.Empty;
+
+    public bool TieneObservaciones => !string.IsNullOrWhiteSpace(Observaciones);
+
     public bool TieneReemplazo => !string.IsNullOrWhiteSpace(TextoReemplazo);
 
     [ObservableProperty]
@@ -168,6 +175,7 @@ public partial class DetallePresupuestoViewModel : ObservableObject
     {
         _tituloGuardado = presupuesto.Titulo ?? string.Empty;
         Titulo = _tituloGuardado;
+        Observaciones = presupuesto.Observaciones ?? string.Empty;
         TextoReemplazo = ComponerTextoReemplazo(presupuesto);
         ClienteTexto = string.IsNullOrWhiteSpace(presupuesto.ClienteNombre) ? "Consumidor Final" : presupuesto.ClienteNombre;
         UsuarioNombre = presupuesto.UsuarioNombre ?? string.Empty;

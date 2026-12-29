@@ -125,6 +125,7 @@ public class PresupuestoQueryService : IPresupuestoQueryService
                 IdCliente = p.IdCliente,
                 ClienteNombre = p.Cliente != null ? p.Cliente.RazonSocialONombre : null,
                 Titulo = p.Titulo,
+                Observaciones = p.Observaciones,
                 FechaEmision = p.FechaEmision,
                 FechaVencimiento = p.FechaVencimiento,
                 Subtotal = p.Subtotal,

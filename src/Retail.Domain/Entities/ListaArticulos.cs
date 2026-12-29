@@ -19,10 +19,14 @@ namespace Retail.Domain.Entities;
 public class ListaArticulos : BaseEntity, IAggregateRoot
 {
     public const int LongitudMaximaNombre = 100;
+    public const int LongitudMaximaObservaciones = 500;
 
     private readonly List<RenglonLista> _renglones = new();
 
     public string Nombre { get; private set; } = string.Empty;
+
+    /// <summary>Observaciones internas opcionales, con saltos de línea. No se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; private set; }
 
     public int IdUsuarioCreador { get; private set; }
 
@@ -55,7 +59,8 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
         int idUsuarioCreador,
         IEnumerable<RenglonAListar> renglones,
         DescuentoComercial? descuento = null,
-        Guid? idOrigenNube = null)
+        Guid? idOrigenNube = null,
+        string? observaciones = null)
     {
         if (idUsuarioCreador <= 0)
         {
@@ -76,6 +81,7 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
             TipoDescuento = descuento?.Tipo,
             ValorDescuento = descuento?.Valor,
             IdOrigenNube = idOrigenNube,
+            Observaciones = ReglasTexto.NormalizarObservaciones(observaciones, LongitudMaximaObservaciones),
             FechaModificacion = ahora
         };
 
@@ -90,6 +96,13 @@ public class ListaArticulos : BaseEntity, IAggregateRoot
     public void Renombrar(string nombre)
     {
         Nombre = ExigirNombre(nombre);
+        FechaModificacion = DateTime.UtcNow;
+    }
+
+    /// <summary>Cambia las observaciones; vacío o en blanco las quita.</summary>
+    public void CambiarObservaciones(string? observaciones)
+    {
+        Observaciones = ReglasTexto.NormalizarObservaciones(observaciones, LongitudMaximaObservaciones);
         FechaModificacion = DateTime.UtcNow;
     }
 

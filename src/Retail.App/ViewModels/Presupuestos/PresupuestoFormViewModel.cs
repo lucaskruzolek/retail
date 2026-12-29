@@ -102,6 +102,8 @@ public partial class PresupuestoFormViewModel : ObservableObject
     // Límites del dominio, publicados para que la vista los tome con x:Static: una sola fuente de verdad (Presupuesto).
     public static int LongitudMaximaTitulo => Presupuesto.LongitudMaximaTitulo;
 
+    public static int LongitudMaximaObservaciones => Presupuesto.LongitudMaximaObservaciones;
+
     public static double VigenciaMinimaDias => Presupuesto.VigenciaMinimaDias;
 
     public static double VigenciaMaximaDias => Presupuesto.VigenciaMaximaDias;
@@ -110,6 +112,7 @@ public partial class PresupuestoFormViewModel : ObservableObject
     {
         // PE-06: el corregido es una cotización nueva, con los precios de catálogo de hoy; PE-11: los dados de baja no se cargan.
         Titulo = original.Titulo ?? string.Empty;
+        Observaciones = original.Observaciones ?? string.Empty;
         DescuentoGeneral = original.Descuento;
 
         Editor.CargarRenglones(original.Renglones.Select(r => new RenglonEditableFila(
@@ -194,6 +197,10 @@ public partial class PresupuestoFormViewModel : ObservableObject
     /// <summary>Nota interna opcional (PS-20): solo se ve en el sistema, no se imprime ni se entrega al cliente.</summary>
     [ObservableProperty]
     private string _titulo = string.Empty;
+
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    [ObservableProperty]
+    private string _observaciones = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ClienteNombre))]
@@ -400,6 +407,7 @@ public partial class PresupuestoFormViewModel : ObservableObject
             IdUsuario = idUsuario,
             IdCliente = Cliente?.IdCliente,
             Titulo = string.IsNullOrWhiteSpace(Titulo) ? null : Titulo.Trim(),
+            Observaciones = string.IsNullOrWhiteSpace(Observaciones) ? null : Observaciones.Trim(),
             Descuento = DescuentoGeneral,
             VigenciaDias = (int)Math.Round(VigenciaDias!.Value, MidpointRounding.AwayFromZero),
             Items = ArmarItems()

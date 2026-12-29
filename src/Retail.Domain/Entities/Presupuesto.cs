@@ -21,6 +21,7 @@ public class Presupuesto : BaseEntity, IAggregateRoot
     public const int VigenciaMinimaDias = 1;
     public const int VigenciaMaximaDias = 90;
     public const int LongitudMaximaTitulo = 100;
+    public const int LongitudMaximaObservaciones = 500;
 
     private readonly List<DetallePresupuesto> _detalles = new();
 
@@ -39,6 +40,9 @@ public class Presupuesto : BaseEntity, IAggregateRoot
     /// Nota interna opcional (PS-20). Nunca se entrega al cliente.
     /// </summary>
     public string? Titulo { get; private set; }
+
+    /// <summary>Observaciones internas opcionales, con saltos de línea. No se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; private set; }
 
     /// <summary>
     /// Instante de emisión, en UTC.
@@ -112,7 +116,8 @@ public class Presupuesto : BaseEntity, IAggregateRoot
         DescuentoComercial? descuento,
         int vigenciaDias,
         DateOnly hoy,
-        int? idPresupuestoReemplazado = null)
+        int? idPresupuestoReemplazado = null,
+        string? observaciones = null)
     {
         if (idUsuario <= 0)
         {
@@ -148,6 +153,7 @@ public class Presupuesto : BaseEntity, IAggregateRoot
             IdUsuario = idUsuario,
             IdCliente = idCliente,
             Titulo = tituloNormalizado,
+            Observaciones = ReglasTexto.NormalizarObservaciones(observaciones, LongitudMaximaObservaciones),
             IdPresupuestoReemplazado = idPresupuestoReemplazado,
             Estado = EstadoPresupuestoEnum.Pendiente,
             FechaEmision = DateTime.UtcNow,

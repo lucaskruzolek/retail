@@ -19,6 +19,9 @@ public record class PresupuestoDto
     /// <summary>Nota interna (PS-20): se muestra solo dentro del sistema, nunca en el ticket ni en el PDF.</summary>
     public string? Titulo { get; init; }
 
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; init; }
+
     /// <summary>Instante de emisión, en UTC.</summary>
     public required DateTime FechaEmision { get; init; }
 

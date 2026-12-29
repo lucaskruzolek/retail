@@ -8,12 +8,14 @@
                  Title="{Binding TituloVentana}"
                  Language="es-AR"
                  Width="960"
-                 Height="700"
+                 Height="800"
+                 MinWidth="860"
+                 MinHeight="660"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
                  Background="{DynamicResource DialogBackgroundBrush}"
-                 ResizeMode="NoResize">
+                 ResizeMode="CanResizeWithGrip">
 
     <ui:FluentWindow.Resources>
         <ResourceDictionary>
@@ -29,7 +31,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" />
+        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" PermitirMaximizar="True" />
 
         <!-- Sección: nombre de la lista. El nombre se imprime en el ticket y en el PDF (L-11). -->
         <Border Grid.Row="1" Style="{StaticResource DialogSectionStyle}" Margin="12,0,12,12">
@@ -61,6 +63,17 @@
                            Foreground="{DynamicResource DangerForegroundBrush}"
                            Margin="0,4,0,0"
                            Visibility="{Binding TieneErrorNombre, Converter={StaticResource BoolToVisConverter}}" />
+
+                <TextBlock Text="Observaciones" Style="{StaticResource TextBlockBodySecondary}" Margin="0,12,0,4" />
+                <ui:TextBox Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
+                            MaxLength="{x:Static vm:ListaFormViewModel.LongitudMaximaObservaciones}"
+                            PlaceholderText="Uso interno: no se imprime"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            Height="72"
+                            VerticalContentAlignment="Top"
+                            VerticalScrollBarVisibility="Auto"
+                            AutomationProperties.Name="Observaciones" />
             </StackPanel>
         </Border>
 
