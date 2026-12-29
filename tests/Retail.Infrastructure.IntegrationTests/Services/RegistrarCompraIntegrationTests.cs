@@ -410,6 +410,7 @@ public class RegistrarCompraIntegrationTests : IAsyncLifetime, IDisposable
             new Repository<Usuario>(context),
             new Repository<Pedido>(context),
             new ArticuloQueryService(context),
+            new CatalogoProveedorQueryService(context),
             new UnitOfWork(context),
             new CrearCompraValidator(),
             ConfiguracionComercialDePrueba.ConRedondeoEntero());

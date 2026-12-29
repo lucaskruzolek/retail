@@ -1,9 +1,11 @@
 using FluentValidation;
 using Retail.Application.DTOs.Compras;
+using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
 using Retail.Domain.Entities;
+using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
 
 namespace Retail.Application.Services;
@@ -22,6 +24,7 @@ public class CompraService : ICompraService
     private readonly IRepository<Usuario> _usuarioRepository;
     private readonly IRepository<Pedido> _pedidoRepository;
     private readonly IArticuloQueryService _articuloQueryService;
+    private readonly ICatalogoProveedorQueryService _catalogoQueryService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IValidator<CrearCompraDto> _validator;
     private readonly IConfiguracionComercialService _configuracionComercial;
@@ -33,6 +36,7 @@ public class CompraService : ICompraService
         IRepository<Usuario> usuarioRepository,
         IRepository<Pedido> pedidoRepository,
         IArticuloQueryService articuloQueryService,
+        ICatalogoProveedorQueryService catalogoQueryService,
         IUnitOfWork unitOfWork,
         IValidator<CrearCompraDto> validator,
         IConfiguracionComercialService configuracionComercial)
@@ -43,6 +47,7 @@ public class CompraService : ICompraService
         _usuarioRepository = usuarioRepository ?? throw new ArgumentNullException(nameof(usuarioRepository));
         _pedidoRepository = pedidoRepository ?? throw new ArgumentNullException(nameof(pedidoRepository));
         _articuloQueryService = articuloQueryService ?? throw new ArgumentNullException(nameof(articuloQueryService));
+        _catalogoQueryService = catalogoQueryService ?? throw new ArgumentNullException(nameof(catalogoQueryService));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _validator = validator ?? throw new ArgumentNullException(nameof(validator));
         _configuracionComercial = configuracionComercial ?? throw new ArgumentNullException(nameof(configuracionComercial));
@@ -228,7 +233,7 @@ public class CompraService : ICompraService
     }
 
     /// <inheritdoc/>
-    public Task<IReadOnlyList<ArticuloParaCompraDto>> BuscarArticulosAsync(
+    public async Task<IReadOnlyList<ResultadoBusquedaCompraDto>> BuscarArticulosAsync(
         string termino,
         int idProveedor,
         int limite = 15,
@@ -236,10 +241,55 @@ public class CompraService : ICompraService
     {
         if (string.IsNullOrWhiteSpace(termino))
         {
-            return Task.FromResult<IReadOnlyList<ArticuloParaCompraDto>>(Array.Empty<ArticuloParaCompraDto>());
+            return [];
         }
 
-        return _articuloQueryService.BuscarParaCompraAsync(termino.Trim(), idProveedor, limite, cancellationToken);
+        var texto = termino.Trim();
+        var articulos = await _articuloQueryService.BuscarParaCompraAsync(texto, idProveedor, limite, cancellationToken);
+
+        var sinIncorporar = (await _catalogoQueryService.ObtenerCatalogoPaginadoAsync(
+            new ConsultaCatalogoProveedorDto
+            {
+                IdProveedor = idProveedor,
+                TerminoBusqueda = texto,
+                EstadoVinculacion = EstadoVinculacionCatalogoEnum.SinIncorporar,
+                TamañoPagina = Math.Max(1, limite)
+            },
+            cancellationToken)).Items;
+
+        // Un ítem sin vincular cuyo código de barras ya tiene un artículo no es un producto nuevo: se ofrece ese
+        // artículo, porque darlo de alta otra vez chocaría con el código.
+        var codigos = sinIncorporar
+            .Where(i => i.CoincideConArticuloTienda)
+            .Select(i => i.CodigoBarras!)
+            .Distinct()
+            .ToList();
+        var porCodigo = codigos.Count == 0
+            ? null
+            : await _articuloQueryService.ObtenerParaCompraPorCodigosAsync(codigos, cancellationToken);
+
+        var ofrecidos = articulos.ToList();
+        var nuevos = new List<CatalogoProveedorDto>();
+        foreach (var item in sinIncorporar)
+        {
+            if (porCodigo is not null && item.CodigoBarras is not null && porCodigo.TryGetValue(item.CodigoBarras, out var existente))
+            {
+                if (ofrecidos.All(a => a.IdArticulo != existente.IdArticulo))
+                {
+                    ofrecidos.Add(existente);
+                }
+            }
+            else
+            {
+                nuevos.Add(item);
+            }
+        }
+
+        return
+        [
+            .. ofrecidos.Select(a => new ResultadoBusquedaCompraDto { Articulo = a }),
+            .. nuevos.Select(i => new ResultadoBusquedaCompraDto { ItemCatalogo = i })
+        ];
     }
 
     /// <inheritdoc/>

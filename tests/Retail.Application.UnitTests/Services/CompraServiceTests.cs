@@ -4,6 +4,7 @@ using FluentValidation;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Retail.Application.DTOs.Compras;
+using Retail.Application.DTOs.Proveedores;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
@@ -28,6 +29,7 @@ public class CompraServiceTests
     private readonly IRepository<Usuario> _usuarioRepository;
     private readonly IRepository<Pedido> _pedidoRepository;
     private readonly IArticuloQueryService _articuloQueryService;
+    private readonly ICatalogoProveedorQueryService _catalogoQueryService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguracionComercialService _configuracionComercial;
     private readonly CompraService _sut;
@@ -45,6 +47,10 @@ public class CompraServiceTests
         _pedidoRepository = Substitute.For<IRepository<Pedido>>();
         _articuloQueryService = Substitute.For<IArticuloQueryService>();
         _unitOfWork = Substitute.For<IUnitOfWork>();
+        _catalogoQueryService = Substitute.For<ICatalogoProveedorQueryService>();
+        _catalogoQueryService
+            .ObtenerCatalogoPaginadoAsync(Arg.Any<ConsultaCatalogoProveedorDto>(), Arg.Any<CancellationToken>())
+            .Returns(PaginaDeCatalogo());
         _configuracionComercial = Substitute.For<IConfiguracionComercialService>();
         _configuracionComercial.ObtenerRedondeoPrecioAsync(Arg.Any<CancellationToken>()).Returns(RedondeoPrecioEnum.EnteroMasCercano);
 
@@ -68,6 +74,7 @@ public class CompraServiceTests
             _usuarioRepository,
             _pedidoRepository,
             _articuloQueryService,
+            _catalogoQueryService,
             _unitOfWork,
             new CrearCompraValidator(),
             _configuracionComercial);
@@ -129,8 +136,66 @@ public class CompraServiceTests
         var resultado = await _sut.BuscarArticulosAsync("  lápiz  ", 7, 5);
 
         // Assert
-        resultado.Should().BeEquivalentTo(esperado);
+        resultado.Select(r => r.Articulo).Should().BeEquivalentTo(esperado);
     }
+
+    [Fact]
+    public async Task BuscarArticulosAsync_ConItemsSinIncorporar_OfreceLosNuevosYElArticuloQueYaTieneElCodigo()
+    {
+        // Arrange
+        var existente = new ArticuloParaCompraDto
+        {
+            IdArticulo = 9,
+            CodigoBarras = "111",
+            Descripcion = "Goma",
+            CostoReposicion = 10m,
+            PorcentajeGanancia = 50m,
+            PrecioVenta = 15m,
+        };
+        _articuloQueryService
+            .BuscarParaCompraAsync("goma", 7, 15, Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ArticuloParaCompraDto>());
+        _articuloQueryService
+            .ObtenerParaCompraPorCodigosAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, ArticuloParaCompraDto> { ["111"] = existente });
+        _catalogoQueryService
+            .ObtenerCatalogoPaginadoAsync(Arg.Any<ConsultaCatalogoProveedorDto>(), Arg.Any<CancellationToken>())
+            .Returns(PaginaDeCatalogo(
+                ItemDeCatalogo(1, "111", coincide: true),
+                ItemDeCatalogo(2, "222", coincide: false)));
+
+        // Act
+        var resultado = await _sut.BuscarArticulosAsync("goma", 7);
+
+        // Assert
+        resultado.Should().HaveCount(2);
+        resultado[0].Articulo.Should().Be(existente);
+        resultado[1].EsNuevo.Should().BeTrue();
+        resultado[1].ItemCatalogo!.Id.Should().Be(2);
+        await _catalogoQueryService.Received().ObtenerCatalogoPaginadoAsync(
+            Arg.Is<ConsultaCatalogoProveedorDto>(c =>
+                c.IdProveedor == 7 && c.EstadoVinculacion == EstadoVinculacionCatalogoEnum.SinIncorporar),
+            Arg.Any<CancellationToken>());
+    }
+
+    private static CatalogoPaginadoDto PaginaDeCatalogo(params CatalogoProveedorDto[] items) => new()
+    {
+        Items = items,
+        TotalRegistros = items.Length,
+        PaginaActual = 1,
+        TamanoPagina = 15,
+    };
+
+    private static CatalogoProveedorDto ItemDeCatalogo(int id, string codigoBarras, bool coincide) => new()
+    {
+        Id = id,
+        IdProveedor = 7,
+        CodigoProveedor = $"P-{id}",
+        CodigoBarras = codigoBarras,
+        DescripcionProveedor = "Goma de borrar",
+        CostoReposicion = 12m,
+        CoincideConArticuloTienda = coincide,
+    };
 
     // ── Compra exitosa y persistencia ─────────────────────────────────────────
 

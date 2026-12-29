@@ -4,6 +4,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Retail.App.Services;
 using Retail.App.ViewModels.Compras;
+using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Compras;
 using Retail.Application.DTOs.Pedidos;
 using Retail.Application.DTOs.Proveedores;
@@ -30,6 +31,7 @@ public sealed class ComprasViewModelTests : IDisposable
     private readonly ICompraDialogService _dialogService;
     private readonly ICurrentUserSession _session;
     private readonly ILogger<ComprasViewModel> _logger;
+    private readonly IInventarioService _inventarioService;
     private readonly ComprasViewModel _sut;
 
     // Proveedor de prueba seleccionado por defecto.
@@ -43,6 +45,7 @@ public sealed class ComprasViewModelTests : IDisposable
     public ComprasViewModelTests()
     {
         _proveedorService = Substitute.For<IProveedorService>();
+        _inventarioService = Substitute.For<IInventarioService>();
         _compraService = Substitute.For<ICompraService>();
         _pedidoService = Substitute.For<IPedidoService>();
         _dialogService = Substitute.For<ICompraDialogService>();
@@ -51,7 +54,7 @@ public sealed class ComprasViewModelTests : IDisposable
 
         _session.IdUsuario.Returns(2);
 
-        _sut = new ComprasViewModel(_proveedorService, _compraService, _pedidoService, _dialogService, _session, _logger);
+        _sut = new ComprasViewModel(_proveedorService, _compraService, _pedidoService, _dialogService, _session, _logger, _inventarioService);
     }
 
     // ── C-5: Regla de negocio (DomainException) ───────────────────────────────
@@ -865,10 +868,10 @@ public sealed class ComprasViewModelTests : IDisposable
     {
         // Arrange
         _sut.ProveedorSeleccionado = Proveedor;
-        var resultados = new List<ArticuloParaCompraDto>
+        var resultados = new List<ResultadoBusquedaCompraDto>
         {
-            ArticuloDeBusqueda(7, "Lapicera Bic", costo: 100m, markup: 50m, precio: 150m),
-            ArticuloDeBusqueda(8, "Lapicera Faber", costo: 120m, markup: 40m, precio: 168m),
+            Encontrado(ArticuloDeBusqueda(7, "Lapicera Bic", costo: 100m, markup: 50m, precio: 150m)),
+            Encontrado(ArticuloDeBusqueda(8, "Lapicera Faber", costo: 120m, markup: 40m, precio: 168m)),
         };
         _compraService
             .BuscarArticulosAsync("lap", IdProveedor, Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -908,7 +911,7 @@ public sealed class ComprasViewModelTests : IDisposable
         _sut.ProveedorSeleccionado = Proveedor;
         _compraService
             .BuscarArticulosAsync("zzz", IdProveedor, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new List<ArticuloParaCompraDto>());
+            .Returns(new List<ResultadoBusquedaCompraDto>());
         _sut.TextoBusqueda = "zzz";
 
         // Act
@@ -926,7 +929,7 @@ public sealed class ComprasViewModelTests : IDisposable
         _sut.ProveedorSeleccionado = Proveedor;
         _compraService
             .BuscarArticulosAsync("lap", IdProveedor, Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new List<ArticuloParaCompraDto> { ArticuloDeBusqueda(7, "Lapicera Bic", costo: 100m, markup: 50m, precio: 150m) });
+            .Returns(new List<ResultadoBusquedaCompraDto> { Encontrado(ArticuloDeBusqueda(7, "Lapicera Bic", costo: 100m, markup: 50m, precio: 150m)) });
         _sut.TextoBusqueda = "lap";
         await _sut.BuscarArticulosCommand.ExecuteAsync(null);
 
@@ -945,10 +948,10 @@ public sealed class ComprasViewModelTests : IDisposable
     {
         // Arrange
         _sut.ProveedorSeleccionado = Proveedor;
-        var resultados = new List<ArticuloParaCompraDto>
+        var resultados = new List<ResultadoBusquedaCompraDto>
         {
-            ArticuloDeBusqueda(7, "Lapicera Bic", costo: 100m, markup: 50m, precio: 150m),
-            ArticuloDeBusqueda(8, "Lapicera Faber", costo: 120m, markup: 40m, precio: 168m),
+            Encontrado(ArticuloDeBusqueda(7, "Lapicera Bic", costo: 100m, markup: 50m, precio: 150m)),
+            Encontrado(ArticuloDeBusqueda(8, "Lapicera Faber", costo: 120m, markup: 40m, precio: 168m)),
         };
         _compraService
             .BuscarArticulosAsync("lap", IdProveedor, Arg.Any<int>(), Arg.Any<CancellationToken>())
@@ -964,6 +967,109 @@ public sealed class ComprasViewModelTests : IDisposable
         _sut.MoverSeleccionBusquedaAbajoCommand.Execute(null);
         _sut.ResultadoSeleccionado.Should().Be(resultados[1]);
     }
+
+    // ── Alta de un producto nuevo desde la compra ─────────────────────────────
+
+    [Fact]
+    public async Task AgregarResultadoSeleccionado_ItemNuevoDelCatalogo_AbreElAltaConElItemYAgregaElArticuloCreado()
+    {
+        // Arrange
+        _sut.ProveedorSeleccionado = Proveedor;
+        var item = new CatalogoProveedorDto
+        {
+            Id = 30,
+            IdProveedor = IdProveedor,
+            CodigoProveedor = "N-1",
+            DescripcionProveedor = "Cuaderno nuevo",
+            CostoReposicion = 200m,
+        };
+        _sut.ResultadoSeleccionado = new ResultadoBusquedaCompraDto { ItemCatalogo = item };
+        SolicitudAltaArticulo? solicitud = null;
+        SimularAlta(ArticuloCreado(), s => solicitud = s);
+
+        // Act
+        await _sut.AgregarResultadoSeleccionadoCommand.ExecuteAsync(null);
+
+        // Assert
+        solicitud!.ItemCatalogo.Should().Be(item);
+        _sut.DetalleCompraItems.Should().ContainSingle(r => r.IdArticulo == 55 && r.CostoUnitario == 200m);
+    }
+
+    [Theory]
+    [InlineData("7791234567890", null, "7791234567890")]
+    [InlineData("Goma nueva", "Goma nueva", null)]
+    public async Task NuevoArticulo_ConTextoBuscado_LoPasaAlFormulario(string texto, string? descripcion, string? codigo)
+    {
+        // Arrange
+        _sut.ProveedorSeleccionado = Proveedor;
+        _sut.TextoBusqueda = texto;
+        SolicitudAltaArticulo? solicitud = null;
+        SimularAlta(ArticuloCreado(), s => solicitud = s);
+
+        // Act
+        await _sut.NuevoArticuloCommand.ExecuteAsync(null);
+
+        // Assert
+        solicitud!.Descripcion.Should().Be(descripcion);
+        solicitud.CodigoBarras.Should().Be(codigo);
+        solicitud.ItemCatalogo.Should().BeNull();
+        _sut.DetalleCompraItems.Should().ContainSingle(r => r.IdArticulo == 55);
+    }
+
+    [Fact]
+    public async Task NuevoArticulo_AltaCancelada_NoAgregaRenglon()
+    {
+        // Arrange
+        _sut.ProveedorSeleccionado = Proveedor;
+
+        // Act
+        await _sut.NuevoArticuloCommand.ExecuteAsync(null);
+
+        // Assert
+        _sut.DetalleCompraItems.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void NuevoArticulo_SinProveedor_EstaDeshabilitado()
+    {
+        _sut.NuevoArticuloCommand.CanExecute(null).Should().BeFalse();
+    }
+
+    private static ArticuloDto ArticuloCreado() => new()
+    {
+        IdArticulo = 55,
+        Descripcion = "Cuaderno nuevo",
+        CostoReposicion = 200m,
+        PorcentajeGanancia = 50m,
+        PrecioVenta = 300m,
+        StockActual = 0,
+        StockMinimo = 5,
+        EsServicio = false,
+    };
+
+    private void SimularAlta(ArticuloDto creado, Action<SolicitudAltaArticulo> capturar)
+    {
+        _inventarioService.CrearArticuloAsync(Arg.Any<CrearArticuloDto>(), Arg.Any<CancellationToken>()).Returns(creado);
+        _dialogService
+            .MostrarAltaArticulo(Arg.Do(capturar), Arg.Any<Func<CrearArticuloDto, Task>>())
+            .Returns(llamada =>
+            {
+                // El formulario real llama a guardar desde su botón.
+                llamada.Arg<Func<CrearArticuloDto, Task>>()(new CrearArticuloDto
+                {
+                    Descripcion = creado.Descripcion,
+                    CostoReposicion = creado.CostoReposicion,
+                    PorcentajeGanancia = creado.PorcentajeGanancia,
+                    StockActual = 0,
+                    StockMinimo = 5,
+                    EsServicio = false
+                })
+                    .GetAwaiter().GetResult();
+                return true;
+            });
+    }
+
+    private static ResultadoBusquedaCompraDto Encontrado(ArticuloParaCompraDto articulo) => new() { Articulo = articulo };
 
     public void Dispose()
     {

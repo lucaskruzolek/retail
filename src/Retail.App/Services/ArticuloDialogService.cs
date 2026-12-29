@@ -76,6 +76,28 @@ public class ArticuloDialogService : IArticuloDialogService
     {
         var vm = new ArticuloFormViewModel { RedondeoPrecio = redondeoPrecio };
         vm.ConfigurarAlta(categorias, marcas, porcentajeGananciaPredeterminado);
+        return MostrarAlta(vm, onGuardarAsync) ? vm.ObtenerCrearDto() : null;
+    }
+
+    public bool MostrarDialogoCrearPrecargado(SolicitudAltaArticulo solicitud, Func<CrearArticuloDto, Task> onGuardarAsync)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+
+        var vm = new ArticuloFormViewModel { RedondeoPrecio = solicitud.RedondeoPrecio };
+        vm.ConfigurarAlta(solicitud.Categorias, solicitud.Marcas, solicitud.PorcentajeGananciaPredeterminado);
+        vm.Descripcion = solicitud.Descripcion ?? string.Empty;
+        vm.CodigoBarras = solicitud.CodigoBarras;
+        vm.AvisoStockInicial = solicitud.AvisoStockInicial;
+        if (solicitud.ItemCatalogo is not null)
+        {
+            vm.AgregarFuente(solicitud.ItemCatalogo);
+        }
+
+        return MostrarAlta(vm, onGuardarAsync);
+    }
+
+    private bool MostrarAlta(ArticuloFormViewModel vm, Func<CrearArticuloDto, Task>? onGuardarAsync)
+    {
         vm.OnAbrirSelectorProveedorAsync = async (texto, idsEnFormulario) =>
         {
             return await AbrirSelectorCatalogoProveedorAsync(
@@ -97,8 +119,7 @@ public class ArticuloDialogService : IArticuloDialogService
             dialog.Owner = owner;
         }
 
-        var result = dialog.ShowDialog();
-        return result == true ? vm.ObtenerCrearDto() : null;
+        return dialog.ShowDialog() == true;
     }
 
     public ActualizarArticuloDto? MostrarDialogoModificar(
