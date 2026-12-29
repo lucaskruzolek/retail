@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -422,19 +423,59 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         ActualizarEstadoFiltros();
     }
 
+    /// <summary>
+    /// Ejecuta un acceso a datos de una acción (abrir un formulario, dar de baja) cuando termina la carga en curso: usan el
+    /// mismo DbContext y EF Core no admite dos operaciones simultáneas (H-19). No debe abrir diálogos ni recargar la grilla.
+    /// </summary>
+    /// <returns><c>false</c> si se salió de la pantalla antes de terminar: la acción se abandona sin avisos.</returns>
+    private async Task<bool> EnTurnoAsync(Func<Task> acceso)
+    {
+        bool completado = false;
+        Exception? error = null;
+
+        await _cargaArticulos.EjecutarOperacionAsync(
+            async _ =>
+            {
+                await acceso();
+                return true;
+            },
+            resultado => completado = resultado,
+            ex => error = ex);
+
+        if (error is not null)
+        {
+            ExceptionDispatchInfo.Throw(error);
+        }
+
+        return completado;
+    }
+
+    private async Task AsegurarCategoriasYMarcasAsync()
+    {
+        if (_cacheCategorias.Count == 0 || _cacheMarcas.Count == 0)
+        {
+            _cacheCategorias = (await _inventarioService.ListarCategoriasAsync()).ToList();
+            _cacheMarcas = (await _inventarioService.ListarMarcasAsync()).ToList();
+        }
+    }
+
     [RelayCommand]
     public async Task NuevoArticuloAsync()
     {
         try
         {
-            if (_cacheCategorias.Count == 0 || _cacheMarcas.Count == 0)
+            RedondeoPrecioEnum redondeoPrecio = default;
+            decimal porcentajeGanancia = 0m;
+            if (!await EnTurnoAsync(async () =>
             {
-                _cacheCategorias = (await _inventarioService.ListarCategoriasAsync()).ToList();
-                _cacheMarcas = (await _inventarioService.ListarMarcasAsync()).ToList();
+                await AsegurarCategoriasYMarcasAsync();
+                redondeoPrecio = await ObtenerRedondeoPrecioAsync();
+                porcentajeGanancia = await ObtenerPorcentajeGananciaPredeterminadoAsync();
+            }))
+            {
+                return;
             }
 
-            var redondeoPrecio = await ObtenerRedondeoPrecioAsync();
-            var porcentajeGanancia = await ObtenerPorcentajeGananciaPredeterminadoAsync();
             var nuevoDto = _dialogService.MostrarDialogoCrear(
                 _cacheCategorias,
                 _cacheMarcas,
@@ -475,19 +516,25 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
         try
         {
-            if (_cacheCategorias.Count == 0 || _cacheMarcas.Count == 0)
+            IReadOnlyList<FuenteArticuloDto> fuentes = [];
+            RedondeoPrecioEnum redondeoPrecio = default;
+            if (!await EnTurnoAsync(async () =>
             {
-                _cacheCategorias = (await _inventarioService.ListarCategoriasAsync()).ToList();
-                _cacheMarcas = (await _inventarioService.ListarMarcasAsync()).ToList();
+                await AsegurarCategoriasYMarcasAsync();
+
+                // Se leen al abrir y no se cachean: otra pantalla pudo cambiar las fuentes (A-19). Una presentación
+                // derivada no tiene fuentes propias (RF-21).
+                if (!target.EsDerivado)
+                {
+                    fuentes = await _inventarioService.ObtenerFuentesDeArticuloAsync(target.IdArticulo);
+                }
+
+                redondeoPrecio = await ObtenerRedondeoPrecioAsync();
+            }))
+            {
+                return;
             }
 
-            // Se leen al abrir y no se cachean: otra pantalla pudo cambiar las fuentes (A-19). Una presentación derivada
-            // no tiene fuentes propias (RF-21).
-            IReadOnlyList<FuenteArticuloDto> fuentes = target.EsDerivado
-                ? []
-                : await _inventarioService.ObtenerFuentesDeArticuloAsync(target.IdArticulo);
-
-            var redondeoPrecio = await ObtenerRedondeoPrecioAsync();
             var modificadoDto = _dialogService.MostrarDialogoModificar(
                 target,
                 fuentes,
@@ -541,7 +588,11 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         try
         {
             IsBusy = true;
-            await _inventarioService.BajaArticuloAsync(target.IdArticulo);
+            if (!await EnTurnoAsync(() => _inventarioService.BajaArticuloAsync(target.IdArticulo)))
+            {
+                return;
+            }
+
             _dialogService.MostrarAviso(
                 $"El artículo '{target.Descripcion}' fue dado de baja correctamente.",
                 TipoAvisoFlotanteEnum.Exito);
@@ -592,7 +643,12 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
         try
         {
-            var redondeoPrecio = await ObtenerRedondeoPrecioAsync();
+            RedondeoPrecioEnum redondeoPrecio = default;
+            if (!await EnTurnoAsync(async () => redondeoPrecio = await ObtenerRedondeoPrecioAsync()))
+            {
+                return;
+            }
+
             var creada = _dialogService.MostrarDialogoCrearPresentacion(
                 origen,
                 async (dto) =>
@@ -647,7 +703,12 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         try
         {
             // El diálogo necesita el stock vigente del origen para la vista previa y el aviso temprano.
-            var origen = await _inventarioService.ObtenerPorIdAsync(idArticuloOrigen);
+            ArticuloDto? origen = null;
+            if (!await EnTurnoAsync(async () => origen = await _inventarioService.ObtenerPorIdAsync(idArticuloOrigen)))
+            {
+                return;
+            }
+
             if (origen == null)
             {
                 _dialogService.MostrarError("Fraccionamiento", $"El artículo de origen de '{derivado.Descripcion}' fue dado de baja.");
@@ -729,7 +790,11 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
     {
         try
         {
-            await _inventarioService.CambiarEstadoActivoAsync(idsArticulos, activo);
+            if (!await EnTurnoAsync(() => _inventarioService.CambiarEstadoActivoAsync(idsArticulos, activo)))
+            {
+                return;
+            }
+
             _dialogService.MostrarAviso(
                 activo
                     ? $"Artículos reactivados: {idsArticulos.Count}."
@@ -754,7 +819,10 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
 
         try
         {
-            await _inventarioService.CambiarAvisoStockBajoAsync(idsArticulos, avisar);
+            if (!await EnTurnoAsync(() => _inventarioService.CambiarAvisoStockBajoAsync(idsArticulos, avisar)))
+            {
+                return;
+            }
 
             var cantidad = idsArticulos.Count == 1 ? "1 artículo" : $"{idsArticulos.Count} artículos";
             _dialogService.MostrarAviso(
@@ -800,7 +868,11 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         try
         {
             IsBusy = true;
-            await _inventarioService.BajaArticulosAsync(seleccionados.Select(a => a.IdArticulo).ToList());
+            if (!await EnTurnoAsync(() => _inventarioService.BajaArticulosAsync(seleccionados.Select(a => a.IdArticulo).ToList())))
+            {
+                return;
+            }
+
             _dialogService.MostrarAviso($"Se dio de baja {cantidad}.", TipoAvisoFlotanteEnum.Exito);
             await CargarArticulosAsync();
 
@@ -851,8 +923,16 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
         try
         {
             // Se leen al abrir: otra terminal pudo cambiar la clasificación.
-            var rubros = await _rubroService.ListarAsync(null);
-            var categorias = await _inventarioService.ListarCategoriasAsync();
+            IReadOnlyList<RubroDto> rubros = [];
+            IReadOnlyList<CategoriaDto> categorias = [];
+            if (!await EnTurnoAsync(async () =>
+            {
+                rubros = await _rubroService.ListarAsync(null);
+                categorias = await _inventarioService.ListarCategoriasAsync();
+            }))
+            {
+                return;
+            }
 
             var rubrosActuales = seleccionados
                 .Select(a => categorias.FirstOrDefault(c => c.IdCategoria == a.IdCategoria)?.IdRubro)
@@ -867,7 +947,11 @@ public partial class ArticulosViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            await _inventarioService.CambiarCategoriaAsync(seleccionados.Select(a => a.IdArticulo).ToList(), id);
+            if (!await EnTurnoAsync(() => _inventarioService.CambiarCategoriaAsync(seleccionados.Select(a => a.IdArticulo).ToList(), id)))
+            {
+                return;
+            }
+
             var nombre = categorias.FirstOrDefault(c => c.IdCategoria == id)?.NombreCategoria;
             _dialogService.MostrarAviso($"Categoría \"{nombre}\" asignada a {cantidad}.", TipoAvisoFlotanteEnum.Exito);
             await CargarArticulosAsync();
