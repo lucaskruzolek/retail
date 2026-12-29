@@ -74,6 +74,10 @@ public class VentaConfiguration : IEntityTypeConfiguration<Venta>
             .HasPrecision(18, 2)
             .IsRequired();
 
+        // RF-39: NULL mientras la parte de cuenta corriente siga pendiente (o si la venta no la tiene).
+        builder.Property(v => v.CuentaCorrienteCanceladaEn)
+            .HasColumnName("cuenta_corriente_cancelada_en");
+
         builder.Property(v => v.CreatedAt)
             .HasColumnName("created_at")
             .IsRequired();

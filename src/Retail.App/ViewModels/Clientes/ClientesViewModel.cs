@@ -85,6 +85,11 @@ public partial class ClientesViewModel : ObservableObject, IDisposable
 
     public bool HayClienteSeleccionado => ClienteSeleccionado != null;
 
+    /// <summary>
+    /// La cuenta se puede liquidar aunque el saldo sea cero: los pagos a cuenta pueden cubrir ventas sin cancelar (LQ-15).
+    /// </summary>
+    public bool PuedeLiquidar => ClienteSeleccionado is { TieneCuentaCorriente: true } or { SaldoCuentaCorriente: > 0m };
+
     public bool PuedeCobrar => ClienteSeleccionado is { SaldoCuentaCorriente: > 0m };
 
     public bool PuedeRetrocederPagina => PaginaActual > 1;
@@ -158,6 +163,7 @@ public partial class ClientesViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(HayClienteSeleccionado));
         OnPropertyChanged(nameof(PuedeCobrar));
+        OnPropertyChanged(nameof(PuedeLiquidar));
     }
 
     partial void OnTextoBusquedaChanged(string value)
@@ -359,6 +365,48 @@ public partial class ClientesViewModel : ObservableObject, IDisposable
                 $"Se registró exitosamente la cobranza #{resultado.IdCobranza:D6} por {resultado.MontoAbonado:C}.\nNuevo saldo: {resultado.NuevoSaldo:C}",
                 TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(8));
         }
+    }
+
+    /// <summary>Cobra varias ventas del cliente juntas, con una sola factura (RF-39).</summary>
+    [RelayCommand]
+    public async Task LiquidarCuentaAsync(ClienteDto? clienteParametro = null)
+    {
+        var cliente = clienteParametro ?? ClienteSeleccionado;
+        if (cliente == null)
+        {
+            _dialogService.MostrarAviso("Seleccione un cliente para liquidar su cuenta.", TipoAvisoFlotanteEnum.Advertencia);
+            return;
+        }
+
+        if (!cliente.TieneCuentaCorriente && cliente.SaldoCuentaCorriente <= 0m)
+        {
+            _dialogService.MostrarAviso(
+                $"El cliente '{cliente.RazonSocialONombre}' no tiene cuenta corriente.", TipoAvisoFlotanteEnum.Advertencia);
+            return;
+        }
+
+        var liquidacion = _dialogService.MostrarLiquidarCuenta(cliente);
+        if (liquidacion == null)
+        {
+            return;
+        }
+
+        await CargarClientesAsync();
+        ClienteSeleccionado = Clientes.FirstOrDefault(c => c.IdCliente == cliente.IdCliente);
+        MensajeEstado = $"Liquidación {liquidacion.IdLiquidacion} registrada. Se cobró {liquidacion.Cobrado:C}.";
+
+        if (liquidacion.DatosFiscales is { Comprobante: { Estado: not EstadoComprobanteFiscalEnum.Autorizado } })
+        {
+            _dialogService.MostrarInformacion(
+                "Factura pendiente",
+                $"La liquidación {liquidacion.IdLiquidacion} se cobró, pero su factura quedó pendiente; se resuelve desde la Consola fiscal.");
+            return;
+        }
+
+        string factura = liquidacion.DatosFiscales?.Comprobante.NumeroFormateado is string numero ? $"\nFactura {numero}." : string.Empty;
+        _dialogService.MostrarAviso(
+            $"Se liquidaron {liquidacion.Ventas.Count} ventas por {liquidacion.Total:C}.{factura}",
+            TipoAvisoFlotanteEnum.Exito, TimeSpan.FromSeconds(8));
     }
 
     /// <summary>

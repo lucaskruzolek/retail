@@ -419,6 +419,19 @@ public class VentaTests
     }
 
     [Fact]
+    public void CancelarCuentaCorriente_DosVeces_LanzaDomainExceptionYConservaLaPrimeraFecha()
+    {
+        var venta = Venta.Registrar(IdTurno, IdUsuario, 5);
+        var fecha = new DateTime(2026, 12, 29, 15, 0, 0, DateTimeKind.Utc);
+        venta.CancelarCuentaCorriente(fecha);
+
+        var act = () => venta.CancelarCuentaCorriente(fecha.AddDays(1));
+
+        act.Should().Throw<DomainException>().WithMessage("*ya está cancelada*");
+        venta.CuentaCorrienteCanceladaEn.Should().Be(fecha);
+    }
+
+    [Fact]
     public void AgregarItem_TratamientoInexistente_LanzaArgumentOutOfRangeException()
     {
         var venta = Venta.Registrar(IdTurno, IdUsuario, null);

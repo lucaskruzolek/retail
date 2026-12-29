@@ -3,14 +3,18 @@ using Retail.Domain.Enums;
 namespace Retail.Application.DTOs.Fiscal;
 
 /// <summary>
-/// Comprobante fiscal de una venta, para la Consola Fiscal (IU-07) y para el resultado de una emisión. La fecha de la
-/// venta y el nombre del cliente solo vienen cuando lo arma la consulta de la consola.
+/// Comprobante fiscal de una venta o de una liquidación (LQ-17), para la Consola Fiscal (IU-07) y para el resultado de una emisión. La fecha del
+/// cobro y el nombre del cliente solo vienen cuando lo arma la consulta de la consola.
 /// </summary>
 public record class ComprobanteFiscalDto
 {
     public required int IdComprobante { get; init; }
 
-    public required int IdVenta { get; init; }
+    /// <summary>Venta que documenta, o <c>null</c> si es de una liquidación.</summary>
+    public int? IdVenta { get; init; }
+
+    /// <summary>Liquidación de cuenta corriente que documenta, o <c>null</c> si es de una venta.</summary>
+    public int? IdLiquidacion { get; init; }
 
     public required TipoComprobanteFiscalEnum TipoComprobante { get; init; }
 
@@ -34,6 +38,7 @@ public record class ComprobanteFiscalDto
 
     public DateTime? FechaUltimoIntento { get; init; }
 
+    /// <summary>Fecha de la venta o de la liquidación.</summary>
     public DateTime? FechaVenta { get; init; }
 
     public string? ClienteNombre { get; init; }

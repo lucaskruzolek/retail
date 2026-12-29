@@ -288,7 +288,8 @@ public class VentaService : IVentaService
         //     Con Facturar desmarcado (VF-06) no hay emisión que proteger: se omiten esas validaciones y la venta se
         //     guarda igual que con la facturación inactiva.
         var datosFiscales = dto.Facturar
-            ? await PrepararDatosFiscalesAsync(venta, turno, cliente, cancellationToken)
+            ? await PreparacionFiscal.PrepararAsync(
+                _configuracionRepository, _terminalRepository, venta.Total, turno.IdTerminal, cliente, cancellationToken)
             : null;
 
         // 3. Verificar el stock de TODOS los artículos antes de descontar cualquiera (RF-10).
@@ -371,13 +372,13 @@ public class VentaService : IVentaService
         DatosFiscalesTicketDto? datosFiscalesTicket = null;
         if (datosFiscales is not null && comprobanteGuardado is not null)
         {
-            var comprobanteEmitido = await EmitirSinFallarElCobroAsync(comprobanteGuardado, cancellationToken);
+            var comprobanteEmitido = await EmitirSinFallarElCobroAsync(venta.Id, comprobanteGuardado, cancellationToken);
             datosFiscalesTicket = FiscalService.ArmarDatosFiscalesTicket(
                 comprobanteEmitido,
                 datosFiscales.Receptor,
                 datosFiscales.CuitEmisor,
                 datosFiscales.CondicionFiscalEmisor,
-                venta);
+                DocumentoFacturable.Desde(venta));
         }
 
         var response = ArmarResponse(
@@ -468,46 +469,6 @@ public class VentaService : IVentaService
     }
 
     /// <summary>
-    /// Valida lo fiscal y fija el tipo, el punto de venta y el receptor del comprobante (FE-31). Devuelve <c>null</c>
-    /// si la facturación no está activa (sin CUIT cargado) o si la venta no tiene importe (FE-30: sin operación
-    /// onerosa no hay nada que documentar); en ambos casos la venta se registra como siempre, sin comprobante. No
-    /// modifica ningún agregado: todo lo que puede fallar falla acá.
-    /// </summary>
-    /// <exception cref="TerminalSinPuntoVentaException">La terminal del turno no tiene punto de venta (FE-10).</exception>
-    /// <exception cref="ReceptorNoIdentificadoException">El total alcanza el tope y no hay cliente (FE-20).</exception>
-    /// <exception cref="DomainException">Cliente Responsable Inscripto sin CUIT (FE-21).</exception>
-    private async Task<DatosFiscalesDeLaVenta?> PrepararDatosFiscalesAsync(
-        Venta venta,
-        TurnoCaja turno,
-        Cliente? cliente,
-        CancellationToken cancellationToken)
-    {
-        var configuracion = await _configuracionRepository.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
-        if (configuracion is null || !configuracion.TieneDatosFiscales || venta.Total <= 0m)
-        {
-            return null;
-        }
-
-        var terminal = await _terminalRepository.GetByIdAsync(turno.IdTerminal, cancellationToken)
-            ?? throw new DomainException($"No se encontró la terminal {turno.IdTerminal} del turno.");
-        if (terminal.PuntoVenta is not int puntoVenta)
-        {
-            throw new TerminalSinPuntoVentaException(terminal.Nombre);
-        }
-
-        ReglasComprobanteFiscal.ExigirIdentificacionDelReceptor(
-            configuracion.CondicionFiscalEmisor,
-            venta.Total,
-            configuracion.TopeConsumidorFinalAnonimo,
-            cliente);
-
-        var receptor = cliente is null ? ReceptorFiscal.ConsumidorFinalAnonimo() : ReceptorFiscal.Desde(cliente);
-        var tipo = ReglasComprobanteFiscal.DeterminarTipo(configuracion.CondicionFiscalEmisor, receptor.CondicionIva);
-
-        return new DatosFiscalesDeLaVenta(tipo, puntoVenta, receptor, configuracion.CuitEmisor!, configuracion.CondicionFiscalEmisor);
-    }
-
-    /// <summary>
     /// Guarda la venta y su comprobante en <c>PendienteDeEmision</c> en una transacción explícita (FE-33). El
     /// comprobante es otra raíz de agregado y referencia a la venta por identidad (FE-16): ese Id recién existe después
     /// del primer guardado. Mismo patrón que la decisión T-1 de <c>TerminoClasificacionService</c>: dos guardados y
@@ -516,7 +477,7 @@ public class VentaService : IVentaService
     /// </summary>
     private async Task<ComprobanteFiscal> GuardarVentaConComprobanteAsync(
         Venta venta,
-        DatosFiscalesDeLaVenta datos,
+        PreparacionFiscal.Datos datos,
         CancellationToken cancellationToken)
     {
         await _unitOfWork.BeginTransactionAsync(cancellationToken);
@@ -547,12 +508,13 @@ public class VentaService : IVentaService
     /// otro caso. Nunca lanza.
     /// </summary>
     private Task<ComprobanteFiscalDto> EmitirSinFallarElCobroAsync(
+        int idVenta,
         ComprobanteFiscal comprobanteGuardado,
         CancellationToken cancellationToken)
     {
         return EmisionFiscalAcotada.EmitirSinFallarAsync(
-            _fiscalService,
-            comprobanteGuardado.IdVenta,
+            token => _fiscalService.EmitirAsync(idVenta, token),
+            token => _fiscalService.ObtenerPorVentaAsync(idVenta, token),
             FiscalService.Mapear(comprobanteGuardado),
             _presupuestoEmision,
             _reloj,
@@ -586,7 +548,7 @@ public class VentaService : IVentaService
             comprobante.Receptor,
             configuracion.CuitEmisor!,
             configuracion.CondicionFiscalEmisor,
-            venta);
+            DocumentoFacturable.Desde(venta));
     }
 
     private static VentaResponseDto ArmarResponse(
@@ -627,17 +589,6 @@ public class VentaService : IVentaService
             DatosFiscales = datosFiscales
         };
     }
-
-    /// <summary>
-    /// Lo que se decide antes de confirmar la venta y se necesita después para emitir e imprimir: tipo, punto de venta
-    /// y receptor del comprobante (FE-05, FE-10, FE-17) y el emisor (FE-03).
-    /// </summary>
-    private sealed record DatosFiscalesDeLaVenta(
-        TipoComprobanteFiscalEnum Tipo,
-        int PuntoVenta,
-        ReceptorFiscal Receptor,
-        string CuitEmisor,
-        CondicionFiscalEmisorEnum CondicionFiscalEmisor);
 
     /// <summary>
     /// Fecha calendario local de hoy (PS-09), tomada del <see cref="TimeProvider"/> para que la vigencia sea testeable.

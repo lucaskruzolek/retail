@@ -28,7 +28,14 @@ public record class TableroDto : ResultadoReporteDto
     public IndicadorDto Gastos { get; init; } = new();
 
     /// <summary>
-    /// Resultado del período: margen bruto de los productos más ingresos por servicios menos los gastos. Las compras no
+    /// Diferencia cobrada al liquidar cuentas corrientes con precios actualizados (RF-39), por fecha de liquidación. Puede ser
+    /// negativa. Va aparte porque no pertenece a la venta de ningún artículo del período.
+    /// </summary>
+    public IndicadorDto AjustesCuentaCorriente { get; init; } = new();
+
+    /// <summary>
+    /// Resultado del período: margen bruto de los productos más ingresos por servicios y ajustes de
+    /// cuenta corriente, menos los gastos. Las compras no
     /// se restan: el margen ya descuenta el costo de lo vendido, y restarlas lo contaría dos veces (G-9).
     /// </summary>
     public IndicadorDto ResultadoDelPeriodo { get; init; } = new();

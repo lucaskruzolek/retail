@@ -49,10 +49,21 @@
                             Style="{StaticResource KeycapButtonStyle}"
                             IsEnabled="{Binding PuedeCobrar}"
                             Margin="0,0,8,0"
-                            ToolTip="Registrar cobranza de cuenta corriente para el cliente seleccionado (F4)">
+                            ToolTip="Registrar un pago a cuenta del cliente seleccionado, sin elegir ventas (F4)">
                         <StackPanel Orientation="Horizontal">
                             <iconPacks:PackIconBoxIcons Kind="RegularCreditCard" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="Cobrar Deuda" VerticalAlignment="Center" />
+                            <TextBlock Text="Pago a cuenta" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Command="{Binding LiquidarCuentaCommand}"
+                            Style="{StaticResource KeycapButtonStyle}"
+                            IsEnabled="{Binding PuedeLiquidar}"
+                            Margin="0,0,8,0"
+                            ToolTip="Cobrar las ventas pendientes del cliente seleccionado en una sola factura">
+                        <StackPanel Orientation="Horizontal">
+                            <iconPacks:PackIconBoxIcons Kind="RegularReceipt" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Text="Liquidar cuenta" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
 
@@ -238,21 +249,29 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
 
-                        <!-- Acciones de la fila: solo íconos (R4), sin título; 3 x 36 + 8 de ancho -->
+                        <!-- Acciones de la fila: solo íconos (R4), sin título; 4 x 36 + 8 de ancho -->
                         <DataGridTemplateColumn Header=""
                                                 HeaderStyle="{StaticResource DataGridColumnHeaderListadoStyle}"
-                                                Width="116"
+                                                Width="152"
                                                 CanUserResize="False"
                                                 CanUserSort="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <!-- Cobrar Cta Cte -->
+                                        <Button Command="{Binding DataContext.LiquidarCuentaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource RowActionButtonStyle}"
+                                                ToolTip="Liquidar la cuenta: cobrar las ventas pendientes en una sola factura"
+                                                AutomationProperties.Name="Liquidar cuenta">
+                                            <iconPacks:PackIconBoxIcons Kind="RegularReceipt" Width="14" Height="14" />
+                                        </Button>
+
+                                        <!-- Pago a cuenta -->
                                         <Button Command="{Binding DataContext.CobrarCuentaCorrienteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                 CommandParameter="{Binding}"
                                                 Style="{StaticResource RowActionButtonStyle}"
-                                                ToolTip="Registrar cobranza de cuenta corriente (F4)"
-                                                AutomationProperties.Name="Cobrar cuenta corriente">
+                                                ToolTip="Registrar un pago a cuenta (F4)"
+                                                AutomationProperties.Name="Registrar pago a cuenta">
                                             <iconPacks:PackIconBoxIcons Kind="RegularDollarCircle" Width="14" Height="16" />
                                         </Button>
 

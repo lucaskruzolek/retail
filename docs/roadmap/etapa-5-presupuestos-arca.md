@@ -112,6 +112,12 @@
 * **Persistencia:** migración `AgregarDescuentos` (columnas y `CHECK`, con *backfill*).
 * **Estado:** F1 a F6 escritas (2026-12-22); las pruebas de la App y las capturas quedan pendientes de la CI de Windows.
 
+### Módulo 5.10: Liquidación de Cuenta Corriente y Factura Única
+**Plan de diseño detallado:** [`etapa-5-modulo-5.10-liquidacion-cuenta-corriente.md`](etapa-5-modulo-5.10-liquidacion-cuenta-corriente.md) (decisiones LQ-01 a LQ-20, fases L0 a L7) | **Requisitos:** RF-39, RF-20, RF-31, RF-32
+
+* **Objetivo:** cobrar juntas las ventas de cuenta corriente que abona un cliente y emitir una sola factura, eligiendo entre mantener los precios originales o actualizarlos a los de hoy.
+* **Estado:** 🟢 L0 a L7 implementadas (2026-12-29); falta la prueba manual con datos reales.
+
 ---
 
 ## Prevención de Sobreescritura y Criterio de Aceptación

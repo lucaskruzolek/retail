@@ -4,7 +4,7 @@
                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                    xmlns:components="clr-namespace:Retail.App.Views.Components"
                    xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
-                   Title="Cobranza de Cuenta Corriente"
+                   Title="Registrar pago a cuenta"
                    Width="520"
                    Height="644"
                    MinWidth="480"
@@ -29,7 +29,7 @@
         </Grid.RowDefinitions>
 
         <!-- Barra de título: título y botones de ventana en la misma banda -->
-        <components:EncabezadoDialogo Titulo="Cobranza de Cuenta Corriente" />
+        <components:EncabezadoDialogo Titulo="Registrar pago a cuenta" />
 
         <!-- Contenido Central con Scroll -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="12,0,12,12">
@@ -123,7 +123,7 @@
                 <!-- Tarjeta 2: Detalle del Cobro -->
                 <Border Style="{StaticResource DialogSectionStyle}">
                     <StackPanel>
-                        <TextBlock Text="Liquidación del pago" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
+                        <TextBlock Text="Pago" Style="{StaticResource CardHeaderTextStyle}" Margin="{StaticResource StackMd}" />
 
                         <!-- Medio de Pago -->
                         <TextBlock Text="Medio de Pago *"
@@ -250,7 +250,7 @@
                         IsDefault="True">
                     <StackPanel Orientation="Horizontal">
                         <iconPacks:PackIconBoxIcons Kind="RegularCheck" Width="14" Height="14" Margin="{StaticResource InlineSm}" VerticalAlignment="Center" />
-                        <TextBlock Text="Registrar Cobranza" VerticalAlignment="Center" />
+                        <TextBlock Text="Registrar pago" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
             </Grid>

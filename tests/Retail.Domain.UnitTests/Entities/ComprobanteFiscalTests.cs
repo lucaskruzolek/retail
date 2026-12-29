@@ -50,6 +50,17 @@ public class ComprobanteFiscalTests
     // ───────────────────── Crear ─────────────────────
 
     [Fact]
+    public void CrearParaLiquidacion_ConDatosValidos_PerteneceALaLiquidacionYNoAUnaVenta()
+    {
+        var comprobante = ComprobanteFiscal.CrearParaLiquidacion(
+            9, TipoComprobanteFiscalEnum.FacturaB, 3, ReceptorFiscal.ConsumidorFinalAnonimo(), 1000m);
+
+        comprobante.IdLiquidacion.Should().Be(9);
+        comprobante.IdVenta.Should().BeNull();
+        comprobante.Estado.Should().Be(EstadoComprobanteFiscalEnum.PendienteDeEmision);
+    }
+
+    [Fact]
     public void Crear_ConDatosValidos_QuedaPendienteDeEmisionSinNumero()
     {
         var receptor = ReceptorFiscal.ConsumidorFinalAnonimo();

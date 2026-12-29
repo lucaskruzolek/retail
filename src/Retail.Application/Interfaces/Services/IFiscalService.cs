@@ -54,6 +54,24 @@ public interface IFiscalService
     /// <exception cref="Domain.Exceptions.DomainException">La venta no tiene una factura autorizada o faltan los datos del emisor.</exception>
     Task<FacturaPdfDto> ObtenerFacturaPdfAsync(int idActor, int idVenta, CancellationToken cancellationToken = default);
 
+    /// <summary>Igual que <see cref="EmitirAsync"/>, para la factura única de una liquidación (RF-39).</summary>
+    Task<ComprobanteFiscalDto?> EmitirPorLiquidacionAsync(int idLiquidacion, CancellationToken cancellationToken = default);
+
+    /// <summary>Igual que <see cref="ObtenerPorVentaAsync"/>, para una liquidación.</summary>
+    Task<ComprobanteFiscalDto?> ObtenerPorLiquidacionAsync(int idLiquidacion, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Factura una liquidación que se cobró sin comprobante. El receptor es siempre el cliente de la cuenta (LQ-19). Si ARCA
+    /// falla no lanza: el comprobante pasa a la Consola Fiscal. Puede hacerlo cualquier usuario activo.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.DomainException">
+    /// La facturación no está activa, la liquidación no tiene ventas para facturar o ya tiene comprobante.
+    /// </exception>
+    Task<ComprobanteFiscalDto> FacturarLiquidacionAsync(int idActor, int idLiquidacion, CancellationToken cancellationToken = default);
+
+    /// <summary>Igual que <see cref="ObtenerFacturaPdfAsync"/>, para la factura única de una liquidación.</summary>
+    Task<FacturaPdfDto> ObtenerFacturaPdfDeLiquidacionAsync(int idActor, int idLiquidacion, CancellationToken cancellationToken = default);
+
     Task<ComprobantesFiscalesPaginadosDto> ListarNoAutorizadosAsync(
         ConsultaComprobantesFiscalesDto consulta,
         CancellationToken cancellationToken = default);

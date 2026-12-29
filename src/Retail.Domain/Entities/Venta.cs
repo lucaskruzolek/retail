@@ -64,6 +64,12 @@ public class Venta : BaseEntity, IAggregateRoot
 
     public decimal Total { get; private set; }
 
+    /// <summary>
+    /// Instante UTC en que se canceló la parte de cuenta corriente, o <c>null</c> si sigue pendiente o no la hubo
+    /// (RF-39). Es el único dato de la venta que cambia después del cobro.
+    /// </summary>
+    public DateTime? CuentaCorrienteCanceladaEn { get; private set; }
+
     public IReadOnlyCollection<DetalleVenta> Detalles => _detalles.AsReadOnly();
 
     public IReadOnlyCollection<PagoVenta> Pagos => _pagos.AsReadOnly();
@@ -221,6 +227,17 @@ public class Venta : BaseEntity, IAggregateRoot
         {
             throw new DomainException($"Los pagos imputados ({totalPagado:C}) superan el total de la venta ({Total:C}).");
         }
+    }
+
+    /// <summary>Marca cancelada la parte de cuenta corriente. Una venta se cancela una sola vez (LQ-03).</summary>
+    public void CancelarCuentaCorriente(DateTime ahoraUtc)
+    {
+        if (CuentaCorrienteCanceladaEn is not null)
+        {
+            throw new DomainException($"La venta N.º {Id} ya está cancelada.");
+        }
+
+        CuentaCorrienteCanceladaEn = ahoraUtc;
     }
 
     private void RecalcularTotales()

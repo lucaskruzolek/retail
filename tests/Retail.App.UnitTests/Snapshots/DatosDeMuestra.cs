@@ -1,12 +1,14 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Retail.App.Services;
+using Retail.App.ViewModels.Clientes;
 using Retail.App.ViewModels.Terminales;
 using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Clasificacion;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Fiscal;
+using Retail.Application.DTOs.Liquidaciones;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Proveedores;
@@ -245,6 +247,96 @@ internal static class DatosDeMuestra
     /// Comprobantes de la Consola Fiscal: un incierto (con número, no se sabe si ARCA lo autorizó), un pendiente de emisión
     /// (sin número), un rechazado con un motivo largo que se recorta y un autorizado que quedó a la vista tras un reintento.
     /// </summary>
+    public static CuentaPendienteDto CuentaPendiente()
+    {
+        return new CuentaPendienteDto
+        {
+            IdCliente = 10,
+            ClienteNombre = "Escuela N.º 12 Domingo F. Sarmiento",
+            Saldo = 41500m,
+            ACuenta = 2000m,
+            PuedeFacturar = true,
+            SugerirFacturar = true,
+            Ventas =
+            [
+                Pendiente(1042, 3, 6000m, 7000m, ("Cuaderno tapa dura 84 hojas rayado", 2, 3000m, 3500m)),
+                Pendiente(1077, 15, 33500m, 34900m, ("Mochila escolar reforzada", 1, 28000m, 29400m), ("Lapicera azul trazo fino", 10, 550m, null)),
+                Pendiente(1090, 20, 4000m, 4000m, ("Resma A4 75 g", 1, 4000m, 5200m)) with { SoloCobro = true, TieneComprobante = true }
+            ]
+        };
+    }
+
+    private static VentaPendienteDto Pendiente(
+        int idVenta, int dia, decimal original, decimal hoy, params (string Descripcion, int Cantidad, decimal Precio, decimal? Hoy)[] articulos)
+    {
+        return new VentaPendienteDto
+        {
+            IdVenta = idVenta,
+            FechaHora = new DateTime(2026, 12, dia, 15, 0, 0, DateTimeKind.Utc),
+            ImporteOriginal = original,
+            ImporteActualizado = hoy,
+            SoloCobro = false,
+            TieneComprobante = false,
+            Articulos = articulos
+                .Select(a => new ArticuloPendienteDto { Descripcion = a.Descripcion, Cantidad = a.Cantidad, PrecioOriginal = a.Precio, PrecioDeHoy = a.Hoy })
+                .ToList()
+        };
+    }
+
+    public static IReadOnlyList<LiquidacionFilaDto> LiquidacionesAnteriores()
+    {
+        return
+        [
+            Liquidacion(18, 11, ModoPrecioLiquidacionEnum.Actualizado, 58200m, null, null),
+            Liquidacion(12, 10, ModoPrecioLiquidacionEnum.Original, 24750m, EstadoComprobanteFiscalEnum.PendienteDeEmision, null),
+            Liquidacion(7, 9, ModoPrecioLiquidacionEnum.Actualizado, 131900m, EstadoComprobanteFiscalEnum.Autorizado, "00003-00000214")
+        ];
+    }
+
+    private static LiquidacionFilaDto Liquidacion(
+        int id, int mes, ModoPrecioLiquidacionEnum modo, decimal total, EstadoComprobanteFiscalEnum? estado, string? numero)
+    {
+        return new LiquidacionFilaDto
+        {
+            IdLiquidacion = id,
+            FechaHora = new DateTime(2026, mes, 28, 21, 15, 0, DateTimeKind.Utc),
+            CantidadVentas = 4,
+            ModoPrecio = modo,
+            Total = total,
+            TotalFacturable = total,
+            EstadoComprobante = estado,
+            NumeroComprobante = numero
+        };
+    }
+
+    /// <summary>Diálogo de liquidación con datos de muestra. Los carga al abrirse.</summary>
+    public static LiquidarCuentaViewModel ViewModelLiquidarCuenta()
+    {
+        var liquidaciones = Substitute.For<ILiquidacionService>();
+        liquidaciones.ObtenerPendientesAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(CuentaPendiente());
+        liquidaciones.ListarAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(LiquidacionesAnteriores());
+
+        return new LiquidarCuentaViewModel(
+            liquidaciones,
+            Substitute.For<IFiscalService>(),
+            Substitute.For<ICajaService>(),
+            Substitute.For<IExportadorFacturaPdf>(),
+            Substitute.For<IVentaDialogService>(),
+            Substitute.For<ICurrentUserSession>(),
+            NullLogger<LiquidarCuentaViewModel>.Instance,
+            new ClienteDto
+            {
+                IdCliente = 10,
+                RazonSocialONombre = "Escuela N.º 12 Domingo F. Sarmiento",
+                TipoDocumento = TipoDocumentoEnum.Cuit,
+                NumeroDocumento = "30711223344",
+                CondicionIva = CondicionIvaEnum.Exento,
+                TieneCuentaCorriente = true,
+                LimiteCredito = 150000m,
+                SaldoCuentaCorriente = 41500m
+            });
+    }
+
     public static IReadOnlyList<ComprobanteFiscalDto> ComprobantesNoAutorizados()
     {
         return

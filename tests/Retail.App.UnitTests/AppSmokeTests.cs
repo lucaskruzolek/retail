@@ -368,6 +368,40 @@ public class AppSmokeTests
     }
 
     [Fact]
+    public void LiquidarCuentaDialog_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
+    {
+        // Arrange
+        Exception? xamlException = null;
+        Retail.App.Views.Dialogs.LiquidarCuentaDialog? dialog = null;
+
+        WpfTestHelper.Run(() =>
+        {
+            var viewModel = Snapshots.DatosDeMuestra.ViewModelLiquidarCuenta();
+
+            try
+            {
+                dialog = new Retail.App.Views.Dialogs.LiquidarCuentaDialog(viewModel);
+                foreach (var venta in Snapshots.DatosDeMuestra.CuentaPendiente().Ventas)
+                {
+                    viewModel.Ventas.Add(new Retail.App.ViewModels.Clientes.VentaPendienteFila(venta) { Desplegada = true });
+                }
+
+                dialog.Measure(new System.Windows.Size(760, 704));
+                dialog.Arrange(new System.Windows.Rect(0, 0, 760, 704));
+                dialog.UpdateLayout();
+            }
+            catch (Exception ex)
+            {
+                xamlException = ex;
+            }
+        });
+
+        // Assert
+        xamlException.Should().BeNull("el XAML de LiquidarCuentaDialog debe resolver todos sus recursos");
+        dialog.Should().NotBeNull();
+    }
+
+    [Fact]
     public void UsuariosView_InstanciacionEnHiloSTA_DebeCargarXAMLSinExcepciones()
     {
         // Arrange
@@ -3217,6 +3251,7 @@ public class AppSmokeTests
             var viewModel = new Retail.App.ViewModels.Fiscal.ConsolaFiscalViewModel(
                 Substitute.For<IFiscalService>(),
                 Substitute.For<IVentaService>(),
+                Substitute.For<ILiquidacionService>(),
                 Substitute.For<IConfiguracionComercialService>(),
                 sesion,
                 Substitute.For<ILogger<Retail.App.ViewModels.Fiscal.ConsolaFiscalViewModel>>());

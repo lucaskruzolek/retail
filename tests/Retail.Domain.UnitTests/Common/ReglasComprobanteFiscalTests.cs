@@ -169,7 +169,6 @@ public class ReglasComprobanteFiscalTests
     [InlineData(MedioPagoEnum.TransferenciaQr)]
     [InlineData(MedioPagoEnum.TarjetaDebito)]
     [InlineData(MedioPagoEnum.TarjetaCredito)]
-    [InlineData(MedioPagoEnum.CuentaCorriente)]
     public void SugerirFacturacion_SiempreFacturar_SugiereFacturarConCualquierMedio(MedioPagoEnum medio)
     {
         ReglasComprobanteFiscal.SugerirFacturacion(
@@ -177,6 +176,16 @@ public class ReglasComprobanteFiscalTests
                 [medio],
                 CondicionIvaEnum.ConsumidorFinal)
             .Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(PoliticaFacturacionEnum.SiempreFacturar, CondicionIvaEnum.ConsumidorFinal)]
+    [InlineData(PoliticaFacturacionEnum.SegunMedioDePago, CondicionIvaEnum.ResponsableInscripto)]
+    public void SugerirFacturacion_TodoEnCuentaCorriente_NoSugiereFacturarPorqueSeFacturaAlLiquidar(
+        PoliticaFacturacionEnum politica,
+        CondicionIvaEnum condicion)
+    {
+        ReglasComprobanteFiscal.SugerirFacturacion(politica, [MedioPagoEnum.CuentaCorriente], condicion).Should().BeFalse();
     }
 
     [Fact]
@@ -194,7 +203,7 @@ public class ReglasComprobanteFiscalTests
     [InlineData(new[] { MedioPagoEnum.TarjetaCredito }, true)]
     [InlineData(new[] { MedioPagoEnum.Efectivo, MedioPagoEnum.TarjetaDebito }, true)]
     [InlineData(new[] { MedioPagoEnum.TransferenciaQr, MedioPagoEnum.TarjetaCredito }, true)]
-    [InlineData(new[] { MedioPagoEnum.CuentaCorriente }, true)]
+    [InlineData(new[] { MedioPagoEnum.CuentaCorriente }, false)]
     [InlineData(new[] { MedioPagoEnum.Efectivo, MedioPagoEnum.CuentaCorriente }, true)]
     public void SugerirFacturacion_SegunMedioDePago_SugiereSoloSiAlgunPagoNoEsEfectivoNiTransferencia(
         MedioPagoEnum[] medios,

@@ -32,7 +32,9 @@ public partial class ComprobanteFiscalFila : ObservableObject
 
     public int IdComprobante => Comprobante.IdComprobante;
 
-    public int IdVenta => Comprobante.IdVenta;
+    public int? IdVenta => Comprobante.IdVenta;
+
+    public int? IdLiquidacion => Comprobante.IdLiquidacion;
 
     public EstadoComprobanteFiscalEnum Estado => Comprobante.Estado;
 
@@ -63,7 +65,18 @@ public partial class ComprobanteFiscalFila : ObservableObject
         _ => string.Empty
     };
 
-    public string VentaTexto => IdVenta.ToString(CulturaArgentina);
+    /// <summary>Número de la venta, o de la liquidación de cuenta corriente con el prefijo «Liq.».</summary>
+    public string VentaTexto => IdLiquidacion is int idLiquidacion
+        ? $"Liq. {idLiquidacion.ToString(CulturaArgentina)}"
+        : IdVenta?.ToString(CulturaArgentina) ?? string.Empty;
+
+    /// <summary>Origen del comprobante, para los avisos.</summary>
+    public string OrigenTexto => IdLiquidacion is int liquidacion ? $"liquidación {liquidacion}" : $"venta {IdVenta}";
+
+    /// <summary>Descripción de la acción que lleva al origen del comprobante.</summary>
+    public string VerOrigenTexto => IdLiquidacion is null
+        ? "Ver la venta de este comprobante"
+        : "Ver el cliente de esta liquidación";
 
     public string FechaTexto
     {

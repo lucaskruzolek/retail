@@ -88,7 +88,17 @@ public class ReporteQueryService : IReporteQueryService
             .Where(i => i.EsServicio)
             .SumAsync(i => (decimal?)i.IngresoNeto, cancellationToken) ?? 0m;
 
-        return new ResumenVentasFila(totales?.Cantidad ?? 0, totales?.Total ?? 0m, totales?.Descuentos ?? 0m, costo, ingresoServicios);
+        // Lo que se cobró de más o de menos por actualizar los precios al liquidar cuentas corrientes (RF-39). Va por la
+        // fecha de la liquidación y sin repartir por artículo.
+        DateTime desde = rango.DesdeUtc;
+        DateTime hasta = rango.HastaExclusivoUtc;
+        decimal ajustes = await _context.LiquidacionesCuentaCorriente
+            .AsNoTracking()
+            .Where(l => l.FechaHora >= desde && l.FechaHora < hasta)
+            .SumAsync(l => (decimal?)(l.Total - l.TotalOriginal), cancellationToken) ?? 0m;
+
+        return new ResumenVentasFila(
+            totales?.Cantidad ?? 0, totales?.Total ?? 0m, totales?.Descuentos ?? 0m, costo, ingresoServicios, ajustes);
     }
 
     public async Task<IReadOnlyList<VentasPeriodoFila>> ObtenerVentasPorPeriodoAsync(

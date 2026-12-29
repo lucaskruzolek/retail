@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Retail.App.ViewModels.Clientes;
 using Retail.App.Views.Dialogs;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Liquidaciones;
 using Retail.Application.Interfaces.Services;
 
 namespace Retail.App.Services;
@@ -146,5 +147,26 @@ public class ClienteDialogService : IClienteDialogService
 
         var result = dialog.ShowDialog();
         return Task.FromResult(result == true ? vm.Resultado : null);
+    }
+
+    public LiquidacionDto? MostrarLiquidarCuenta(ClienteDto cliente)
+    {
+        ArgumentNullException.ThrowIfNull(cliente);
+
+        if (_serviceProvider == null)
+        {
+            throw new InvalidOperationException("No se ha configurado el proveedor de servicios en ClienteDialogService.");
+        }
+
+        // Scope propio: el diálogo no comparte el DbContext con la página de Clientes, que sigue viva detrás.
+        using var scope = _serviceProvider.CreateScope();
+        var vm = ActivatorUtilities.CreateInstance<LiquidarCuentaViewModel>(scope.ServiceProvider, cliente);
+        var dialog = new LiquidarCuentaDialog(vm);
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner)
+        {
+            dialog.Owner = owner;
+        }
+
+        return dialog.ShowDialog() == true ? vm.Resultado : null;
     }
 }

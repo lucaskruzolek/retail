@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Retail.Application.DTOs.Fiscal;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Infrastructure;
@@ -43,6 +44,7 @@ public class FiscalService : IFiscalService
 
     private readonly IRepository<ComprobanteFiscal> _comprobantes;
     private readonly IRepository<Venta> _ventas;
+    private readonly IRepository<LiquidacionCuentaCorriente> _liquidaciones;
     private readonly IRepository<Articulo> _articulos;
     private readonly IRepository<Cliente> _clientes;
     private readonly IRepository<ConfiguracionComercial> _configuraciones;
@@ -52,6 +54,7 @@ public class FiscalService : IFiscalService
     private readonly ITurnoQueryService _turnos;
     private readonly ITerminalLocal _terminalLocal;
     private readonly IArcaClient _arca;
+    private readonly IBloqueoCuentaCorriente _bloqueo;
     private readonly IUnitOfWork _unitOfWork;
     private readonly PresupuestoEmisionFiscal _presupuestoEmision;
     private readonly TimeProvider _reloj;
@@ -59,6 +62,7 @@ public class FiscalService : IFiscalService
     public FiscalService(
         IRepository<ComprobanteFiscal> comprobantes,
         IRepository<Venta> ventas,
+        IRepository<LiquidacionCuentaCorriente> liquidaciones,
         IRepository<Articulo> articulos,
         IRepository<Cliente> clientes,
         IRepository<ConfiguracionComercial> configuraciones,
@@ -68,12 +72,14 @@ public class FiscalService : IFiscalService
         ITurnoQueryService turnos,
         ITerminalLocal terminalLocal,
         IArcaClient arca,
+        IBloqueoCuentaCorriente bloqueo,
         IUnitOfWork unitOfWork,
         PresupuestoEmisionFiscal presupuestoEmision,
         TimeProvider reloj)
     {
         _comprobantes = comprobantes ?? throw new ArgumentNullException(nameof(comprobantes));
         _ventas = ventas ?? throw new ArgumentNullException(nameof(ventas));
+        _liquidaciones = liquidaciones ?? throw new ArgumentNullException(nameof(liquidaciones));
         _articulos = articulos ?? throw new ArgumentNullException(nameof(articulos));
         _clientes = clientes ?? throw new ArgumentNullException(nameof(clientes));
         _configuraciones = configuraciones ?? throw new ArgumentNullException(nameof(configuraciones));
@@ -83,6 +89,7 @@ public class FiscalService : IFiscalService
         _turnos = turnos ?? throw new ArgumentNullException(nameof(turnos));
         _terminalLocal = terminalLocal ?? throw new ArgumentNullException(nameof(terminalLocal));
         _arca = arca ?? throw new ArgumentNullException(nameof(arca));
+        _bloqueo = bloqueo ?? throw new ArgumentNullException(nameof(bloqueo));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _presupuestoEmision = presupuestoEmision ?? throw new ArgumentNullException(nameof(presupuestoEmision));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
@@ -101,11 +108,33 @@ public class FiscalService : IFiscalService
         NoExiste = 3
     }
 
-    public async Task<ComprobanteFiscalDto?> EmitirAsync(int idVenta, CancellationToken cancellationToken = default)
+    public Task<ComprobanteFiscalDto?> EmitirAsync(int idVenta, CancellationToken cancellationToken = default)
+    {
+        return EmitirAsync(c => c.IdVenta == idVenta, cancellationToken);
+    }
+
+    public Task<ComprobanteFiscalDto?> EmitirPorLiquidacionAsync(int idLiquidacion, CancellationToken cancellationToken = default)
+    {
+        return EmitirAsync(c => c.IdLiquidacion == idLiquidacion, cancellationToken);
+    }
+
+    public Task<ComprobanteFiscalDto?> ObtenerPorVentaAsync(int idVenta, CancellationToken cancellationToken = default)
+    {
+        return ObtenerAsync(c => c.IdVenta == idVenta, cancellationToken);
+    }
+
+    public Task<ComprobanteFiscalDto?> ObtenerPorLiquidacionAsync(int idLiquidacion, CancellationToken cancellationToken = default)
+    {
+        return ObtenerAsync(c => c.IdLiquidacion == idLiquidacion, cancellationToken);
+    }
+
+    private async Task<ComprobanteFiscalDto?> EmitirAsync(
+        Expression<Func<ComprobanteFiscal, bool>> criterio,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var existentes = await _comprobantes.FindAsync(c => c.IdVenta == idVenta, cancellationToken);
+            var existentes = await _comprobantes.FindAsync(criterio, cancellationToken);
             if (existentes.Count == 0)
             {
                 return null;
@@ -126,11 +155,13 @@ public class FiscalService : IFiscalService
         }
     }
 
-    public async Task<ComprobanteFiscalDto?> ObtenerPorVentaAsync(int idVenta, CancellationToken cancellationToken = default)
+    private async Task<ComprobanteFiscalDto?> ObtenerAsync(
+        Expression<Func<ComprobanteFiscal, bool>> criterio,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var existentes = await _comprobantes.FindAsync(c => c.IdVenta == idVenta, cancellationToken);
+            var existentes = await _comprobantes.FindAsync(criterio, cancellationToken);
             return existentes.Count == 0 ? null : Mapear(existentes[0]);
         }
         finally
@@ -153,16 +184,26 @@ public class FiscalService : IFiscalService
                 ?? throw new DomainException($"No se encontró la venta {idVenta}.");
             await ExigirAlcanceDelActorAsync(actor, venta, "facturar", cancellationToken);
 
-            var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
-            if (configuracion is null || !configuracion.TieneDatosFiscales)
-            {
-                throw new DomainException("La facturación no está activa: cargue el CUIT del comercio en Ajustes.");
-            }
+            var configuracion = await ExigirFacturacionActivaAsync(cancellationToken);
 
             // FE-30: sin operación onerosa no hay nada que documentar.
             if (venta.Total <= 0m)
             {
                 throw new DomainException($"La venta N.º {idVenta} no tiene importe: no se factura.");
+            }
+
+            // Una venta de cuenta corriente puede estar liquidándose en otra terminal: el bloqueo evita que termine en dos
+            // facturas (LQ-18).
+            await using var bloqueo = venta is { IdCliente: int idClienteDeLaCuenta, TotalCuentaCorriente: > 0m }
+                ? await _bloqueo.AdquirirAsync(idClienteDeLaCuenta, cancellationToken)
+                : null;
+
+            var liquidaciones = await _liquidaciones.FindAsync(
+                l => l.Ventas.Any(v => v.IdVenta == idVenta && !v.SoloCobro), cancellationToken);
+            if (liquidaciones.Count > 0)
+            {
+                throw new DomainException(
+                    $"La venta N.º {idVenta} se cobró en la liquidación N.º {liquidaciones[0].Id}: se factura con ella, desde Clientes.");
             }
 
             // La consulta previa da el mensaje claro del caso normal; el índice único de IdVenta es la garantía final
@@ -208,8 +249,71 @@ public class FiscalService : IFiscalService
         // VF-07: mismo camino y mismo presupuesto de tiempo que el cobro. Si ARCA falla, el comprobante queda
         // pendiente o incierto para la Consola Fiscal y acá se devuelve su estado actual.
         return await EmisionFiscalAcotada.EmitirSinFallarAsync(
-            this,
-            idVenta,
+            token => EmitirAsync(idVenta, token),
+            token => ObtenerPorVentaAsync(idVenta, token),
+            creado,
+            _presupuestoEmision,
+            _reloj,
+            cancellationToken);
+    }
+
+    public async Task<ComprobanteFiscalDto> FacturarLiquidacionAsync(
+        int idActor,
+        int idLiquidacion,
+        CancellationToken cancellationToken = default)
+    {
+        ComprobanteFiscalDto creado;
+        try
+        {
+            await AutorizacionGerente.ExigirActivoAsync(_usuarios, idActor, cancellationToken);
+            var liquidacion = await _liquidaciones.GetByIdAsync(idLiquidacion, cancellationToken)
+                ?? throw LiquidacionInexistente(idLiquidacion);
+            var configuracion = await ExigirFacturacionActivaAsync(cancellationToken);
+
+            if (liquidacion.TotalFacturable <= 0m)
+            {
+                throw new DomainException($"La liquidación N.º {idLiquidacion} no tiene ventas para facturar.");
+            }
+
+            if ((await _comprobantes.FindAsync(c => c.IdLiquidacion == idLiquidacion, cancellationToken)).Count > 0)
+            {
+                throw LiquidacionYaFacturada(idLiquidacion);
+            }
+
+            var cliente = await _clientes.GetByIdAsync(liquidacion.IdCliente, includeDeleted: true, cancellationToken)
+                ?? throw new DomainException($"No se encontró el cliente {liquidacion.IdCliente} de la liquidación.");
+            ReglasComprobanteFiscal.ExigirIdentificacionDelReceptor(
+                configuracion.CondicionFiscalEmisor,
+                liquidacion.TotalFacturable,
+                configuracion.TopeConsumidorFinalAnonimo,
+                cliente);
+
+            var receptor = ReceptorFiscal.Desde(cliente);
+            var tipo = ReglasComprobanteFiscal.DeterminarTipo(configuracion.CondicionFiscalEmisor, receptor.CondicionIva);
+            int puntoVenta = await ObtenerPuntoVentaDeLaTerminalLocalAsync(cancellationToken);
+            var comprobante = ComprobanteFiscal.CrearParaLiquidacion(
+                idLiquidacion, tipo, puntoVenta, receptor, liquidacion.TotalFacturable);
+            await _comprobantes.AddAsync(comprobante, cancellationToken);
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (RestriccionDeUnicidadException)
+            {
+                throw LiquidacionYaFacturada(idLiquidacion);
+            }
+
+            creado = Mapear(comprobante);
+        }
+        finally
+        {
+            _unitOfWork.DescartarCambios();
+        }
+
+        return await EmisionFiscalAcotada.EmitirSinFallarAsync(
+            token => EmitirPorLiquidacionAsync(idLiquidacion, token),
+            token => ObtenerPorLiquidacionAsync(idLiquidacion, token),
             creado,
             _presupuestoEmision,
             _reloj,
@@ -234,77 +338,106 @@ public class FiscalService : IFiscalService
                 throw new DomainException($"La venta N.º {idVenta} no tiene una factura autorizada para descargar.");
             }
 
-            var comprobante = comprobantes[0];
-            var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
-            if (configuracion is null || !configuracion.TieneDatosFiscales || !configuracion.TieneDatosEmisorCompletos)
-            {
-                throw new DomainException("Complete los datos del emisor en Ajustes para descargar la factura.");
-            }
-
-            var emisor = new EmisorFacturaDto
-            {
-                RazonSocial = configuracion.RazonSocialEmisor!,
-                DomicilioComercial = configuracion.DomicilioComercialEmisor!,
-                Cuit = configuracion.CuitEmisor!,
-                CondicionFiscal = configuracion.CondicionFiscalEmisor,
-                IngresosBrutos = configuracion.IngresosBrutosEmisor!,
-                InicioActividades = configuracion.InicioActividadesEmisor!.Value
-            };
-
-            var receptor = await ArmarReceptorFacturaAsync(comprobante.Receptor, cancellationToken);
-            var comprobanteDto = Mapear(comprobante);
-
-            // Los artículos dados de baja también cuentan: la venta ya los incluyó.
-            var idsArticulos = venta.Detalles.Select(d => d.IdArticulo).Distinct().ToList();
-            var articulos = (await _articulos.FindAsync(a => idsArticulos.Contains(a.Id), includeDeleted: true, cancellationToken))
-                .ToDictionary(a => a.Id);
-
-            // En la Factura C no se discrimina IVA: los renglones llevan solo el precio final.
-            bool discriminaIva = comprobante.TipoComprobante != TipoComprobanteFiscalEnum.FacturaC;
-            var renglones = venta.Detalles
-                .Select(d => ArmarRenglonFactura(d, articulos.GetValueOrDefault(d.IdArticulo), discriminaIva))
-                .ToList();
-
-            var desglose = DesgloseIva.Calcular(
-                venta.Detalles.Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem)).ToList(),
-                venta.Descuento,
-                comprobante.TipoComprobante);
-
-            return new FacturaPdfDto
-            {
-                Emisor = emisor,
-                Comprobante = comprobanteDto,
-                Receptor = receptor,
-                CondicionVenta = venta.TotalCuentaCorriente > 0m
-                    ? CondicionVentaFacturaEnum.CuentaCorriente
-                    : CondicionVentaFacturaEnum.Contado,
-                Renglones = renglones,
-                Subtotal = venta.Subtotal,
-                Descuento = venta.Descuento,
-                Total = venta.Total,
-                ImporteNetoGravado = desglose.ImporteNetoGravado,
-                ImporteExento = desglose.ImporteExento,
-                ImporteIva = desglose.ImporteIva,
-                Alicuotas = desglose.Alicuotas
-                    .Select(a => new AlicuotaFacturaDto
-                    {
-                        AlicuotaPorcentaje = ReglasComprobanteFiscal.PorcentajeIva(a.Tratamiento) * 100m,
-                        ImporteNetoGravado = a.BaseImponible,
-                        ImporteIva = a.Importe
-                    })
-                    .ToList(),
-                DatosQr = ArmarDatosFiscalesTicket(
-                    comprobanteDto,
-                    comprobante.Receptor,
-                    configuracion.CuitEmisor!,
-                    configuracion.CondicionFiscalEmisor,
-                    venta)
-            };
+            return await ArmarFacturaPdfAsync(comprobantes[0], DocumentoFacturable.Desde(venta), cancellationToken);
         }
         finally
         {
             _unitOfWork.DescartarCambios();
         }
+    }
+
+    public async Task<FacturaPdfDto> ObtenerFacturaPdfDeLiquidacionAsync(
+        int idActor,
+        int idLiquidacion,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await AutorizacionGerente.ExigirActivoAsync(_usuarios, idActor, cancellationToken);
+            var liquidacion = await _liquidaciones.GetByIdWithIncludesAsync(idLiquidacion, cancellationToken, l => l.Renglones)
+                ?? throw LiquidacionInexistente(idLiquidacion);
+
+            var comprobantes = await _comprobantes.FindAsync(c => c.IdLiquidacion == idLiquidacion, cancellationToken);
+            if (comprobantes.Count == 0 || !comprobantes[0].EstaAutorizado)
+            {
+                throw new DomainException($"La liquidación N.º {idLiquidacion} no tiene una factura autorizada para descargar.");
+            }
+
+            return await ArmarFacturaPdfAsync(comprobantes[0], DocumentoFacturable.Desde(liquidacion), cancellationToken);
+        }
+        finally
+        {
+            _unitOfWork.DescartarCambios();
+        }
+    }
+
+    private async Task<FacturaPdfDto> ArmarFacturaPdfAsync(
+        ComprobanteFiscal comprobante,
+        DocumentoFacturable documento,
+        CancellationToken cancellationToken)
+    {
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        if (configuracion is null || !configuracion.TieneDatosFiscales || !configuracion.TieneDatosEmisorCompletos)
+        {
+            throw new DomainException("Complete los datos del emisor en Ajustes para descargar la factura.");
+        }
+
+        var emisor = new EmisorFacturaDto
+        {
+            RazonSocial = configuracion.RazonSocialEmisor!,
+            DomicilioComercial = configuracion.DomicilioComercialEmisor!,
+            Cuit = configuracion.CuitEmisor!,
+            CondicionFiscal = configuracion.CondicionFiscalEmisor,
+            IngresosBrutos = configuracion.IngresosBrutosEmisor!,
+            InicioActividades = configuracion.InicioActividadesEmisor!.Value
+        };
+
+        var receptor = await ArmarReceptorFacturaAsync(comprobante.Receptor, cancellationToken);
+        var comprobanteDto = Mapear(comprobante);
+
+        // Los artículos dados de baja también cuentan: la venta ya los incluyó.
+        var idsArticulos = documento.Renglones.Select(d => d.IdArticulo).Distinct().ToList();
+        var articulos = (await _articulos.FindAsync(a => idsArticulos.Contains(a.Id), includeDeleted: true, cancellationToken))
+            .ToDictionary(a => a.Id);
+
+        // En la Factura C no se discrimina IVA: los renglones llevan solo el precio final.
+        bool discriminaIva = comprobante.TipoComprobante != TipoComprobanteFiscalEnum.FacturaC;
+        var renglones = documento.Renglones
+            .Select(d => ArmarRenglonFactura(d, articulos.GetValueOrDefault(d.IdArticulo), discriminaIva))
+            .ToList();
+
+        var desglose = documento.CalcularDesglose(comprobante.TipoComprobante);
+
+        return new FacturaPdfDto
+        {
+            Emisor = emisor,
+            Comprobante = comprobanteDto,
+            Receptor = receptor,
+            CondicionVenta = documento.EsCuentaCorriente
+                ? CondicionVentaFacturaEnum.CuentaCorriente
+                : CondicionVentaFacturaEnum.Contado,
+            Renglones = renglones,
+            Subtotal = documento.Subtotal,
+            Descuento = documento.Descuento,
+            Total = documento.Total,
+            ImporteNetoGravado = desglose.ImporteNetoGravado,
+            ImporteExento = desglose.ImporteExento,
+            ImporteIva = desglose.ImporteIva,
+            Alicuotas = desglose.Alicuotas
+                .Select(a => new AlicuotaFacturaDto
+                {
+                    AlicuotaPorcentaje = ReglasComprobanteFiscal.PorcentajeIva(a.Tratamiento) * 100m,
+                    ImporteNetoGravado = a.BaseImponible,
+                    ImporteIva = a.Importe
+                })
+                .ToList(),
+            DatosQr = ArmarDatosFiscalesTicket(
+                comprobanteDto,
+                comprobante.Receptor,
+                configuracion.CuitEmisor!,
+                configuracion.CondicionFiscalEmisor,
+                documento)
+        };
     }
 
     public Task<ComprobantesFiscalesPaginadosDto> ListarNoAutorizadosAsync(
@@ -479,6 +612,40 @@ public class FiscalService : IFiscalService
         return terminal.PuntoVenta ?? throw new TerminalSinPuntoVentaException(terminal.Nombre);
     }
 
+    private async Task<ConfiguracionComercial> ExigirFacturacionActivaAsync(CancellationToken cancellationToken)
+    {
+        var configuracion = await _configuraciones.GetByIdAsync(ConfiguracionComercial.IdUnico, cancellationToken);
+        return configuracion is { TieneDatosFiscales: true }
+            ? configuracion
+            : throw new DomainException("La facturación no está activa: cargue el CUIT del comercio en Ajustes.");
+    }
+
+    /// <summary>Lee lo que documenta el comprobante, sea una venta o una liquidación (LQ-17).</summary>
+    private async Task<DocumentoFacturable> ObtenerDocumentoAsync(ComprobanteFiscal comprobante, CancellationToken cancellationToken)
+    {
+        if (comprobante.IdLiquidacion is int idLiquidacion)
+        {
+            return DocumentoFacturable.Desde(
+                await _liquidaciones.GetByIdWithIncludesAsync(idLiquidacion, cancellationToken, l => l.Renglones)
+                    ?? throw LiquidacionInexistente(idLiquidacion));
+        }
+
+        int idVenta = comprobante.IdVenta!.Value;
+        return DocumentoFacturable.Desde(
+            await _ventas.GetByIdWithIncludesAsync(idVenta, cancellationToken, v => v.Detalles)
+                ?? throw new DomainException($"No se encontró la venta {idVenta} del comprobante."));
+    }
+
+    private static DomainException LiquidacionInexistente(int idLiquidacion)
+    {
+        return new DomainException($"No se encontró la liquidación {idLiquidacion}.");
+    }
+
+    private static DomainException LiquidacionYaFacturada(int idLiquidacion)
+    {
+        return new DomainException($"La liquidación N.º {idLiquidacion} ya tiene comprobante fiscal.");
+    }
+
     private static DomainException VentaYaFacturada(int idVenta)
     {
         return new DomainException($"La venta N.º {idVenta} ya tiene comprobante fiscal.");
@@ -511,23 +678,23 @@ public class FiscalService : IFiscalService
         };
     }
 
-    private static RenglonFacturaDto ArmarRenglonFactura(DetalleVenta detalle, Articulo? articulo, bool discriminaIva)
+    private static RenglonFacturaDto ArmarRenglonFactura(DocumentoFacturable.Renglon detalle, Articulo? articulo, bool discriminaIva)
     {
         decimal alicuota = ReglasComprobanteFiscal.PorcentajeIva(detalle.TratamientoIva);
         decimal divisor = discriminaIva ? 1m + alicuota : 1m;
 
         return new RenglonFacturaDto
         {
-            Descripcion = articulo?.Descripcion ?? $"Artículo {detalle.IdArticulo}",
+            Descripcion = detalle.Descripcion ?? articulo?.Descripcion ?? $"Artículo {detalle.IdArticulo}",
             Cantidad = detalle.Cantidad,
             PrecioUnitario = detalle.PrecioUnitario,
-            Bonificacion = detalle.MontoDescuento,
-            BonificacionSinIva = ReglasMonetarias.Redondear(detalle.MontoDescuento / divisor),
+            Bonificacion = detalle.Bonificacion,
+            BonificacionSinIva = ReglasMonetarias.Redondear(detalle.Bonificacion / divisor),
             TratamientoIva = detalle.TratamientoIva,
             AlicuotaPorcentaje = discriminaIva ? alicuota * 100m : 0m,
-            Importe = detalle.SubtotalItem,
+            Importe = detalle.Importe,
             PrecioUnitarioSinIva = ReglasMonetarias.Redondear(detalle.PrecioUnitario / divisor),
-            ImporteSinIva = ReglasMonetarias.Redondear(detalle.SubtotalItem / divisor)
+            ImporteSinIva = ReglasMonetarias.Redondear(detalle.Importe / divisor)
         };
     }
 
@@ -640,11 +807,11 @@ public class FiscalService : IFiscalService
         ConfiguracionComercial configuracion,
         CancellationToken cancellationToken)
     {
-        var venta = await _ventas.GetByIdAsync(comprobante.IdVenta, cancellationToken)
-            ?? throw new DomainException($"No se encontró la venta {comprobante.IdVenta} del comprobante.");
+        var documento = await ObtenerDocumentoAsync(comprobante, cancellationToken);
 
-        Cliente? cliente = venta.IdCliente is int idCliente
-            ? await _clientes.GetByIdAsync(idCliente, includeDeleted: false, cancellationToken)
+        // El receptor de una liquidación es siempre el cliente de la cuenta (LQ-19), aunque esté dado de baja.
+        Cliente? cliente = documento.IdCliente is int idCliente
+            ? await _clientes.GetByIdAsync(idCliente, includeDeleted: comprobante.IdLiquidacion is not null, cancellationToken)
             : null;
 
         var receptor = cliente is null ? ReceptorFiscal.ConsumidorFinalAnonimo() : ReceptorFiscal.Desde(cliente);
@@ -861,16 +1028,10 @@ public class FiscalService : IFiscalService
         int numero,
         CancellationToken cancellationToken)
     {
-        var venta = await _ventas.GetByIdWithIncludesAsync(comprobante.IdVenta, cancellationToken, v => v.Detalles)
-            ?? throw new DomainException($"No se encontró la venta {comprobante.IdVenta} del comprobante.");
-
-        var renglones = venta.Detalles
-            .Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem))
-            .ToList();
-        var desglose = DesgloseIva.Calcular(renglones, venta.Descuento, comprobante.TipoComprobante);
+        var documento = await ObtenerDocumentoAsync(comprobante, cancellationToken);
 
         // Los artículos dados de baja también cuentan: la venta ya los incluyó (FE-19, FE-28).
-        var idsArticulos = venta.Detalles.Select(d => d.IdArticulo).Distinct().ToList();
+        var idsArticulos = documento.Renglones.Select(d => d.IdArticulo).Distinct().ToList();
         var articulos = await _articulos.FindAsync(a => idsArticulos.Contains(a.Id), includeDeleted: true, cancellationToken);
 
         return new SolicitudCaeDto
@@ -882,7 +1043,7 @@ public class FiscalService : IFiscalService
             FechaComprobante = Hoy(),
             IncluyeServicios = articulos.Any(a => a.EsServicio),
             Receptor = comprobante.Receptor,
-            Desglose = desglose
+            Desglose = documento.CalcularDesglose(comprobante.TipoComprobante)
         };
     }
 
@@ -943,12 +1104,9 @@ public class FiscalService : IFiscalService
         ReceptorFiscal receptor,
         string cuitEmisor,
         CondicionFiscalEmisorEnum condicionEmisor,
-        Venta venta)
+        DocumentoFacturable documento)
     {
-        var renglones = venta.Detalles
-            .Select(d => new RenglonGravable(d.TratamientoIva, d.SubtotalItem))
-            .ToList();
-        var desglose = DesgloseIva.Calcular(renglones, venta.Descuento, comprobante.TipoComprobante);
+        var desglose = documento.CalcularDesglose(comprobante.TipoComprobante);
 
         return new DatosFiscalesTicketDto
         {
@@ -971,6 +1129,7 @@ public class FiscalService : IFiscalService
         {
             IdComprobante = comprobante.Id,
             IdVenta = comprobante.IdVenta,
+            IdLiquidacion = comprobante.IdLiquidacion,
             TipoComprobante = comprobante.TipoComprobante,
             PuntoVenta = comprobante.PuntoVenta,
             NumeroComprobante = comprobante.NumeroComprobante,

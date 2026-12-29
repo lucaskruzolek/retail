@@ -563,7 +563,9 @@ public partial class VentasViewModel : ObservableObject, IDisposable
         try
         {
             var (completado, factura) = await _carga.EjecutarEnFilaAsync(
-                token => _fiscalService.ObtenerFacturaPdfAsync(idActor, fila.IdVenta, token));
+                token => fila.IdLiquidacion is int idLiquidacion
+                    ? _fiscalService.ObtenerFacturaPdfDeLiquidacionAsync(idActor, idLiquidacion, token)
+                    : _fiscalService.ObtenerFacturaPdfAsync(idActor, fila.IdVenta, token));
             if (!completado)
             {
                 return;

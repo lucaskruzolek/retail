@@ -1,5 +1,6 @@
 using Retail.Application.DTOs.Caja;
 using Retail.Application.DTOs.Clientes;
+using Retail.Application.DTOs.Liquidaciones;
 using Retail.Application.DTOs.Listas;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.DTOs.Ventas;
@@ -14,6 +15,9 @@ public interface ITicketPrinterService
     Task ImprimirTicketVentaAsync(VentaResponseDto venta, CancellationToken cancellationToken = default);
 
     Task ImprimirReciboCobranzaAsync(CobranzaResultadoDto cobranza, CancellationToken cancellationToken = default);
+
+    /// <summary>Imprime una liquidación de cuenta corriente: la factura única si está autorizada, o un documento interno.</summary>
+    Task ImprimirLiquidacionAsync(LiquidacionDto liquidacion, CancellationToken cancellationToken = default);
 
     Task ImprimirActaArqueoAsync(ResultadoArqueoDto arqueo, CancellationToken cancellationToken = default);
 

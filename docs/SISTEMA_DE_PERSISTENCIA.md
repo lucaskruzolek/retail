@@ -191,6 +191,11 @@ graph TD
 | **`DETALLE_VENTAS`** | `CK_DETALLE_VENTAS_ImporteDescuento` | `[monto_descuento] >= 0` | Importe descontado no negativo (RF-38). |
 | **`PRESUPUESTOS`** | `CK_PRESUPUESTOS_ImporteDescuento` | `[descuento_items] >= 0` | Importe descontado no negativo (RF-38). |
 | **`DETALLE_PRESUPUESTOS`** | `CK_DETALLE_PRESUPUESTOS_ImporteDescuento` | `[monto_descuento] >= 0` | Importe descontado no negativo (RF-38). |
+| **`LIQUIDACIONES_CC`** | `CK_LIQUIDACIONES_CC_Importes` | `[total_original] >= 0 AND [total] >= 0 AND [total_facturable] BETWEEN 0 AND [total] AND [a_cuenta_aplicado] BETWEEN 0 AND [total]` | Lo facturado y lo aplicado a cuenta no superan el total (RF-39). |
+| **`LIQUIDACIONES_CC`** | `CK_LIQUIDACIONES_CC_ModoPrecio` | `[modo_precio] <> 'Original' OR [total] = [total_original]` | A precio original no hay ajuste (RF-39). |
+| **`LIQUIDACIONES_CC_VENTAS`** | `CK_LIQUIDACIONES_CC_VENTAS_Importes` | `[importe_original] >= 0 AND [importe_liquidado] >= 0` | Importes no negativos (RF-39). |
+| **`LIQUIDACIONES_CC_RENGLONES`** | `CK_LIQUIDACIONES_CC_RENGLONES_Valores` | `[cantidad] > 0 AND [precio_original] >= 0 AND [precio_aplicado] >= 0 AND [bonificacion] >= 0 AND [importe] >= 0` | Renglones con cantidad e importes válidos (RF-39). |
+| **`COMPROBANTES_FISCALES`** | `CK_COMPROBANTES_FISCALES_Origen` | `([id_venta] IS NULL AND [id_liquidacion] IS NOT NULL) OR ([id_venta] IS NOT NULL AND [id_liquidacion] IS NULL)` | Un comprobante es de una venta o de una liquidación, nunca de ambas (LQ-17). |
 | **`PAGOS_VENTA`** | `CK_PAGOS_VENTA_Monto` | `[monto] > 0` | Medios de pago imputados mayores a cero. |
 | **`PRESUPUESTOS`** | `CK_PRESUPUESTOS_Totales` | `[subtotal] >= 0 AND [descuento] >= 0 AND [total] >= 0` | Totales de cotización no negativos. |
 | **`DETALLE_PRESUPUESTOS`**| `CK_DETALLE_PRESUPUESTOS_Valores`| `[cantidad] > 0 AND [precio_unitario_pactado] >= 0 AND [subtotal_item] >= 0` | Cantidad presupuestada mayor a cero y precios pactados válidos. |

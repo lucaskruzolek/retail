@@ -339,8 +339,8 @@
                                             <Button Command="{Binding DataContext.VerVentaCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource RowActionButtonStyle}"
-                                                    ToolTip="Ver la venta en la pantalla Ventas"
-                                                    AutomationProperties.Name="Ver venta">
+                                                    ToolTip="{Binding VerOrigenTexto}"
+                                                    AutomationProperties.Name="{Binding VerOrigenTexto}">
                                                 <iconPacks:PackIconBoxIcons Kind="RegularReceipt" Width="14" Height="14" />
                                             </Button>
 

@@ -25,6 +25,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
 {
     private readonly IFiscalService _fiscalService;
     private readonly IVentaService _ventaService;
+    private readonly ILiquidacionService _liquidacionService;
     private readonly IConfiguracionComercialService _configuracionService;
     private readonly ICurrentUserSession _sesion;
     private readonly INavigationService? _navigationService;
@@ -39,6 +40,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
     public ConsolaFiscalViewModel(
         IFiscalService fiscalService,
         IVentaService ventaService,
+        ILiquidacionService liquidacionService,
         IConfiguracionComercialService configuracionService,
         ICurrentUserSession sesion,
         ILogger<ConsolaFiscalViewModel> logger,
@@ -46,6 +48,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
     {
         _fiscalService = fiscalService ?? throw new ArgumentNullException(nameof(fiscalService));
         _ventaService = ventaService ?? throw new ArgumentNullException(nameof(ventaService));
+        _liquidacionService = liquidacionService ?? throw new ArgumentNullException(nameof(liquidacionService));
         _configuracionService = configuracionService ?? throw new ArgumentNullException(nameof(configuracionService));
         _sesion = sesion ?? throw new ArgumentNullException(nameof(sesion));
         _navigationService = navigationService;
@@ -598,7 +601,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
     // Reimpresión                                                         //
     // ------------------------------------------------------------------ //
 
-    /// <summary>Reimprime la factura de la venta de una fila ya autorizada (el ticket sale con CAE y QR).</summary>
+    /// <summary>Reimprime la factura de una fila ya autorizada (el ticket sale con CAE y QR).</summary>
     [RelayCommand]
     private async Task ReimprimirAsync(ComprobanteFiscalFila? fila)
     {
@@ -611,8 +614,10 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
         IsBusy = true;
         try
         {
-            await EjecutarEnAccesoAsync(token => _ventaService.ReimprimirTicketAsync(fila.IdVenta, token));
-            MostrarAviso($"Se envió la factura {fila.NumeroTexto} (venta {fila.IdVenta}) a la impresora de tickets.", NivelAvisoConsola.Exito);
+            await EjecutarEnAccesoAsync(token => fila.IdLiquidacion is int idLiquidacion
+                ? _liquidacionService.ReimprimirAsync(idLiquidacion, token)
+                : _ventaService.ReimprimirTicketAsync(fila.IdVenta!.Value, token));
+            MostrarAviso($"Se envió la factura {fila.NumeroTexto} ({fila.OrigenTexto}) a la impresora de tickets.", NivelAvisoConsola.Exito);
         }
         catch (DomainException dominio)
         {
@@ -620,7 +625,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error al reimprimir el ticket de la venta {IdVenta}", fila.IdVenta);
+            _logger.LogError(ex, "Error al reimprimir el ticket del comprobante {IdComprobante}", fila.IdComprobante);
             MostrarAviso("No se pudo reimprimir el ticket. Revise la impresora; el detalle quedó registrado en el log.", NivelAvisoConsola.Error);
         }
         finally
@@ -629,7 +634,7 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Abre la pantalla Ventas buscando la venta del comprobante de la fila (IU-15): desde allí se la ve completa.</summary>
+    /// <summary>Abre la pantalla Ventas buscando la venta del comprobante (IU-15), o Clientes si es de una liquidación (RF-39).</summary>
     [RelayCommand]
     private void VerVenta(ComprobanteFiscalFila? fila)
     {
@@ -638,7 +643,14 @@ public partial class ConsolaFiscalViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _navigationService?.NavigateTo<VentasView>(vista => vista.ViewModel.FiltrarPorNumeroVenta(fila.IdVenta));
+        if (fila.IdVenta is int idVenta)
+        {
+            _navigationService?.NavigateTo<VentasView>(vista => vista.ViewModel.FiltrarPorNumeroVenta(idVenta));
+            return;
+        }
+
+        // Las liquidaciones se consultan desde el cliente, en Clientes.
+        _navigationService?.NavigateTo<ClientesView>(vista => vista.ViewModel.TextoBusqueda = fila.ClienteTexto);
     }
 
     private async Task EjecutarEnAccesoAsync(Func<CancellationToken, Task> operacion)

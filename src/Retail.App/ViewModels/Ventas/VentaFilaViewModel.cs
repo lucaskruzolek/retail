@@ -34,6 +34,9 @@ public sealed class VentaFilaViewModel
     public EstadoFiscalVentaEnum EstadoFiscal => Venta.EstadoFiscal;
 
     /// <summary>Número de venta: es un código, la grilla lo muestra en monoespaciada.</summary>
+    /// <summary>Liquidación que incluye la venta: su factura es la de la fila, y se emite desde Clientes (RF-39).</summary>
+    public int? IdLiquidacion => Venta.IdLiquidacion;
+
     public string VentaTexto => IdVenta.ToString(CulturaArgentina);
 
     public string FechaTexto => ConversionHora.AHoraLocal(Venta.Fecha).ToString("dd/MM/yyyy HH:mm", CulturaArgentina);
@@ -86,7 +89,7 @@ public sealed class VentaFilaViewModel
     }
 
     /// <summary>Se factura una venta sin comprobante, y solo si el comercio tiene la facturación activa (VF-07, FE-31).</summary>
-    public bool PuedeFacturar => EstadoFiscal == EstadoFiscalVentaEnum.NoFacturada && _facturacionActiva;
+    public bool PuedeFacturar => EstadoFiscal == EstadoFiscalVentaEnum.NoFacturada && _facturacionActiva && IdLiquidacion is null;
 
     public bool PuedeDescargarFactura => EstadoFiscal == EstadoFiscalVentaEnum.Autorizada;
 

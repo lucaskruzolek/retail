@@ -242,6 +242,26 @@ public class ReporteServiceTests
     }
 
     [Fact]
+    public async Task ObtenerTablero_ConAjustesDeCuentaCorriente_SumanAlResultadoPeroNoALoVendidoNiAlMargen()
+    {
+        // Arrange: en el período se cobraron 80 de más por actualizar precios; en el anterior, 30 de menos
+        _consultas.ObtenerResumenVentasAsync(Arg.Any<RangoUtcDto>(), Arg.Any<CancellationToken>())
+            .Returns(new ResumenVentasFila(5, 1000m, 0m, 480m, 200m, 80m), new ResumenVentasFila(4, 500m, 0m, 300m, 100m, -30m));
+
+        // Act
+        var tablero = await CrearServicio().ObtenerTableroAsync(
+            IdGerente, new FiltroPeriodoDto { Desde = Dia(2026, 10, 1), Hasta = Dia(2026, 10, 15) });
+
+        // Assert: resultado = 320 + 200 + 80; anterior = 100 + 100 - 30
+        tablero.TotalVendido.Valor.Should().Be(1000m);
+        tablero.MargenBruto.Valor.Should().Be(320m);
+        tablero.AjustesCuentaCorriente.Valor.Should().Be(80m);
+        tablero.AjustesCuentaCorriente.ValorAnterior.Should().Be(-30m);
+        tablero.ResultadoDelPeriodo.Valor.Should().Be(600m);
+        tablero.ResultadoDelPeriodo.ValorAnterior.Should().Be(170m);
+    }
+
+    [Fact]
     public async Task ObtenerTablero_SinGastos_ElResultadoEsMargenMasServicios()
     {
         _consultas.ObtenerResumenVentasAsync(Arg.Any<RangoUtcDto>(), Arg.Any<CancellationToken>())
