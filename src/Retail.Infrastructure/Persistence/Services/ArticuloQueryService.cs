@@ -3,6 +3,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.DTOs.Compras;
 using Retail.Application.DTOs.Ventas;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Infrastructure.Persistence.Context;
@@ -37,12 +38,7 @@ public class ArticuloQueryService : IArticuloQueryService
 
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
-            var term = consulta.TerminoBusqueda.Trim();
-            query = query.Where(a =>
-                (a.CodigoBarras != null && EF.Functions.Like(a.CodigoBarras, $"%{term}%")) ||
-                a.CodigosAdicionales.Any(c => EF.Functions.Like(c.Codigo, $"%{term}%")) ||
-                EF.Functions.Like(a.Descripcion, $"%{term}%") ||
-                (a.Marca != null && EF.Functions.Like(a.Marca.NombreMarca, $"%{term}%")));
+            query = FiltrarPorTexto(query, consulta.TerminoBusqueda);
         }
 
         // Filtros de selección múltiple: cada lista se traduce a IN (SELECT value FROM OPENJSON(@lista)), un único
@@ -87,8 +83,11 @@ public class ArticuloQueryService : IArticuloQueryService
         // 4. Paginación nativa en SQL Server (OFFSET ... ROWS FETCH NEXT ... ROWS ONLY)
         // El orden y la paginación se aplican sobre ARTICULOS antes de proyectar: los JOIN con categoría, marca y
         // proveedor se resuelven solo para las filas de la página. Id desempata de forma determinista.
-        var items = await query
-            .OrderBy(a => a.Descripcion)
+        var ordenados = string.IsNullOrWhiteSpace(consulta.TerminoBusqueda)
+            ? query.OrderBy(a => a.Descripcion)
+            : query.OrdenarPorRelevancia(a => a.Descripcion, consulta.TerminoBusqueda).ThenBy(a => a.Descripcion);
+
+        var items = await ordenados
             .ThenBy(a => a.Id)
             .Skip((pagina - 1) * tamanoPagina)
             .Take(tamanoPagina)
@@ -164,12 +163,9 @@ public class ArticuloQueryService : IArticuloQueryService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(termino);
 
-        var query = _context.Articulos
-            .Where(a => a.EstaActivo)
-            .Where(a => a.Descripcion.Contains(termino)
-                || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino))
-                || a.CodigosAdicionales.Any(c => c.Codigo.Contains(termino)))
-            .OrderBy(a => a.Descripcion)
+        var query = FiltrarPorTexto(_context.Articulos.Where(a => a.EstaActivo), termino)
+            .OrdenarPorRelevancia(a => a.Descripcion, termino)
+            .ThenBy(a => a.Descripcion)
             .Take(Math.Max(1, limite));
 
         return await ProyectarParaVenta(query).ToListAsync(cancellationToken);
@@ -185,14 +181,14 @@ public class ArticuloQueryService : IArticuloQueryService
 
         // Solo artículos comprables: ni servicios ni presentaciones derivadas (reciben stock por fraccionamiento, RF-21),
         // y solo los que el proveedor vende: un ítem de su catálogo vinculado al artículo (EXISTS en SQL).
-        return await _context.Articulos
+        var comprables = _context.Articulos
             .AsNoTracking()
             .Where(a => !a.EsServicio && a.IdArticuloOrigen == null)
-            .Where(a => _context.CatalogosProveedores.Any(c => c.IdProveedor == idProveedor && c.IdArticulo == a.Id))
-            .Where(a => a.Descripcion.Contains(termino)
-                || (a.CodigoBarras != null && a.CodigoBarras.Contains(termino))
-                || a.CodigosAdicionales.Any(c => c.Codigo.Contains(termino)))
-            .OrderBy(a => a.Descripcion)
+            .Where(a => _context.CatalogosProveedores.Any(c => c.IdProveedor == idProveedor && c.IdArticulo == a.Id));
+
+        return await FiltrarPorTexto(comprables, termino)
+            .OrdenarPorRelevancia(a => a.Descripcion, termino)
+            .ThenBy(a => a.Descripcion)
             .Take(Math.Max(1, limite))
             .Select(a => new ArticuloParaCompraDto
             {
@@ -204,6 +200,21 @@ public class ArticuloQueryService : IArticuloQueryService
                 PrecioVenta = a.PrecioVenta
             })
             .ToListAsync(cancellationToken);
+    }
+
+    // Las palabras se buscan en la descripción y la marca; los códigos, contra lo escrito completo: un número suelto
+    // ("cuaderno 48") no debe coincidir con cualquier código de barras que lo contenga.
+    private static IQueryable<Articulo> FiltrarPorTexto(IQueryable<Articulo> query, string termino)
+    {
+        var codigo = BusquedaSql.PatronContiene(termino.Trim());
+
+        return query.Where(BusquedaSql
+            .Todas<Articulo>(ReglasBusqueda.Palabras(termino), palabra => a =>
+                EF.Functions.Like(a.Descripcion, palabra, BusquedaSql.Escape) ||
+                (a.Marca != null && EF.Functions.Like(a.Marca.NombreMarca, palabra, BusquedaSql.Escape)))
+            .O(a =>
+                (a.CodigoBarras != null && EF.Functions.Like(a.CodigoBarras, codigo, BusquedaSql.Escape)) ||
+                a.CodigosAdicionales.Any(c => EF.Functions.Like(c.Codigo, codigo, BusquedaSql.Escape))));
     }
 
     public async Task<IReadOnlyList<DisponibilidadArticuloDto>> ObtenerDisponibilidadAsync(

@@ -216,6 +216,46 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task BuscarParaVentaAsync_ConPalabrasSalteadas_EncuentraYOrdenaPorCercania()
+    {
+        // Arrange
+        _context.Articulos.AddRange(
+            CrearArticulo("Carpeta gris c/c Laprida", codigoBarras: "701"),
+            CrearArticulo("Block Carpeta gris Laprida", codigoBarras: "702"),
+            CrearArticulo("Carpeta gris Laprida oficio", codigoBarras: "703"),
+            CrearArticulo("Carpeta azul Laprida", codigoBarras: "704"));
+        await _context.SaveChangesAsync();
+
+        // Act
+        var resultado = await _sut.BuscarParaVentaAsync("carpeta  gris laprida", 10);
+        var pagina = await _sut.ObtenerArticulosPaginadosAsync(new ConsultaArticulosDto { TerminoBusqueda = "laprida gris" });
+
+        // Assert: primero la frase al comienzo, después la frase en el medio, después las palabras salteadas
+        resultado.Select(a => a.Descripcion).Should().Equal(
+            "Carpeta gris Laprida oficio", "Block Carpeta gris Laprida", "Carpeta gris c/c Laprida");
+        pagina.TotalRegistros.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task BuscarParaVentaAsync_ConComodinesONumerosSueltos_NoCoincideDeMas()
+    {
+        // Arrange
+        _context.Articulos.AddRange(
+            CrearArticulo("Cuaderno 48 hojas", codigoBarras: "801"),
+            CrearArticulo("Cuaderno 96 hojas", codigoBarras: "779480001"),
+            CrearArticulo("Descuento 50% promo", codigoBarras: "803"));
+        await _context.SaveChangesAsync();
+
+        // Act
+        var porNumero = await _sut.BuscarParaVentaAsync("cuaderno 48", 10);
+        var porPorcentaje = await _sut.BuscarParaVentaAsync("%", 10);
+
+        // Assert
+        porNumero.Select(a => a.Descripcion).Should().Equal("Cuaderno 48 hojas");
+        porPorcentaje.Select(a => a.Descripcion).Should().Equal("Descuento 50% promo");
+    }
+
+    [Fact]
     public async Task BuscarParaCompraAsync_ConServiciosYDerivadas_SoloDevuelveArticulosComprables()
     {
         // Arrange

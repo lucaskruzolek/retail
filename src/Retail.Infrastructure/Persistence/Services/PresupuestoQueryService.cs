@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Common;
 using Retail.Application.DTOs.Presupuestos;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Infrastructure.Persistence.Context;
@@ -36,18 +37,17 @@ public class PresupuestoQueryService : IPresupuestoQueryService
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
             var termino = consulta.TerminoBusqueda.Trim();
-            var patron = $"%{termino}%";
-
             // Un entero también se busca como número de presupuesto. Si no es un número, idBuscado queda en 0 y nunca
             // coincide: los identificadores empiezan en 1.
             var idBuscado = int.TryParse(termino, NumberStyles.None, CultureInfo.InvariantCulture, out var numero) ? numero : 0;
 
             // Las columnas titulo y razón social tienen collation insensible a acentos y mayúsculas, así que el LIKE
             // encuentra "lapiz" aunque el título diga "Lápiz".
-            query = query.Where(p =>
-                p.Id == idBuscado ||
-                (p.Titulo != null && EF.Functions.Like(p.Titulo, patron)) ||
-                (p.Cliente != null && EF.Functions.Like(p.Cliente.RazonSocialONombre, patron)));
+            query = query.Where(BusquedaSql
+                .Todas<Presupuesto>(ReglasBusqueda.Palabras(termino), palabra => p =>
+                    (p.Titulo != null && EF.Functions.Like(p.Titulo, palabra, BusquedaSql.Escape)) ||
+                    (p.Cliente != null && EF.Functions.Like(p.Cliente.RazonSocialONombre, palabra, BusquedaSql.Escape)))
+                .O(p => p.Id == idBuscado));
         }
 
         var totalRegistros = await query.CountAsync(cancellationToken);

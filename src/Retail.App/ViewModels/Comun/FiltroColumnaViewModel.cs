@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Retail.Domain.Common;
 
 namespace Retail.App.ViewModels.Comun;
 
@@ -25,8 +25,6 @@ public partial class FiltroColumnaViewModel : ObservableObject, IFiltroEmergente
     /// "Seleccionar todo": con tan pocas casillas, buscar o marcar en bloque sobra.
     /// </summary>
     private const int MaximoOpcionesSinBusqueda = 6;
-
-    private static readonly CompareInfo Comparacion = CultureInfo.GetCultureInfo("es-AR").CompareInfo;
 
     private IReadOnlyList<int> _idsAplicados = [];
 
@@ -191,9 +189,7 @@ public partial class FiltroColumnaViewModel : ObservableObject, IFiltroEmergente
         string termino = TextoBusqueda.Trim();
         foreach (var opcion in TodasLasOpciones())
         {
-            // Sin distinguir mayúsculas ni tildes: "lapiz" encuentra "Lápiz", como el buscador del catálogo.
-            opcion.Visible = termino.Length == 0 ||
-                Comparacion.IndexOf(opcion.Nombre, termino, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
+            opcion.Visible = ReglasBusqueda.Coincide(termino, opcion.Nombre);
         }
 
         OnPropertyChanged(nameof(HayCoincidencias));

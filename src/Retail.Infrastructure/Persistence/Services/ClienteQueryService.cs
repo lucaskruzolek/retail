@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Retail.Application.DTOs.Clientes;
 using Retail.Application.Interfaces.Persistence;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Infrastructure.Persistence.Context;
@@ -36,11 +37,7 @@ public class ClienteQueryService : IClienteQueryService
 
         if (!string.IsNullOrWhiteSpace(consulta.TerminoBusqueda))
         {
-            var term = consulta.TerminoBusqueda.Trim();
-            query = query.Where(c =>
-                EF.Functions.Like(c.RazonSocialONombre, $"%{term}%") ||
-                EF.Functions.Like(c.NumeroDocumento, $"%{term}%") ||
-                (c.Email != null && EF.Functions.Like(c.Email, $"%{term}%")));
+            query = FiltrarPorTexto(query, consulta.TerminoBusqueda);
         }
 
         if (consulta.CondicionIva.HasValue)
@@ -79,8 +76,7 @@ public class ClienteQueryService : IClienteQueryService
         int tamanoPagina = Math.Max(1, consulta.TamanoPagina);
         int pagina = Math.Max(1, consulta.Pagina);
 
-        var entidades = await query
-            .OrderBy(c => c.RazonSocialONombre)
+        var entidades = await Ordenar(query, consulta.TerminoBusqueda)
             .Skip((pagina - 1) * tamanoPagina)
             .Take(tamanoPagina)
             .ToListAsync(cancellationToken);
@@ -121,15 +117,10 @@ public class ClienteQueryService : IClienteQueryService
 
         if (!string.IsNullOrWhiteSpace(terminoBusqueda))
         {
-            var term = terminoBusqueda.Trim();
-            query = query.Where(c =>
-                EF.Functions.Like(c.RazonSocialONombre, $"%{term}%") ||
-                EF.Functions.Like(c.NumeroDocumento, $"%{term}%") ||
-                (c.Email != null && EF.Functions.Like(c.Email, $"%{term}%")));
+            query = FiltrarPorTexto(query, terminoBusqueda);
         }
 
-        var entidades = await query
-            .OrderBy(c => c.RazonSocialONombre)
+        var entidades = await Ordenar(query, terminoBusqueda)
             .Take(Math.Max(1, limite))
             .ToListAsync(cancellationToken);
 
@@ -147,5 +138,25 @@ public class ClienteQueryService : IClienteQueryService
             LimiteCredito = c.LimiteCredito,
             SaldoCuentaCorriente = c.SaldoCuentaCorriente
         }).ToList();
+    }
+
+    private static IOrderedQueryable<Cliente> Ordenar(IQueryable<Cliente> query, string? termino)
+    {
+        return string.IsNullOrWhiteSpace(termino)
+            ? query.OrderBy(c => c.RazonSocialONombre)
+            : query.OrdenarPorRelevancia(c => c.RazonSocialONombre, termino).ThenBy(c => c.RazonSocialONombre);
+    }
+
+    // Las palabras se buscan en el nombre; el documento y el correo, contra lo escrito completo.
+    private static IQueryable<Cliente> FiltrarPorTexto(IQueryable<Cliente> query, string termino)
+    {
+        var dato = BusquedaSql.PatronContiene(termino.Trim());
+
+        return query.Where(BusquedaSql
+            .Todas<Cliente>(ReglasBusqueda.Palabras(termino), palabra => c =>
+                EF.Functions.Like(c.RazonSocialONombre, palabra, BusquedaSql.Escape))
+            .O(c =>
+                EF.Functions.Like(c.NumeroDocumento, dato, BusquedaSql.Escape) ||
+                (c.Email != null && EF.Functions.Like(c.Email, dato, BusquedaSql.Escape))));
     }
 }

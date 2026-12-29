@@ -3,6 +3,7 @@ using Retail.Application.DTOs.Articulos;
 using Retail.Application.Exceptions;
 using Retail.Application.Interfaces.Persistence;
 using Retail.Application.Interfaces.Services;
+using Retail.Domain.Common;
 using Retail.Domain.Entities;
 using Retail.Domain.Enums;
 using Retail.Domain.Exceptions;
@@ -114,16 +115,21 @@ public class InventarioService : IInventarioService
 
         var termino = terminoBusqueda.Trim();
 
-        // Push-down query: busca coincidencia exacta por código o parcial en descripción
+        // SQL Server acota por código exacto o por la palabra más larga; el resto de las palabras se exige acá.
+        var principal = ReglasBusqueda.Palabras(termino).MaxBy(p => p.Length)!;
         var articulos = await _articuloRepository.FindAsync(
             a => a.CodigoBarras == termino
                 || a.CodigosAdicionales.Any(c => c.Codigo == termino)
-                || a.Descripcion.Contains(termino),
+                || a.Descripcion.Contains(principal),
             includeDeleted: false,
             cancellationToken);
 
         return articulos
-            .OrderBy(a => a.Descripcion)
+            .Where(a => a.CodigoBarras == termino
+                || a.CodigosAdicionales.Any(c => c.Codigo == termino)
+                || ReglasBusqueda.Coincide(termino, a.Descripcion))
+            .OrderBy(a => ReglasBusqueda.Relevancia(a.Descripcion, termino))
+            .ThenBy(a => a.Descripcion)
             .Select(MapToVentaDto)
             .ToList();
     }
