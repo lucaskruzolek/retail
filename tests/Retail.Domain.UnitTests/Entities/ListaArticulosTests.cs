@@ -289,4 +289,26 @@ public class ListaArticulosTests
         act.Should().Throw<DomainException>();
         lista.Renglones.Select(r => (r.IdArticulo, r.Cantidad)).Should().Equal((10, 2), (11, 3));
     }
+
+    [Fact]
+    public void CambiarObservaciones_TextoConSaltosDeLinea_LosConservaYEnBlancoLasQuita()
+    {
+        var lista = ListaConDosRenglones();
+
+        lista.CambiarObservaciones("  Forrar cuadernos\r\nRetira el lunes  ");
+        lista.Observaciones.Should().Be("Forrar cuadernos\nRetira el lunes");
+
+        lista.CambiarObservaciones("   ");
+        lista.Observaciones.Should().BeNull();
+    }
+
+    [Fact]
+    public void CambiarObservaciones_SuperaElMaximo_LanzaDomainException()
+    {
+        var lista = ListaConDosRenglones();
+
+        var act = () => lista.CambiarObservaciones(new string('a', ListaArticulos.LongitudMaximaObservaciones + 1));
+
+        act.Should().Throw<DomainException>();
+    }
 }

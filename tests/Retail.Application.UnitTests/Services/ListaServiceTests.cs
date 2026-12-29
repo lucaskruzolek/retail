@@ -470,4 +470,23 @@ public class ListaServiceTests
         resultado.Descuento.Should().Be(general);
         resultado.Renglones.Single().Descuento.Should().Be(deLinea);
     }
+
+    [Theory]
+    [InlineData(null, "Previas")]
+    [InlineData("", null)]
+    [InlineData("Nuevas", "Nuevas")]
+    public async Task ActualizarAsync_Observaciones_NuloConservaYVacioQuita(string? enviadas, string? esperadas)
+    {
+        // Arrange: el "Actualizar «nombre»" del POS no envía observaciones
+        var lista = CrearListaDeDominio((10, 1));
+        lista.CambiarObservaciones("Previas");
+        ConfigurarListaExistente(lista);
+        ConfigurarLecturaDeLaLista(CrearListaDto());
+
+        // Act
+        await _sut.ActualizarAsync(IdLista, CrearDtoDeActualizacion(lista.FechaModificacion) with { Observaciones = enviadas });
+
+        // Assert
+        lista.Observaciones.Should().Be(esperadas);
+    }
 }

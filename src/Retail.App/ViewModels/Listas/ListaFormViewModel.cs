@@ -63,6 +63,7 @@ public partial class ListaFormViewModel : ObservableObject
         if (lista is not null)
         {
             _nombre = lista.Nombre;
+            _observaciones = lista.Observaciones ?? string.Empty;
             _descuentoGeneral = lista.Descuento;
             Editor.CargarRenglones(lista.Renglones.Select(r => new RenglonEditableFila(
                 r.IdArticulo,
@@ -84,6 +85,8 @@ public partial class ListaFormViewModel : ObservableObject
     /// <summary>Límite del dominio, publicado para que la vista lo tome con <c>x:Static</c>.</summary>
     public static int LongitudMaximaNombre => ListaArticulos.LongitudMaximaNombre;
 
+    public static int LongitudMaximaObservaciones => ListaArticulos.LongitudMaximaObservaciones;
+
     public bool EsNueva => _lista is null;
 
     public string TituloVentana => EsNueva ? "Nueva lista" : "Editar lista";
@@ -92,6 +95,10 @@ public partial class ListaFormViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(GuardarCommand))]
     [NotifyPropertyChangedFor(nameof(TieneErrorNombre))]
     private string _nombre = string.Empty;
+
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    [ObservableProperty]
+    private string _observaciones = string.Empty;
 
     /// <summary>El nombre es obligatorio: el aviso aparece recién cuando el usuario lo tocó, no al abrir una lista nueva.</summary>
     public bool TieneErrorNombre => _nombreTocado && string.IsNullOrWhiteSpace(Nombre);
@@ -200,7 +207,14 @@ public partial class ListaFormViewModel : ObservableObject
                     return;
                 }
 
-                var dto = new CrearListaDto { IdUsuario = idUsuario, Nombre = nombre, Renglones = renglones, Descuento = DescuentoGeneral };
+                var dto = new CrearListaDto
+                {
+                    IdUsuario = idUsuario,
+                    Nombre = nombre,
+                    Observaciones = Observaciones,
+                    Renglones = renglones,
+                    Descuento = DescuentoGeneral
+                };
                 var (completado, _) = await _acceso.EjecutarEnFilaAsync(token => _listaService.CrearAsync(dto, token));
                 Finalizar(completado);
             }
@@ -209,6 +223,7 @@ public partial class ListaFormViewModel : ObservableObject
                 var dto = new ActualizarListaDto
                 {
                     Nombre = nombre,
+                    Observaciones = Observaciones,
                     Renglones = renglones,
                     Descuento = DescuentoGeneral,
                     FechaModificacionLeida = _lista.FechaModificacion

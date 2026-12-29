@@ -124,6 +124,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- Título interno (PS-20): rotulado, porque solo se ve dentro del sistema -->
@@ -170,6 +171,14 @@
                                Style="{StaticResource TextBlockCaptionSecondary}"
                                Margin="0,8,0,0"
                                Visibility="{Binding TieneReemplazo, Converter={StaticResource BoolToVisConverter}}" />
+
+                    <!-- Observaciones internas: solo si tiene; las largas se desplazan para no comerse la grilla -->
+                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Observaciones" Style="{StaticResource RotuloDatoStyle}" VerticalAlignment="Top" Margin="0,8,0,0"
+                               Visibility="{Binding TieneObservaciones, Converter={StaticResource BoolToVisConverter}}" />
+                    <ScrollViewer Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" MaxHeight="72" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding TieneObservaciones, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBlock Text="{Binding Observaciones}" Style="{StaticResource TextBlockBody}" TextWrapping="Wrap" />
+                    </ScrollViewer>
                 </Grid>
             </StackPanel>
         </Border>

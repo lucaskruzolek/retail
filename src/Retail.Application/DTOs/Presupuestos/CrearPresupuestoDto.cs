@@ -20,6 +20,9 @@ public record class CrearPresupuestoDto
     /// <summary>Nota interna opcional (PS-20): nunca se entrega al cliente.</summary>
     public string? Titulo { get; init; }
 
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; init; }
+
     /// <summary>Descuento general del presupuesto, o <c>null</c> (RF-38).</summary>
     public DescuentoDto? Descuento { get; init; }
 

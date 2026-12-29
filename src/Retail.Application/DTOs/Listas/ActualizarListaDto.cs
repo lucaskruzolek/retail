@@ -10,6 +10,12 @@ public record class ActualizarListaDto
 {
     public required string Nombre { get; init; }
 
+    /// <summary>
+    /// Observaciones de la lista. <c>null</c> conserva las que tiene (el "Actualizar «nombre»" del POS no las edita);
+    /// vacío las quita.
+    /// </summary>
+    public string? Observaciones { get; init; }
+
     /// <summary>Descuento general de la lista, o <c>null</c> (DC-10).</summary>
     public DescuentoDto? Descuento { get; init; }
 

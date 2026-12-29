@@ -548,4 +548,12 @@ public class PresupuestoTests
 
         act.Should().Throw<DomainException>();
     }
+
+    [Fact]
+    public void Emitir_ConObservaciones_LasGuardaRecortadas()
+    {
+        var presupuesto = Presupuesto.Emitir(1, 5, null, [Renglon()], null, 15, Hoy, observaciones: "  Retira el lunes ");
+
+        presupuesto.Observaciones.Should().Be("Retira el lunes");
+    }
 }

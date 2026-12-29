@@ -33,6 +33,10 @@ public class PresupuestoConfiguration : IEntityTypeConfiguration<Presupuesto>
 
         // Nota interna (PS-20). La collation insensible a acentos permite buscarla en el listado ("lapiz" encuentra
         // "Lápiz"), igual que las demás columnas de texto que el usuario busca.
+        builder.Property(p => p.Observaciones)
+            .HasColumnName("observaciones")
+            .HasMaxLength(Presupuesto.LongitudMaximaObservaciones);
+
         builder.Property(p => p.Titulo)
             .HasColumnName("titulo")
             .HasMaxLength(Presupuesto.LongitudMaximaTitulo)

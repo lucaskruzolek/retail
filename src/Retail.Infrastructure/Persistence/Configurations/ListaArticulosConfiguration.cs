@@ -32,6 +32,10 @@ public class ListaArticulosConfiguration : IEntityTypeConfiguration<ListaArticul
             .HasFilter("[deleted_at] IS NULL")
             .HasDatabaseName("UX_LISTAS_ARTICULOS_nombre");
 
+        builder.Property(l => l.Observaciones)
+            .HasColumnName("observaciones")
+            .HasMaxLength(ListaArticulos.LongitudMaximaObservaciones);
+
         builder.Property(l => l.TipoDescuento)
             .HasColumnName("tipo_descuento")
             .HasConversion<string>()

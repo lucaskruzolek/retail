@@ -73,7 +73,8 @@ public class ListaService : IListaService
                 dto.IdUsuario,
                 dto.Renglones.Select(AListar),
                 dto.Descuento?.ADominio(),
-                dto.IdOrigenNube);
+                dto.IdOrigenNube,
+                dto.Observaciones);
 
             await _listaRepository.AddAsync(lista, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -125,6 +126,10 @@ public class ListaService : IListaService
             lista.Renombrar(dto.Nombre);
             lista.ReemplazarRenglones(dto.Renglones.Select(AListar));
             lista.AplicarDescuento(dto.Descuento?.ADominio());
+            if (dto.Observaciones is not null)
+            {
+                lista.CambiarObservaciones(dto.Observaciones);
+            }
 
             // El row_version vive en la lista: UpdateAsync la marca como modificada para que SaveChanges lo verifique.
             await _listaRepository.UpdateAsync(lista, cancellationToken);

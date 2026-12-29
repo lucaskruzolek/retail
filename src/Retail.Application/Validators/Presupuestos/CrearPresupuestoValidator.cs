@@ -25,6 +25,10 @@ public class CrearPresupuestoValidator : AbstractValidator<CrearPresupuestoDto>
             .When(x => x.Titulo is not null)
             .WithMessage($"El título no puede superar los {Presupuesto.LongitudMaximaTitulo} caracteres.");
 
+        RuleFor(x => x.Observaciones)
+            .MaximumLength(Presupuesto.LongitudMaximaObservaciones)
+            .WithMessage($"Las observaciones no pueden superar los {Presupuesto.LongitudMaximaObservaciones} caracteres.");
+
         RuleFor(x => x.Descuento!)
             .SetValidator(new DescuentoDtoValidator())
             .When(x => x.Descuento is not null);

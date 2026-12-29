@@ -22,6 +22,10 @@ public class CrearListaValidator : AbstractValidator<CrearListaDto>
             .Must(NombreNoExcedeElMaximo)
             .WithMessage($"El nombre de la lista no puede superar los {ListaArticulos.LongitudMaximaNombre} caracteres.");
 
+        RuleFor(x => x.Observaciones)
+            .MaximumLength(ListaArticulos.LongitudMaximaObservaciones)
+            .WithMessage($"Las observaciones no pueden superar los {ListaArticulos.LongitudMaximaObservaciones} caracteres.");
+
         RuleFor(x => x.Renglones)
             .NotEmpty().WithMessage("La lista debe tener al menos un artículo.");
 

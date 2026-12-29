@@ -14,6 +14,9 @@ public record class ListaDto
     /// <summary>Instante UTC de la última modificación: es el valor que la pantalla devuelve como <c>FechaModificacionLeida</c>.</summary>
     public required DateTime FechaModificacion { get; init; }
 
+    /// <summary>Observaciones internas opcionales: no se imprimen ni se exportan.</summary>
+    public string? Observaciones { get; init; }
+
     public required IReadOnlyList<RenglonListaDto> Renglones { get; init; }
 
     /// <summary>Suma de los subtotales de los renglones disponibles, calculada por la consulta con el precio de hoy.</summary>

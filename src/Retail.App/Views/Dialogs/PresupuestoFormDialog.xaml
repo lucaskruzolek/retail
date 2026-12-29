@@ -9,9 +9,9 @@
                  Title="{Binding TituloVentana}"
                  Language="es-AR"
                  Width="960"
-                 Height="760"
+                 Height="860"
                  MinWidth="860"
-                 MinHeight="640"
+                 MinHeight="728"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="Mica"
@@ -173,6 +173,17 @@
                         </Button>
                     </StackPanel>
                 </Grid>
+
+                <TextBlock Text="Observaciones" Style="{StaticResource TextBlockBodySecondary}" Margin="0,12,0,4" />
+                <ui:TextBox Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
+                            MaxLength="{x:Static vm:PresupuestoFormViewModel.LongitudMaximaObservaciones}"
+                            PlaceholderText="Uso interno: no se imprime"
+                            AcceptsReturn="True"
+                            TextWrapping="Wrap"
+                            Height="72"
+                            VerticalContentAlignment="Top"
+                            VerticalScrollBarVisibility="Auto"
+                            AutomationProperties.Name="Observaciones" />
             </StackPanel>
         </Border>
 

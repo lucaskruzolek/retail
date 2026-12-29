@@ -115,6 +115,7 @@ public class ListaQueryService : IListaQueryService
             {
                 l.Id,
                 l.Nombre,
+                l.Observaciones,
                 l.FechaModificacion,
                 l.TipoDescuento,
                 l.ValorDescuento,
@@ -172,6 +173,7 @@ public class ListaQueryService : IListaQueryService
         {
             IdLista = cabecera.Id,
             Nombre = cabecera.Nombre,
+            Observaciones = cabecera.Observaciones,
             FechaModificacion = cabecera.FechaModificacion,
             Renglones = renglones,
             Descuento = DescuentoDto.Desde(descuentoGeneral),

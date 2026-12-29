@@ -59,6 +59,27 @@ public static partial class ReglasTexto
     }
 
     /// <summary>
+    /// Forma canónica de un texto de observaciones: a diferencia de <see cref="NormalizarEspacios"/> conserva los saltos
+    /// de línea. Vacío o en blanco equivale a <c>null</c>.
+    /// </summary>
+    /// <exception cref="DomainException">Si supera <paramref name="longitudMaxima"/> caracteres.</exception>
+    public static string? NormalizarObservaciones(string? valor, int longitudMaxima)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            return null;
+        }
+
+        var texto = valor.Normalize(NormalizationForm.FormC).ReplaceLineEndings("\n").Trim();
+        if (texto.Length > longitudMaxima)
+        {
+            throw new DomainException($"Las observaciones superan los {longitudMaxima} caracteres.");
+        }
+
+        return texto;
+    }
+
+    /// <summary>
     /// Normaliza un nombre o apellido: espacios canónicos, apóstrofo tipográfico (’) convertido al simple, y
     /// mayúscula inicial en cada palabra salvo las partículas, que van en minúscula excepto al comienzo.
     /// </summary>
