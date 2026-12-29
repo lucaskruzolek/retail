@@ -40,9 +40,6 @@ public partial class VentaPendienteFila : ObservableObject
     public string Aclaracion => !Venta.SoloCobro ? string.Empty : Venta.TieneComprobante ? "Ya facturada" : "Pago mixto";
 
     public bool TieneAclaracion => Venta.SoloCobro;
-
-    /// <summary>Tiene un artículo dado de baja, que conserva su precio original (LQ-09).</summary>
-    public bool TieneArticuloDeBaja => !Venta.SoloCobro && Venta.Articulos.Any(a => a.PrecioDeHoy is null);
 }
 
 /// <summary>Artículo de una venta pendiente, con el precio de entonces y el de hoy.</summary>
