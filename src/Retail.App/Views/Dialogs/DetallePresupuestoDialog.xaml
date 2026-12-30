@@ -8,9 +8,9 @@
                  xmlns:vm="clr-namespace:Retail.App.ViewModels.Presupuestos"
                  Title="Detalle del presupuesto"
                  Language="es-AR"
-                 Width="540"
+                 Width="1080"
                  Height="720"
-                 MinWidth="540"
+                 MinWidth="860"
                  MinHeight="640"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
@@ -115,22 +115,17 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="112" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="88" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- Título interno (PS-20): rotulado, porque solo se ve dentro del sistema -->
                     <!-- Título interno (PS-20, PE-08): editable en cualquier estado porque nunca se imprime ni se exporta -->
                     <TextBlock Grid.Row="0" Grid.Column="0" Text="Título interno" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource StackSm}" />
-                    <DockPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3" Margin="{StaticResource StackSm}">
+                    <DockPanel Grid.Row="0" Grid.Column="1" Margin="{StaticResource StackSm}">
                         <Button DockPanel.Dock="Right"
                                 Command="{Binding GuardarTituloCommand}"
                                 Style="{StaticResource KeycapButtonStyle}"
@@ -147,35 +142,48 @@
                                     AutomationProperties.Name="Título interno del presupuesto" />
                     </DockPanel>
 
-                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Cliente" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource StackSm}" />
-                    <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding ClienteTexto}" Style="{StaticResource ValorDatoStyle}" Margin="{StaticResource StackSm}" ToolTip="{Binding ClienteTexto}" />
+                    <!-- Cliente, emisor y fechas en una sola línea; si falta ancho se recortan los nombres, nunca las fechas -->
+                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Cliente" Style="{StaticResource RotuloDatoStyle}" />
+                    <Grid Grid.Row="1" Grid.Column="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Emitido por" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource StackSm}" />
-                    <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding UsuarioNombre}" Style="{StaticResource ValorDatoStyle}" Margin="{StaticResource StackSm}" />
+                        <TextBlock Grid.Column="0" Text="{Binding ClienteTexto}" Style="{StaticResource ValorDatoStyle}" Margin="0,0,16,0" ToolTip="{Binding ClienteTexto}" />
 
-                    <!-- Emisión y vencimiento comparten fila: son dos fechas del mismo documento -->
-                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Emisión" Style="{StaticResource RotuloDatoStyle}" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource ValorDatoStyle}"
-                               FontFamily="{StaticResource FontFamilyNumeric}"
-                               Visibility="{Binding Cargado, Converter={StaticResource BoolToVisConverter}}"
-                               Text="{Binding EmisionLocal, StringFormat={}{0:dd/MM/yyyy HH:mm}}" />
-                    <TextBlock Grid.Row="3" Grid.Column="2" Text="Vence" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource InlineMd}" />
-                    <TextBlock Grid.Row="3" Grid.Column="3" Style="{StaticResource ValorDatoStyle}"
-                               FontFamily="{StaticResource FontFamilyNumeric}"
-                               Visibility="{Binding Cargado, Converter={StaticResource BoolToVisConverter}}"
-                               Text="{Binding Vencimiento, StringFormat={}{0:dd/MM/yyyy}}" />
+                        <TextBlock Grid.Column="1" Text="Emitido por" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource InlineSm}" />
+                        <TextBlock Grid.Column="2" Text="{Binding UsuarioNombre}" Style="{StaticResource ValorDatoStyle}" Margin="0,0,16,0" ToolTip="{Binding UsuarioNombre}" />
+
+                        <TextBlock Grid.Column="3" Text="Emisión" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource InlineSm}" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource ValorDatoStyle}" Margin="0,0,16,0"
+                                   FontFamily="{StaticResource FontFamilyNumeric}"
+                                   Visibility="{Binding Cargado, Converter={StaticResource BoolToVisConverter}}"
+                                   Text="{Binding EmisionLocal, StringFormat={}{0:dd/MM/yyyy HH:mm}}" />
+
+                        <TextBlock Grid.Column="5" Text="Vence" Style="{StaticResource RotuloDatoStyle}" Margin="{StaticResource InlineSm}" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource ValorDatoStyle}"
+                                   FontFamily="{StaticResource FontFamilyNumeric}"
+                                   Visibility="{Binding Cargado, Converter={StaticResource BoolToVisConverter}}"
+                                   Text="{Binding Vencimiento, StringFormat={}{0:dd/MM/yyyy}}" />
+                    </Grid>
 
                     <!-- Cadena de correcciones (PE-03): "Reemplaza al N.º X" / "Reemplazado por N.º Y" -->
-                    <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="4"
+                    <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="2"
                                Text="{Binding TextoReemplazo}"
                                Style="{StaticResource TextBlockCaptionSecondary}"
                                Margin="0,8,0,0"
                                Visibility="{Binding TieneReemplazo, Converter={StaticResource BoolToVisConverter}}" />
 
                     <!-- Observaciones internas: solo si tiene; las largas se desplazan para no comerse la grilla -->
-                    <TextBlock Grid.Row="5" Grid.Column="0" Text="Observaciones" Style="{StaticResource RotuloDatoStyle}" VerticalAlignment="Top" Margin="0,8,0,0"
+                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Observaciones" Style="{StaticResource RotuloDatoStyle}" VerticalAlignment="Top" Margin="0,8,0,0"
                                Visibility="{Binding TieneObservaciones, Converter={StaticResource BoolToVisConverter}}" />
-                    <ScrollViewer Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" MaxHeight="72" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto"
+                    <ScrollViewer Grid.Row="3" Grid.Column="1" MaxHeight="72" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding TieneObservaciones, Converter={StaticResource BoolToVisConverter}}">
                         <TextBlock Text="{Binding Observaciones}" Style="{StaticResource TextBlockBody}" TextWrapping="Wrap" />
                     </ScrollViewer>

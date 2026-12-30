@@ -6,7 +6,7 @@ using Retail.App.ViewModels.Presupuestos;
 namespace Retail.App.Views.Pages;
 
 /// <summary>
-/// Consulta de presupuestos (IU-13). Solo conecta la grilla con el ViewModel: el doble clic y Enter abren el detalle.
+/// Consulta de presupuestos (IU-13). Solo conecta la grilla con el ViewModel: el doble clic abre el detalle.
 /// </summary>
 public partial class PresupuestosView : UserControl
 {
@@ -37,18 +37,6 @@ public partial class PresupuestosView : UserControl
             && !EsBoton(origen))
         {
             ViewModel.VerDetalleCommand.Execute(presupuesto);
-        }
-    }
-
-    private void OnGrillaPreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        // La grilla se queda con Enter para bajar de fila: se lo intercepta para abrir el detalle de la seleccionada
-        if (e.Key == Key.Enter
-            && e.OriginalSource is not System.Windows.Controls.Primitives.ButtonBase
-            && ViewModel.PresupuestoSeleccionado is { } seleccionado)
-        {
-            ViewModel.VerDetalleCommand.Execute(seleccionado);
-            e.Handled = true;
         }
     }
 

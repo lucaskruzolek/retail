@@ -8,9 +8,9 @@
                  xmlns:helpers="clr-namespace:Retail.App.Helpers"
                  Title="{Binding TituloVentana}"
                  Language="es-AR"
-                 Width="960"
+                 Width="1280"
                  Height="860"
-                 MinWidth="860"
+                 MinWidth="1024"
                  MinHeight="728"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
@@ -27,73 +27,69 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <components:EncabezadoDialogo Grid.Row="0" Titulo="{Binding TituloVentana}" PermitirMaximizar="True" />
+        <!-- Dos columnas: datos del presupuesto (1/3) y artículos (2/3) -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
 
-        <!-- Estado 1, sección: datos del presupuesto. El título interno nunca se imprime (PS-20). -->
+        <components:EncabezadoDialogo Grid.Row="0" Grid.ColumnSpan="2" Titulo="{Binding TituloVentana}" PermitirMaximizar="True" />
+
+        <!-- Estado 1, columna izquierda: datos del presupuesto. El título interno nunca se imprime (PS-20). -->
         <Border Grid.Row="1"
                 Style="{StaticResource DialogSectionStyle}"
                 Margin="12,0,12,12"
                 Visibility="{Binding EstaEditando, Converter={StaticResource BoolToVisConverter}}">
-            <StackPanel>
-                <DockPanel Margin="{StaticResource StackMd}">
-                    <components:IndicadorCarga DockPanel.Dock="Right" EstaCargando="{Binding IsBusy}" VerticalAlignment="Center" />
-                    <TextBlock Text="Datos del presupuesto" Style="{StaticResource CardHeaderTextStyle}" VerticalAlignment="Center" />
-                </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <DockPanel Margin="{StaticResource StackMd}">
+                        <components:IndicadorCarga DockPanel.Dock="Right" EstaCargando="{Binding IsBusy}" VerticalAlignment="Center" />
+                        <TextBlock Text="Datos del presupuesto" Style="{StaticResource CardHeaderTextStyle}" VerticalAlignment="Center" />
+                    </DockPanel>
 
-                <!-- Error de dominio (por ejemplo, "el precio cambió"), con la salida de Actualizar precios (PE-10) -->
-                <Border Style="{StaticResource BadgeDangerStyle}"
-                        HorizontalAlignment="Stretch"
-                        Margin="{StaticResource StackMd}"
-                        Visibility="{Binding TieneMensajeError, Converter={StaticResource BoolToVisConverter}}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right"
-                                Command="{Binding ActualizarPreciosCommand}"
-                                Style="{StaticResource KeycapButtonStyle}"
-                                Margin="12,0,0,0"
-                                VerticalAlignment="Center"
-                                Visibility="{Binding HayPreciosDesactualizados, Converter={StaticResource BoolToVisConverter}}"
-                                ToolTip="Volver a leer el precio de catálogo de todos los artículos, sin perder lo cargado">
-                            <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
-                                <TextBlock Text="Actualizar precios" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                        <TextBlock Text="{Binding MensajeError}"
+                    <!-- Error de dominio (por ejemplo, "el precio cambió"), con la salida de Actualizar precios (PE-10) -->
+                    <Border Style="{StaticResource BadgeDangerStyle}"
+                            HorizontalAlignment="Stretch"
+                            Margin="{StaticResource StackMd}"
+                            Visibility="{Binding TieneMensajeError, Converter={StaticResource BoolToVisConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding MensajeError}"
+                                       FontSize="{StaticResource FontSizeSm}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource DangerForegroundBrush}"
+                                       TextWrapping="Wrap" />
+                            <Button Command="{Binding ActualizarPreciosCommand}"
+                                    Style="{StaticResource KeycapButtonStyle}"
+                                    Margin="0,8,0,0"
+                                    HorizontalAlignment="Left"
+                                    Visibility="{Binding HayPreciosDesactualizados, Converter={StaticResource BoolToVisConverter}}"
+                                    ToolTip="Volver a leer el precio de catálogo de todos los artículos, sin perder lo cargado">
+                                <StackPanel Orientation="Horizontal">
+                                    <iconPacks:PackIconBoxIcons Kind="RegularRefreshCw" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Actualizar precios" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Aviso informativo: artículos omitidos y precios que cambiaron respecto del original -->
+                    <Border Style="{StaticResource BadgeWarningStyle}"
+                            HorizontalAlignment="Stretch"
+                            Margin="{StaticResource StackMd}"
+                            Visibility="{Binding TieneAviso, Converter={StaticResource BoolToVisConverter}}">
+                        <TextBlock Text="{Binding MensajeAviso}"
                                    FontSize="{StaticResource FontSizeSm}"
                                    FontWeight="SemiBold"
-                                   Foreground="{DynamicResource DangerForegroundBrush}"
-                                   TextWrapping="Wrap"
-                                   VerticalAlignment="Center" />
-                    </DockPanel>
-                </Border>
-
-                <!-- Aviso informativo: artículos omitidos y precios que cambiaron respecto del original -->
-                <Border Style="{StaticResource BadgeWarningStyle}"
-                        HorizontalAlignment="Stretch"
-                        Margin="{StaticResource StackMd}"
-                        Visibility="{Binding TieneAviso, Converter={StaticResource BoolToVisConverter}}">
-                    <TextBlock Text="{Binding MensajeAviso}"
-                               FontSize="{StaticResource FontSizeSm}"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource WarningForegroundBrush}"
-                               TextWrapping="Wrap" />
-                </Border>
-
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2*" />
-                        <ColumnDefinition Width="2*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                                   Foreground="{DynamicResource WarningForegroundBrush}"
+                                   TextWrapping="Wrap" />
+                    </Border>
 
                     <!-- Título interno (opcional) -->
-                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                    <StackPanel Margin="{StaticResource StackMd}">
                         <TextBlock Text="Título interno" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
                         <ui:TextBox x:Name="TxtTitulo"
                                     Text="{Binding Titulo, UpdateSourceTrigger=PropertyChanged}"
@@ -106,7 +102,7 @@
                     </StackPanel>
 
                     <!-- Cliente: el mismo selector del POS (F4); sin cliente es Consumidor Final -->
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                    <StackPanel Margin="{StaticResource StackMd}">
                         <TextBlock Text="Cliente" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
                         <DockPanel MinHeight="{StaticResource ControlHeight}">
                             <Button DockPanel.Dock="Right"
@@ -132,65 +128,73 @@
                         </DockPanel>
                     </StackPanel>
 
-                    <!-- Vigencia en días, con el último día de validez calculado desde hoy -->
-                    <StackPanel Grid.Column="2" Margin="0,0,16,0" Width="150">
-                        <TextBlock Text="Vigencia (días)" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
-                        <!-- Solo dígitos: el NumberBox acepta letras y recién las descarta al perder el foco -->
-                        <ui:NumberBox Value="{Binding VigenciaDias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                      helpers:EntradaTextoHelper.Tipo="Entero"
-                                      Minimum="{x:Static vm:PresupuestoFormViewModel.VigenciaMinimaDias}"
-                                      Maximum="{x:Static vm:PresupuestoFormViewModel.VigenciaMaximaDias}"
-                                      MaxDecimalPlaces="0"
-                                      SmallChange="1"
-                                      SpinButtonPlacementMode="Inline"
-                                      HorizontalAlignment="Stretch"
-                                      AutomationProperties.Name="Vigencia en días" />
-                        <TextBlock Text="{Binding TextoValidoHasta}"
-                                   Style="{StaticResource TextBlockCaptionSecondary}"
-                                   Margin="0,4,0,0"
-                                   Visibility="{Binding VigenciaEsValida, Converter={StaticResource BoolToVisConverter}}" />
-                        <TextBlock Text="{Binding TextoErrorVigencia}"
-                                   Style="{StaticResource TextBlockCaptionSecondary}"
-                                   Foreground="{DynamicResource DangerForegroundBrush}"
-                                   TextWrapping="Wrap"
-                                   Margin="0,4,0,0"
-                                   Visibility="{Binding TieneErrorVigencia, Converter={StaticResource BoolToVisConverter}}" />
-                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                    <!-- Descuento en pesos: no puede superar el subtotal -->
-                    <StackPanel Grid.Column="3" Width="160">
-                        <TextBlock Text="Descuento general" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
-                        <Button Command="{Binding AplicarDescuentoGeneralCommand}"
-                                Style="{StaticResource KeycapButtonStyle}"
-                                HorizontalAlignment="Stretch"
-                                MinHeight="{StaticResource ControlHeight}"
-                                ToolTip="Descuento sobre el total del presupuesto"
-                                AutomationProperties.Name="Aplicar descuento al presupuesto">
-                            <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding TextoDescuentoGeneral}" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Grid>
+                        <!-- Vigencia en días, con el último día de validez calculado desde hoy -->
+                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <TextBlock Text="Vigencia (días)" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
+                            <!-- Solo dígitos: el NumberBox acepta letras y recién las descarta al perder el foco -->
+                            <ui:NumberBox Value="{Binding VigenciaDias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          helpers:EntradaTextoHelper.Tipo="Entero"
+                                          Minimum="{x:Static vm:PresupuestoFormViewModel.VigenciaMinimaDias}"
+                                          Maximum="{x:Static vm:PresupuestoFormViewModel.VigenciaMaximaDias}"
+                                          MaxDecimalPlaces="0"
+                                          SmallChange="1"
+                                          SpinButtonPlacementMode="Inline"
+                                          HorizontalAlignment="Stretch"
+                                          AutomationProperties.Name="Vigencia en días" />
+                            <TextBlock Text="{Binding TextoValidoHasta}"
+                                       Style="{StaticResource TextBlockCaptionSecondary}"
+                                       Margin="0,4,0,0"
+                                       Visibility="{Binding VigenciaEsValida, Converter={StaticResource BoolToVisConverter}}" />
+                            <TextBlock Text="{Binding TextoErrorVigencia}"
+                                       Style="{StaticResource TextBlockCaptionSecondary}"
+                                       Foreground="{DynamicResource DangerForegroundBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"
+                                       Visibility="{Binding TieneErrorVigencia, Converter={StaticResource BoolToVisConverter}}" />
+                        </StackPanel>
 
-                <TextBlock Text="Observaciones" Style="{StaticResource TextBlockBodySecondary}" Margin="0,12,0,4" />
-                <ui:TextBox Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
-                            MaxLength="{x:Static vm:PresupuestoFormViewModel.LongitudMaximaObservaciones}"
-                            PlaceholderText="Uso interno: no se imprime"
-                            AcceptsReturn="True"
-                            TextWrapping="Wrap"
-                            Height="72"
-                            VerticalContentAlignment="Top"
-                            VerticalScrollBarVisibility="Auto"
-                            AutomationProperties.Name="Observaciones" />
-            </StackPanel>
+                        <!-- Descuento en pesos: no puede superar el subtotal -->
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Descuento general" Style="{StaticResource TextBlockBodySecondary}" Margin="{StaticResource StackXs}" />
+                            <Button Command="{Binding AplicarDescuentoGeneralCommand}"
+                                    Style="{StaticResource KeycapButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    MinHeight="{StaticResource ControlHeight}"
+                                    ToolTip="Descuento sobre el total del presupuesto"
+                                    AutomationProperties.Name="Aplicar descuento al presupuesto">
+                                <StackPanel Orientation="Horizontal">
+                                    <iconPacks:PackIconBoxIcons Kind="RegularDiscount" Width="14" Height="14" Margin="{StaticResource InlineXs}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding TextoDescuentoGeneral}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Observaciones" Style="{StaticResource TextBlockBodySecondary}" Margin="0,12,0,4" />
+                    <ui:TextBox Text="{Binding Observaciones, UpdateSourceTrigger=PropertyChanged}"
+                                MaxLength="{x:Static vm:PresupuestoFormViewModel.LongitudMaximaObservaciones}"
+                                PlaceholderText="Uso interno: no se imprime"
+                                AcceptsReturn="True"
+                                TextWrapping="Wrap"
+                                Height="120"
+                                VerticalContentAlignment="Top"
+                                VerticalScrollBarVisibility="Auto"
+                                AutomationProperties.Name="Observaciones" />
+                </StackPanel>
+            </ScrollViewer>
         </Border>
 
-        <!-- Estado 1, sección: artículos. Editor de renglones compartido (buscador, grilla y aviso) y totales. -->
-        <Border Grid.Row="2"
+        <!-- Estado 1, columna derecha: artículos. Editor de renglones compartido (buscador, grilla y aviso) y totales. -->
+        <Border Grid.Row="1"
+                Grid.Column="1"
                 Style="{StaticResource DialogSectionStyle}"
-                Margin="12,0,12,12"
+                Margin="0,0,12,12"
                 Visibility="{Binding EstaEditando, Converter={StaticResource BoolToVisConverter}}">
             <Grid>
                 <Grid.RowDefinitions>
@@ -262,7 +266,7 @@
 
         <!-- Estado 2: guardado. Reemplaza a las dos secciones. -->
         <Border Grid.Row="1"
-                Grid.RowSpan="2"
+                Grid.ColumnSpan="2"
                 VerticalAlignment="Top"
                 Style="{StaticResource DialogSectionStyle}"
                 Margin="12,0,12,12"
@@ -297,7 +301,7 @@
         </Border>
 
         <!-- Pie. Estado 1: Cancelar y Guardar (Enter). Estado 2: las acciones sobre el documento y Cerrar (Enter). -->
-        <Border Grid.Row="3" Style="{StaticResource DialogFooterStyle}">
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource DialogFooterStyle}">
             <Grid>
                 <DockPanel LastChildFill="False" Visibility="{Binding EstaEditando, Converter={StaticResource BoolToVisConverter}}">
                     <Button DockPanel.Dock="Left"

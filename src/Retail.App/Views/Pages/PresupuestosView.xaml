@@ -115,7 +115,7 @@
                 </Grid.RowDefinitions>
 
                 <Grid Grid.Row="0">
-                    <!-- Doble clic y Enter abren el detalle (code-behind: la grilla se queda con Enter si no se lo intercepta) -->
+                    <!-- El detalle se abre solo con doble clic sobre la fila (code-behind) -->
                     <DataGrid x:Name="Grilla"
                               ItemsSource="{Binding Presupuestos}"
                               SelectedItem="{Binding PresupuestoSeleccionado, Mode=TwoWay}"
@@ -124,8 +124,7 @@
                               SelectionMode="Single"
                               BorderThickness="0"
                               helpers:EsquinasHelper.Esquinas="7,7,0,0"
-                              MouseDoubleClick="OnGrillaMouseDoubleClick"
-                              PreviewKeyDown="OnGrillaPreviewKeyDown">
+                              MouseDoubleClick="OnGrillaMouseDoubleClick">
                         <DataGrid.Columns>
                             <!-- N.º: es un código (ocho dígitos), va en monoespaciada -->
                             <DataGridTextColumn Header="N.º"
@@ -202,20 +201,12 @@
                             <!-- Acciones de la fila: solo íconos (R4), sin título. Corregir y Anular se ocultan si no está pendiente;
                                  las demás conservan su lugar porque la fila se alinea a la izquierda. -->
                             <DataGridTemplateColumn Header=""
-                                                    Width="176"
+                                                    Width="144"
                                                     CanUserResize="False"
                                                     CanUserSort="False">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                            <Button Command="{Binding DataContext.VerDetalleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    Style="{StaticResource RowActionButtonStyle}"
-                                                    ToolTip="Ver el detalle del presupuesto"
-                                                    AutomationProperties.Name="Ver detalle">
-                                                <iconPacks:PackIconBoxIcons Kind="RegularEye" Width="14" Height="14" />
-                                            </Button>
-
                                             <Button Command="{Binding DataContext.ImprimirCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}"
                                                     Style="{StaticResource RowActionButtonStyle}"

@@ -16,7 +16,7 @@ namespace Retail.App.ViewModels.Presupuestos;
 /// <summary>
 /// Consulta de presupuestos (IU-13, RF-11 y RF-12): grilla paginada en SQL con búsqueda y filtros de columna (estado,
 /// cliente, emisión y vencimiento), y las
-/// acciones de cada fila (ver detalle, imprimir, exportar a PDF, corregir y anular), más "Nuevo presupuesto" (módulo 5.4,
+/// acciones de cada fila (imprimir, exportar a PDF, corregir y anular), más "Nuevo presupuesto" (módulo 5.4,
 /// PE-01). Los presupuestos también se crean y se recuperan desde el Punto de venta (F3 y F7).
 /// </summary>
 public partial class PresupuestosViewModel : ObservableObject, IDisposable
@@ -404,7 +404,7 @@ public partial class PresupuestosViewModel : ObservableObject, IDisposable
     // ------------------------------------------------------------------ //
 
     /// <summary>
-    /// Abre el detalle. Lo disparan el botón de la fila, el doble clic y Enter. Si allí se cambió el título interno (PE-08),
+    /// Abre el detalle. Lo dispara el doble clic sobre la fila. Si allí se cambió el título interno (PE-08),
     /// la grilla se recarga.
     /// </summary>
     [RelayCommand]
