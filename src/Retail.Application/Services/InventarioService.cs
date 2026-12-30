@@ -17,6 +17,9 @@ namespace Retail.Application.Services;
 /// </summary>
 public class InventarioService : IInventarioService
 {
+    /// <summary>Artículos que muestra, como máximo, el diálogo de vinculación; para ver otros se afina la búsqueda.</summary>
+    public const int LimiteBusquedaParaVincular = 100;
+
     private readonly IRepository<Articulo> _articuloRepository;
     private readonly IRepository<Categoria> _categoriaRepository;
     private readonly IRepository<Marca> _marcaRepository;
@@ -102,36 +105,15 @@ public class InventarioService : IInventarioService
             .ToList();
     }
 
-    public async Task<IReadOnlyList<ArticuloVentaDto>> BuscarArticulosParaVentaAsync(string terminoBusqueda, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ArticuloVentaDto>> BuscarArticulosParaVincularAsync(string? terminoBusqueda, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(terminoBusqueda))
+        // Sin respaldo en memoria, como el listado paginado: traer la tienda para filtrarla en C# contradice la Ley 8.
+        if (_articuloQueryService == null)
         {
-            var articulosTodos = await _articuloRepository.ListAllAsync(includeDeleted: false, cancellationToken);
-            return articulosTodos
-                .OrderBy(a => a.Descripcion)
-                .Select(MapToVentaDto)
-                .ToList();
+            throw new InvalidOperationException("La búsqueda de artículos para vincular requiere IArticuloQueryService.");
         }
 
-        var termino = terminoBusqueda.Trim();
-
-        // SQL Server acota por código exacto o por la palabra más larga; el resto de las palabras se exige acá.
-        var principal = ReglasBusqueda.Palabras(termino).MaxBy(p => p.Length)!;
-        var articulos = await _articuloRepository.FindAsync(
-            a => a.CodigoBarras == termino
-                || a.CodigosAdicionales.Any(c => c.Codigo == termino)
-                || a.Descripcion.Contains(principal),
-            includeDeleted: false,
-            cancellationToken);
-
-        return articulos
-            .Where(a => a.CodigoBarras == termino
-                || a.CodigosAdicionales.Any(c => c.Codigo == termino)
-                || ReglasBusqueda.Coincide(termino, a.Descripcion))
-            .OrderBy(a => ReglasBusqueda.Relevancia(a.Descripcion, termino))
-            .ThenBy(a => a.Descripcion)
-            .Select(MapToVentaDto)
-            .ToList();
+        return _articuloQueryService.BuscarParaVincularAsync(terminoBusqueda, LimiteBusquedaParaVincular, cancellationToken);
     }
 
     public async Task<ArticuloDto?> ObtenerPorIdAsync(int idArticulo, CancellationToken cancellationToken = default)
@@ -873,19 +855,6 @@ public class InventarioService : IInventarioService
             EstaActivo = articulo.EstaActivo,
             EsServicio = articulo.EsServicio,
             TratamientoIva = articulo.TratamientoIva
-        };
-    }
-
-    private static ArticuloVentaDto MapToVentaDto(Articulo articulo)
-    {
-        return new ArticuloVentaDto
-        {
-            IdArticulo = articulo.Id,
-            CodigoBarras = articulo.CodigoBarras,
-            Descripcion = articulo.Descripcion,
-            PrecioVenta = articulo.PrecioVenta,
-            StockActual = articulo.StockActual,
-            EsServicio = articulo.EsServicio
         };
     }
 }

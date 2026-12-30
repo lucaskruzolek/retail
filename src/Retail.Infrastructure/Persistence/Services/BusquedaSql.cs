@@ -49,6 +49,20 @@ internal static class BusquedaSql
         Expression<Func<T, string>> texto,
         string termino)
     {
+        return query.OrderBy(Relevancia(texto, termino));
+    }
+
+    /// <summary>Igual que <see cref="OrdenarPorRelevancia"/>, como desempate de un orden anterior.</summary>
+    public static IOrderedQueryable<T> LuegoPorRelevancia<T>(
+        this IOrderedQueryable<T> query,
+        Expression<Func<T, string>> texto,
+        string termino)
+    {
+        return query.ThenBy(Relevancia(texto, termino));
+    }
+
+    private static Expression<Func<T, int>> Relevancia<T>(Expression<Func<T, string>> texto, string termino)
+    {
         var palabras = ReglasBusqueda.Palabras(termino);
         var frase = string.Join(' ', palabras);
         var empiezaConFrase = PatronEmpiezaCon(frase);
@@ -62,7 +76,7 @@ internal static class BusquedaSql
             : 3;
 
         var cuerpo = new Reemplazo(relevancia.Parameters[0], texto.Body).Visit(relevancia.Body);
-        return query.OrderBy(Expression.Lambda<Func<T, int>>(cuerpo, texto.Parameters[0]));
+        return Expression.Lambda<Func<T, int>>(cuerpo, texto.Parameters[0]);
     }
 
     private static string Escapar(string texto)

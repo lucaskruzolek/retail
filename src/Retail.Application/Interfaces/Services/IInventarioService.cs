@@ -12,7 +12,11 @@ public interface IInventarioService
 
     Task<ArticulosPaginadosDto> ListarArticulosPaginadosAsync(ConsultaArticulosDto consulta, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyList<ArticuloVentaDto>> BuscarArticulosParaVentaAsync(string terminoBusqueda, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Artículos para vincular a un ítem del catálogo del proveedor (RF-05), por descripción, marca o código de barras.
+    /// Devuelve como máximo los primeros 100; sin término, los primeros por descripción.
+    /// </summary>
+    Task<IReadOnlyList<ArticuloVentaDto>> BuscarArticulosParaVincularAsync(string? terminoBusqueda, CancellationToken cancellationToken = default);
 
     Task<ArticuloDto?> ObtenerPorIdAsync(int idArticulo, CancellationToken cancellationToken = default);
 

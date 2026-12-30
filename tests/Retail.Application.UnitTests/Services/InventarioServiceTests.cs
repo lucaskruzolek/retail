@@ -1175,6 +1175,34 @@ public class InventarioServiceTests
     }
 
     [Fact]
+    public async Task BuscarArticulosParaVincularAsync_ConTermino_DelegaConLimiteSinTraerLaTienda()
+    {
+        // Arrange
+        var consultaService = Substitute.For<IArticuloQueryService>();
+        IReadOnlyList<ArticuloVentaDto> encontrados = [new ArticuloVentaDto { IdArticulo = 10, Descripcion = "Cuaderno", PrecioVenta = 150m, StockActual = 5, EsServicio = false }];
+        consultaService
+            .BuscarParaVincularAsync("cuaderno", InventarioService.LimiteBusquedaParaVincular, Arg.Any<CancellationToken>())
+            .Returns(encontrados);
+
+        // Act
+        var resultado = await CrearSutConConsulta(consultaService).BuscarArticulosParaVincularAsync("cuaderno");
+
+        // Assert
+        resultado.Should().BeSameAs(encontrados);
+        await _articuloRepository.DidNotReceiveWithAnyArgs().ListAllAsync(default, default);
+    }
+
+    [Fact]
+    public async Task BuscarArticulosParaVincularAsync_SinConsulta_LanzaInvalidOperationException()
+    {
+        // Act
+        var act = () => _sut.BuscarArticulosParaVincularAsync("cuaderno");
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*IArticuloQueryService*");
+    }
+
+    [Fact]
     public async Task ListarArticulosPaginadosAsync_ConsultaValida_DelegaEnIArticuloQueryService()
     {
         // Arrange

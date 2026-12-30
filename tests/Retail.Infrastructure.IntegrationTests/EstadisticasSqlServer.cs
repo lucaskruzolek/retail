@@ -22,4 +22,15 @@ internal static class EstadisticasSqlServer
                 """)
             .SingleAsync();
     }
+
+    /// <summary>
+    /// Páginas leídas de memoria o disco por la sesión actual. El contexto debe tener la conexión abierta durante toda la
+    /// medición (<c>OpenConnectionAsync</c>); si no, cada lectura puede ser de otra sesión.
+    /// </summary>
+    public static async Task<long> LecturasLogicasDeLaSesionAsync(DbContext context)
+    {
+        return await context.Database
+            .SqlQuery<long>($"SELECT logical_reads AS [Value] FROM sys.dm_exec_sessions WHERE session_id = @@SPID")
+            .SingleAsync();
+    }
 }

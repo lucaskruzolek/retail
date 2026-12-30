@@ -256,6 +256,59 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task BuscarParaVincularAsync_PorCodigoAdicional_EncuentraElArticuloSinTracking()
+    {
+        // Arrange
+        var articulo = new Articulo { CodigoBarras = "111", Descripcion = "Lapicera", PrecioVenta = 100 };
+        articulo.ReemplazarCodigosAdicionales(["222999"]);
+        _context.Articulos.AddRange(articulo, CrearArticulo("Cuaderno"));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var resultado = await _sut.BuscarParaVincularAsync(" 222999 ", 10);
+
+        // Assert
+        resultado.Should().ContainSingle().Which.IdArticulo.Should().Be(articulo.Id);
+        _context.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BuscarParaVincularAsync_MasCoincidenciasQueElLimite_ElCodigoExactoVaPrimero()
+    {
+        // Arrange: por descripción, "Zócalo" quedaría último y fuera del límite
+        _context.Articulos.AddRange(
+            CrearArticulo("48 hojas rayado"),
+            CrearArticulo("Cuaderno 48 hojas"),
+            new Articulo { CodigoBarras = "48", Descripcion = "Zócalo", PrecioVenta = 100 });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var resultado = await _sut.BuscarParaVincularAsync("48", limite: 2);
+
+        // Assert
+        resultado.Select(a => a.Descripcion).Should().Equal("Zócalo", "48 hojas rayado");
+    }
+
+    [Fact]
+    public async Task BuscarParaVincularAsync_SinTermino_DevuelveLosPrimerosPorDescripcionIncluidosLosInactivos()
+    {
+        // Arrange
+        var inactivo = CrearArticulo("Agenda");
+        inactivo.CambiarEstadoActivo(false);
+        _context.Articulos.AddRange(CrearArticulo("Cuaderno"), CrearArticulo("Borrador"), inactivo);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var resultado = await _sut.BuscarParaVincularAsync(null, limite: 2);
+
+        // Assert
+        resultado.Select(a => a.Descripcion).Should().Equal("Agenda", "Borrador");
+    }
+
+    [Fact]
     public async Task BuscarParaCompraAsync_ConServiciosYDerivadas_SoloDevuelveArticulosComprables()
     {
         // Arrange
@@ -595,6 +648,39 @@ public class ArticuloQueryServiceTests : IAsyncLifetime, IDisposable
         // Assert
         resultado.Items.Should().HaveCount(3);
         resultado.TotalRegistros.Should().Be(resultado.TotalArticulos);
+    }
+
+    [Fact]
+    public async Task ObtenerArticulosPaginadosAsync_SoloManual_IncluyePresentacionesSinFuenteYArticulosConLaFuenteDadaDeBaja()
+    {
+        // Arrange: la única fuente de "Regla" está dada de baja, y "Artesanal suelto" deriva de un artículo sin fuentes
+        var baja = new CatalogoProveedor
+        {
+            Proveedor = Proveedor.Crear("Distribuidora Sur", "30-12345678-1"),
+            CodigoProveedor = "S-1",
+            DescripcionProveedor = "Regla",
+            CostoReposicion = 10m
+        };
+        var artesanal = CrearArticulo("Artesanal");
+        var regla = CrearArticulo("Regla");
+        _context.Add(baja);
+        _context.Articulos.AddRange(artesanal, regla);
+        await _context.SaveChangesAsync();
+        var suelto = CrearArticulo("Artesanal suelto");
+        suelto.DefinirComoPresentacionDe(artesanal, 10, RedondeoPrecioEnum.EnteroMasCercano);
+        _context.Articulos.Add(suelto);
+        baja.AsignarArticulo(regla);
+        baja.MarkAsDeleted();
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var resultado = await _sut.ObtenerArticulosPaginadosAsync(
+            new ConsultaArticulosDto { IdsProveedor = [ConsultaArticulosDto.IdProveedorManual] });
+
+        // Assert
+        resultado.Items.Select(a => a.Descripcion).Should().Equal("Artesanal", "Artesanal suelto", "Regla");
+        resultado.TotalRegistros.Should().Be(3);
     }
 
     [Fact]

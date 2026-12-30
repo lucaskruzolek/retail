@@ -35,7 +35,7 @@ public class VincularArticuloModalViewModelTests
         // Assert
         viewModel.TextoBusqueda.Should().BeEmpty();
         viewModel.ArticulosEncontrados.Should().BeEmpty();
-        await inventario.DidNotReceiveWithAnyArgs().BuscarArticulosParaVentaAsync(default!, default);
+        await inventario.DidNotReceiveWithAnyArgs().BuscarArticulosParaVincularAsync(default!, default);
     }
 
     [Fact]

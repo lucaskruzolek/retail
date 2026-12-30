@@ -250,7 +250,7 @@ public class EdicionEnCeldasDeGrillaTests
         WpfTestHelper.Run(() =>
         {
             var inventario = Substitute.For<IInventarioService>();
-            inventario.BuscarArticulosParaVentaAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            inventario.BuscarArticulosParaVincularAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ArticuloVentaDto>>(
                 [
                     new ArticuloVentaDto { IdArticulo = 1, Descripcion = "Cuaderno A4", PrecioVenta = 1500m, StockActual = 3, EsServicio = false },

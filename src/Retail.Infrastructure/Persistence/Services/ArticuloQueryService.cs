@@ -172,6 +172,31 @@ public class ArticuloQueryService : IArticuloQueryService
         return await ProyectarParaVenta(query).ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<ArticuloVentaDto>> BuscarParaVincularAsync(
+        string? termino,
+        int limite,
+        CancellationToken cancellationToken = default)
+    {
+        IQueryable<Articulo> query = _context.Articulos;
+
+        if (string.IsNullOrWhiteSpace(termino))
+        {
+            query = query.OrderBy(a => a.Descripcion).ThenBy(a => a.Id);
+        }
+        else
+        {
+            // El código exacto va primero para que el límite nunca lo deje afuera.
+            var codigo = termino.Trim();
+            query = FiltrarPorTexto(query, termino)
+                .OrderBy(a => a.CodigoBarras == codigo || a.CodigosAdicionales.Any(c => c.Codigo == codigo) ? 0 : 1)
+                .LuegoPorRelevancia(a => a.Descripcion, termino)
+                .ThenBy(a => a.Descripcion)
+                .ThenBy(a => a.Id);
+        }
+
+        return await ProyectarParaVenta(query.Take(Math.Max(1, limite))).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ArticuloParaCompraDto>> BuscarParaCompraAsync(
         string termino,
         int idProveedor,
@@ -355,9 +380,21 @@ public class ArticuloQueryService : IArticuloQueryService
         bool incluirManuales = idsProveedor.Contains(ConsultaArticulosDto.IdProveedorManual);
         List<int> idsReales = idsProveedor.Where(id => id > 0).Distinct().ToList();
 
-        return query.Where(a =>
-            (incluirManuales && !_context.CatalogosProveedores.Any(c => c.IdArticulo == (a.IdArticuloOrigen ?? a.Id))) ||
-            _context.CatalogosProveedores.Any(c => idsReales.Contains(c.IdProveedor) && c.IdArticulo == (a.IdArticuloOrigen ?? a.Id)));
+        // Se arma solo la condición que hace falta, sobre los ids de artículo que tienen fuente: con las dos alternativas
+        // siempre presentes, SQL Server consultaba el catálogo completo una vez por artículo, también para la que no se pidió.
+        var fuentes = _context.CatalogosProveedores.Where(c => c.IdArticulo != null);
+        var conFuente = fuentes.Select(c => c.IdArticulo);
+        var delDistribuidor = fuentes.Where(c => idsReales.Contains(c.IdProveedor)).Select(c => c.IdArticulo);
+
+        if (!incluirManuales)
+        {
+            return query.Where(a => delDistribuidor.Contains(a.IdArticuloOrigen ?? a.Id));
+        }
+
+        return idsReales.Count == 0
+            ? query.Where(a => !conFuente.Contains(a.IdArticuloOrigen ?? a.Id))
+            : query.Where(a => !conFuente.Contains(a.IdArticuloOrigen ?? a.Id)
+                || delDistribuidor.Contains(a.IdArticuloOrigen ?? a.Id));
     }
 
     /// <summary>

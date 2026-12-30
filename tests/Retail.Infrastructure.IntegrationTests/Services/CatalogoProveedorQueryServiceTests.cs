@@ -259,6 +259,73 @@ public class CatalogoProveedorQueryServiceTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task ObtenerCatalogoPaginadoAsync_ConCodigoAdicionalDeUnArticulo_MarcaLaCoincidencia()
+    {
+        // Arrange
+        var proveedor = await CrearProveedorAsync();
+        _context.CatalogosProveedores.AddRange(
+            CrearItem(proveedor.Id, "C1", "Coincide", "777"),
+            CrearItem(proveedor.Id, "C2", "Código liberado", "888"));
+        var articulo = CrearArticulo("Propio", "555");
+        articulo.ReemplazarCodigosAdicionales(["777", "888"]);
+        _context.Articulos.Add(articulo);
+        await _context.SaveChangesAsync();
+        articulo.ReemplazarCodigosAdicionales(["777"]);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // Act
+        var res = await _sut.ObtenerCatalogoPaginadoAsync(new ConsultaCatalogoProveedorDto { IdProveedor = proveedor.Id });
+
+        // Assert
+        res.Items.Single(i => i.CodigoProveedor == "C1").CoincideConArticuloTienda.Should().BeTrue();
+        res.Items.Single(i => i.CodigoProveedor == "C2").CoincideConArticuloTienda.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// El costo de una página depende de sus filas, no del tamaño de la tienda (Ley 8). Se miden las lecturas lógicas,
+    /// que no varían con la velocidad de la máquina: con la coincidencia por código de barras resuelta en un solo EXISTS
+    /// con OR eran cientos de miles, porque recorría todos los artículos por cada fila.
+    /// </summary>
+    [Fact]
+    public async Task ObtenerCatalogoPaginadoAsync_Con17MilItemsY5MilArticulos_NoRecorreLaTiendaPorCadaFila()
+    {
+        // Arrange
+        var proveedor = await CrearProveedorAsync();
+        await _context.Database.ExecuteSqlAsync($"""
+            WITH numeros AS (SELECT TOP (17000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_columns a CROSS JOIN sys.all_columns b)
+            INSERT INTO CATALOGOS_PROVEEDORES (id_proveedor, codigo_proveedor, codigo_barras, descripcion_proveedor, precio_costo, fecha_actualizacion, created_at)
+            SELECT {proveedor.Id}, CONCAT('COD-', n), CONCAT('779', n), CONCAT('Producto ', n), 100, SYSUTCDATETIME(), SYSUTCDATETIME() FROM numeros;
+
+            WITH numeros AS (SELECT TOP (5000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_columns a CROSS JOIN sys.all_columns b)
+            INSERT INTO ARTICULOS (descripcion, codigo_barras, costo_reposicion, porcentaje_ganancia, precio_venta, stock_actual, stock_minimo, es_servicio, created_at)
+            SELECT CONCAT('Artículo ', n), CONCAT('9', n), 100, 50, 150, 5, 1, 0, SYSUTCDATETIME() FROM numeros;
+
+            INSERT INTO ARTICULOS_CODIGOS_BARRAS (id_articulo, codigo, created_at)
+            SELECT TOP (500) id_articulo, CONCAT('8', id_articulo), SYSUTCDATETIME() FROM ARTICULOS ORDER BY id_articulo;
+
+            UPDATE STATISTICS CATALOGOS_PROVEEDORES;
+            UPDATE STATISTICS ARTICULOS;
+            UPDATE STATISTICS ARTICULOS_CODIGOS_BARRAS;
+            """);
+        await _context.Database.OpenConnectionAsync();
+        var consulta = new ConsultaCatalogoProveedorDto { IdProveedor = proveedor.Id, Pagina = 1, TamañoPagina = 50 };
+
+        // La primera ejecución también lee para compilar los planes: se mide la segunda.
+        await _sut.ObtenerCatalogoPaginadoAsync(consulta);
+        var antes = await EstadisticasSqlServer.LecturasLogicasDeLaSesionAsync(_context);
+
+        // Act
+        var res = await _sut.ObtenerCatalogoPaginadoAsync(consulta);
+
+        // Assert
+        var lecturas = await EstadisticasSqlServer.LecturasLogicasDeLaSesionAsync(_context) - antes;
+        res.TotalRegistros.Should().Be(17000);
+        res.Items.Should().HaveCount(50);
+        lecturas.Should().BeInRange(1, 20_000);
+    }
+
+    [Fact]
     public async Task ObtenerCatalogoPaginadoAsync_ConArticuloConOtraFuenteYElMismoCodigoDeBarras_MarcaLaCoincidencia()
     {
         // Arrange: el artículo ya tiene otra fuente, y el ítem se le puede sumar como adicional (Track 4.3, K4)

@@ -128,6 +128,8 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
         // y las columnas codigo_barras usan la intercalación por defecto de la base, insensible a mayúsculas. Con fuentes
         // múltiples coincide también un artículo que ya tiene fuentes: el ítem se le suma como adicional (Track 4.3, K4).
         // Una presentación derivada no cuenta, porque no puede tener fuentes (RF-21).
+        // El código principal y los adicionales se buscan en dos EXISTS separados, cada uno con su índice: con un solo
+        // EXISTS y un OR adentro, SQL Server recorría toda la tienda por cada fila de la página (900 ms contra 40 ms).
         var ordenados = string.IsNullOrWhiteSpace(consulta.TerminoBusqueda)
             ? query.OrderBy(c => c.DescripcionProveedor)
             : query.OrdenarPorRelevancia(c => c.DescripcionProveedor, consulta.TerminoBusqueda)
@@ -165,8 +167,9 @@ public class CatalogoProveedorQueryService : ICatalogoProveedorQueryService
                     !_context.Articulos.Any(a => a.Id == c.IdArticulo) &&
                     c.CodigoBarras != null &&
                     c.CodigoBarras != "" &&
-                    _context.Articulos.Any(a => a.IdArticuloOrigen == null
-                        && (a.CodigoBarras == c.CodigoBarras || a.CodigosAdicionales.Any(x => x.Codigo == c.CodigoBarras))),
+                    (_context.Articulos.Any(a => a.IdArticuloOrigen == null && a.CodigoBarras == c.CodigoBarras) ||
+                        _context.Articulos.Any(a => a.IdArticuloOrigen == null
+                            && a.CodigosAdicionales.Any(x => x.Codigo == c.CodigoBarras))),
                 IdArticuloVinculado = _context.Articulos
                     .Where(a => a.Id == c.IdArticulo)
                     .Select(a => (int?)a.Id)

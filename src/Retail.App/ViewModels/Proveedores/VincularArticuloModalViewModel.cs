@@ -80,7 +80,7 @@ public partial class VincularArticuloModalViewModel : ObservableObject
 
         try
         {
-            var resultados = await _inventarioService.BuscarArticulosParaVentaAsync(TextoBusqueda);
+            var resultados = await _inventarioService.BuscarArticulosParaVincularAsync(TextoBusqueda);
             ArticulosEncontrados.Clear();
             foreach (var art in resultados)
             {

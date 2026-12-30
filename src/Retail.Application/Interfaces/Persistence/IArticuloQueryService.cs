@@ -23,6 +23,13 @@ public interface IArticuloQueryService
     Task<IReadOnlyList<ArticuloVentaDto>> BuscarParaVentaAsync(string termino, int limite, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Hasta <paramref name="limite"/> artículos, activos o inactivos, para vincular un ítem del catálogo (RF-05). El
+    /// que tiene exactamente el código buscado, principal o adicional, va primero. Sin término, los primeros por
+    /// descripción.
+    /// </summary>
+    Task<IReadOnlyList<ArticuloVentaDto>> BuscarParaVincularAsync(string? termino, int limite, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Igual que <see cref="BuscarParaVentaAsync"/>, pero solo artículos comprables: excluye servicios y
     /// presentaciones derivadas, que reciben stock por fraccionamiento (RF-21). Solo devuelve los artículos vinculados
     /// al catálogo del proveedor indicado; el término también se busca en esos ítems del catálogo (descripción, código
